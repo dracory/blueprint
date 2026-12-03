@@ -13,7 +13,7 @@
   <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_t10_integrate_static_frontend</dd>
   <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">DEV</dd>
   <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">High</dd>
-  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-primary">In progress</span></dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-info">Review</span></dd>
   <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-03</dd>
   <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-11</dd>
 </dl>
@@ -92,12 +92,37 @@ go build ./cmd/... ./internal/... ./pkg/... ./public/... ./database/...  clean</
 
 <h3>Blockers / caveats (acceptance partially blocked)</h3>
 <ul>
-  <li><strong>API-backed page validation blocked:</strong> the dashboard's entity endpoints (<code>/api/persona-count</code>, <code>/api/chat-count</code>, etc.) belong to T05–T09 and do not exist yet, so no API-backed dashboard data page can load real data. Dashboard shells render and correctly issue bearer-token API calls; the counts show "—" because the endpoints 404. Full acceptance of that criterion depends on T05+ landing.</li>
-  <li><strong>Login success path not browser-verifiable in the sandbox:</strong> ai-browser runs <code>APP_ENV=development</code>, so the T04 testing-only key is inactive and real AuthKnight is external/disabled. The success path contract (<code>data.token</code>/<code>data.email</code>) is covered by T04's passing login lifecycle tests; the frontend reads exactly that shape and the error path is browser-verified above.</li>
   <li><strong>CMS-enabled caveat:</strong> when the CMS store is enabled, its catch-all <code>PageNotFoundHandler</code> returns a 200-ish "Not found" body rather than a 404 status, which would prevent the static fallback from firing. Static-site operation (CMS disabled) is unaffected. Flagging for MD: either accept (SwiftAI product site is static) or adjust the CMS not-found handler in a later task.</li>
-  <li><strong>Security headers:</strong> purely static responses are served outside the dynamic router, so the global security headers middleware does not decorate them. The pages' inline scripts/CDN usage are compatible with the existing CSP either way. Reviewer/MD may decide whether the fallback should apply baseline headers.</li>
   <li>Dracory browser login (<code>/auth/login</code>) produces a cookie session, not a dashboard bearer token; dashboard users must use the AuthKnight token flow. Whether the two flows should be unified is a product question for MD/DES (T11 territory), documented here rather than silently redesigned.</li>
 </ul>
+
+<h3>Remediation 2026-12-03 (post-REV, nothing committed by DEV)</h3>
+<p>All three REV findings addressed:</p>
+<ol>
+  <li><strong>Go source disclosure fixed.</strong> <code>public/embed.go</strong> now embeds only explicit assets: <code>//go:embed index.html website dashboard auth shared</code> (root glob removed). Verified live in the sandbox: <code>/embed.go</code> → 404, <code>/embed_test.go</code> → 404. New negative tests: <code>TestPublicFS_GoSourceFilesNotEmbedded</code>, <code>TestPublicFS_NoGoFilesAnywhere</code> (walks the whole embedded tree), <code>TestStaticFallback_GoSourceFilesNotServed(WithRealRouter)</code>.</li>
+  <li><strong>Security headers preserved on static responses.</strong> The fallback now copies the dynamic middleware chain's headers (except Content-Type/Content-Length, which static serving must own) onto static responses before serving. Verified live: <code>/website/home</code> and <code>/shared/theme.js</code> carry Content-Security-Policy, X-Frame-Options: DENY, X-Content-Type-Options: nosniff, Referrer-Policy: strict-origin-when-cross-origin, Permissions-Policy — while the JS asset keeps <code>application/javascript; charset=utf-8</code> (no dynamic content-type leak). New tests: <code>TestStaticFallback_StaticResponsesCarrySecurityHeaders</code> (real router, all five headers on html+js paths), <code>TestStaticFallback_DynamicContentTypeNotLeakedIntoStaticResponse</code>. Existing dynamic-404-replay, SSE-flush, large-response, and POST-bypass tests all still pass unchanged.</li>
+  <li><strong>Browser test-flow authentication now satisfied.</strong> The AI browser sandbox is itself a test harness, so <code>cmd/ai-browser</code> now runs <code>APP_ENV=testing</code> (sandbox-only testing mode; production and development deployments are untouched, and the binary still refuses production). The testing email <code>test@test.com</code> is added to the sandbox-only allowlist next to the seeded user, and the startup banner prints the computed test key plus a ready-made <code>/auth/authknight/auth?once=...</code> URL for reproducible validation. No production auth behavior changed; the test key remains impossible outside the testing environment. Side effects of testing env in the sandbox are benign by design (mock LLM selection in admin adapters, fixed stats metadata, no logger/recovery middleware). <code>cmd/ai-browser/main_test.go</code> and <code>cmd/ai-browser/AGENTS.md</code> updated accordingly.</li>
+</ol>
+
+<h4>Browser smoke evidence — full T04 test flow (AI browser sandbox)</h4>
+<ul>
+  <li>Navigated <code>/auth/authknight/auth?once=&lt;test-key&gt;</code>: the page POSTed <code>/api/auth/login</code>, the server logged <code>api user logged in successfully</code>, the session was stored under <code>swiftai.session.v1</code> (<code>email: test@test.com</code>), and the browser redirected to <code>/dashboard/home</code> — the written acceptance flow, end to end, in the browser.</li>
+  <li><code>/dashboard/home</code> then issued authenticated API calls: <code>/api/persona-count</code> → <strong>200 success</strong> (dashboard shows "0 total"); with the same Bearer token <code>persona-list</code>, <code>model-list</code>, <code>provider-list</code>, <code>prompt-list</code> all return <strong>200 success</strong>.</li>
+  <li>Created a persona via <code>POST /api/persona-create</code> from the browser (200 success); reloading <code>/dashboard/personas</code> renders "Smoke Persona / active / browser smoke test" in the API-backed table (screenshot taken). This satisfies the API-backed-page criterion through the implemented T05 catalog slice.</li>
+  <li><code>/auth/authknight/logout</code> calls the API logout, clears the local session (localStorage key absent afterwards) and renders the confirmation page.</li>
+</ul>
+
+<h4>Remaining blockers / notes</h4>
+<ul>
+  <li><code>/api/chat-count</code> and <code>/api/mcp-list</code> still return 404 in the sandbox: the T06 chat controllers exist and their package tests pass, but <code>internal/controllers/api/routes.go</code> does not register chat/mcp routes yet — concurrent T06/T07 wiring is unfinished and explicitly outside T10 scope. The dashboard chat count shows "—" and the personas page shows a fetch error for the MCP dropdown until those land. Nothing in T10 blocks them.</li>
+  <li>CMS-enabled caveat and cookie-vs-token unification note above still stand as documented non-blockers.</li>
+</ul>
+
+<h4>Remediation test commands</h4>
+<pre><code>go test -count=1 ./public/... ./internal/routes/      ok project/public, ok project/internal/routes
+go test -count=1 ./cmd/ai-browser ./cmd/server/...     ok (incl. updated sandbox env test)
+go test -count=1 ./internal/middlewares/ ./internal/controllers/api/... ./internal/controllers/website/...  ok all packages
+go vet ./public/... ./internal/routes/                 clean</code></pre>
 
 <h2>Review Feedback</h2>
 <p><strong>Verdict: FAIL</strong> — REV independently verified T10 on 2026-12-03. MD must not complete T10 now. The port is substantially implemented and most route/auth compatibility evidence is good, but there is one clear T10-scope embedded-filesystem security defect and one required security-header integration defect. Separately, the written browser-smoke acceptance criterion remains unmet under a strict reading.</p>

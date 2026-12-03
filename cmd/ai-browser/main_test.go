@@ -23,7 +23,7 @@ func TestSetHardcodedEnv(t *testing.T) {
 		"APP_URL":      "http://127.0.0.1:34756",
 		"APP_HOST":     "127.0.0.1",
 		"APP_PORT":     "34756",
-		"APP_ENV":      "development",
+		"APP_ENV":      "testing",
 		"APP_DEBUG":    "true",
 		"DB_DRIVER":    "sqlite",
 		"DB_DATABASE":  "tmp/ai-browser.db",

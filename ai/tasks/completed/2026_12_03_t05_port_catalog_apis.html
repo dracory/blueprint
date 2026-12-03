@@ -13,7 +13,7 @@
   <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_t05_port_catalog_apis</dd>
   <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">DEV</dd>
   <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">Critical</dd>
-  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-info">Review</span></dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Completed</span></dd>
   <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-03</dd>
   <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-08</dd>
 </dl>
@@ -37,12 +37,12 @@
 
 <h2>Acceptance Criteria</h2>
 <ul class="list-unstyled">
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>go test ./internal/controllers/api/...</code> passes for the implemented catalog packages.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Every endpoint listed in Requirements is registered and covered by at least one success-path test.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Tests cover unauthenticated requests, invalid JSON/payloads, missing IDs, validation failures, not-found rows, update behavior, and soft-delete behavior.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Tests prove provider API keys are not returned in list/find/create/update responses.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Persona MCP server IDs, prompt content/history, model modalities/pricing/context/metadata, and provider configuration round-trip correctly.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>go test ./...</code> has no new failures caused by this task.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>go test ./internal/controllers/api/...</code> passes for the implemented catalog packages.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Every endpoint listed in Requirements is registered and covered by at least one success-path test.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Tests cover unauthenticated requests, invalid JSON/payloads, missing IDs, validation failures, not-found rows, update behavior, and soft-delete behavior.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Tests prove provider API keys are not returned in list/find/create/update responses.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Persona MCP server IDs, prompt content/history, model modalities/pricing/context/metadata, and provider configuration round-trip correctly.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>go test ./...</code> has no new failures caused by this task.</label></li>
 </ul>
 
 <h2>Dependencies</h2>
@@ -116,7 +116,38 @@ go test ./...
 <p>The temporary extraction under <code>tmp/v1ref-t05/</code> was deleted before the broad test run because it was only a reference copy and was never intended to compile as part of main.</p>
 
 <h2>Review Feedback</h2>
-<p>Filled in by the reviewer.</p>
+<p><strong>Verdict: PASS WITH NOTES</strong> — independently verified by REV on 2026-12-03. MD may complete T05. No T05 blocking defect was found.</p>
+
+<h3>Independent verification performed</h3>
+<ul>
+  <li>Read the implementation directly in <code>internal/controllers/api/{provider,model,persona,prompt}</code>, central registration in <code>internal/controllers/api/routes.go</code>, main-router inclusion in <code>internal/routes/router.go</code>, the catalog tests, the agentstore query/update behavior, and the corresponding v1 controllers on <code>v1-static-frontend-cleanlit</code>.</li>
+  <li>Endpoint inventory is exact for T05 scope: five provider endpoints, five model endpoints, six persona endpoints, and four prompt endpoints. All are POST JSON routes, centrally aggregated, included by the main router, and protected by <code>middlewares.NewAPIAuthMiddleware</code>. <code>/api/openrouter-sync-models</code> is correctly absent.</li>
+  <li>v1 compatibility confirmed for request field names, response envelopes and object keys (including persona responses under <code>agent</code>), draft defaults, validation messages, invalid-JSON/missing-field behavior, provider type-in-description compatibility, soft-delete visibility through find-by-id, persona list/count filters and pagination inputs, and prompt newest-first history behavior.</li>
+  <li>Provider configuration round-trips while <code>api_key</code> is always blank in create/list/find/update responses. Blank-key updates leave the stored secret unchanged; replacement keys are persisted but not echoed. No other response path in these controllers echoes the submitted key.</li>
+  <li>Model input/output modalities, prices, context, metadata, source, timestamps, and status round-trip through create/find/update/list. Persona model/prompt references, opening message, status, and comma-separated MCP server IDs round-trip; persona count honors query and soft-delete filters. Prompt content and history persist through list after update.</li>
+  <li>The intentional stricter reference validation is implemented in application code without database foreign keys. Missing or soft-deleted providers are rejected for models; missing or soft-deleted models/prompts are rejected for personas. This is a data-integrity improvement with a real but limited compatibility risk: v1 permitted dangling references. The risk is acceptable because the dashboard chooses existing catalog rows, blank optional persona references remain allowed, and updates only validate a reference when that reference is changed.</li>
+  <li>Catalog objects are intentionally unowned/shared, matching v1. The implementation does not use the authenticated user for ownership filtering or authorization. This security implication is explicitly documented in the task evidence and is already represented in T12's authorization audit scope.</li>
+  <li>Tests are behavioral rather than mock-only: they exercise real routes and middleware with authenticated seeded users, the migrated in-memory SQLite agentstore, multi-endpoint lifecycles, invalid JSON/payloads, missing IDs, validation failures, not-found rows, disabled-store failures, pagination/filtering, soft deletes, reference failures, round trips, and secret redaction. No external network dependency was found.</li>
+</ul>
+
+<h3>Commands run by REV</h3>
+<ul>
+  <li><code>go test -count=1 ./internal/controllers/api/...</code> — passed, including the four catalog packages and concurrent chat package.</li>
+  <li><code>go vet ./internal/controllers/api/... &amp;&amp; go build ./cmd/server ./cmd/ai-browser</code> — passed with no output.</li>
+  <li><code>gofmt -l internal/controllers/api/provider internal/controllers/api/model internal/controllers/api/persona internal/controllers/api/prompt internal/controllers/api/routes.go internal/controllers/api/routes_test.go</code> — no output.</li>
+  <li><code>go test ./...</code> — all packages passed except <code>project/cmd/ai-browser</code>. The isolated failure is <code>TestSetHardcodedEnv</code>: <code>cmd/ai-browser/main.go</code> now sets <code>APP_ENV=testing</code> while <code>main_test.go</code> still expects <code>development</code>. A focused rerun of <code>go test -count=1 ./cmd/ai-browser -run TestSetHardcodedEnv</code> fails the same way. This is active T10 sandbox churn, not caused by T05; no T05 package failed.</li>
+</ul>
+
+<h3>Nonblocking notes for MD/T12</h3>
+<ul>
+  <li>The stricter reference validation is the correct security/data-integrity trade-off for new writes, but it is not byte-for-byte v1 leniency. If a deployed client intentionally creates dangling catalog references, it will now receive <code>provider not found</code>, <code>model not found</code>, or <code>prompt not found</code>. This is documented and accepted as hardening, not a hidden regression.</li>
+  <li>MCP server IDs are normalized and round-tripped but not existence-validated. That matches v1 and the T05 acceptance text; consider validating them after T07 lands or in T12 once MCP lifecycle semantics are complete.</li>
+  <li>Update responses serialize the already-loaded entity, so provider/model/prompt responses can contain the pre-update <code>updated_at</code> even though the database row is refreshed; persona updates do not refresh <code>updated_at</code> at all. This matches the ported v1/store behavior, so it is not a T05 compatibility failure, but T12 should decide whether to correct and document it as a bug fix.</li>
+  <li>Soft-deleting a missing ID is a no-op success at store level, inherited from v1. Tests cover missing-row behavior for find/update and soft-delete behavior for existing rows; they do not assert missing-row delete semantics. If a not-found error is desired, make that an explicit hardening decision rather than an undocumented compatibility change.</li>
+  <li>The shared unowned catalog remains a production security concern: any authenticated API user can mutate providers, including keys/base URLs used by later completion flows. It is preserved only because the task explicitly requires v1 scoping and must be resolved or consciously accepted in T12 before production cutover.</li>
+</ul>
+
+<p>No implementation files were changed by REV, nothing was committed, and concurrent T06/T10 work was not modified. REV edited only this Review Feedback section.</p>
 </main>
 </body>
 </html>

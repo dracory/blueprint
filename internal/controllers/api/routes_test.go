@@ -6,7 +6,7 @@ import (
 	"project/internal/testutils"
 )
 
-func TestRoutesIncludesAuthAndCatalogRoutes(t *testing.T) {
+func TestRoutesIncludesAuthCatalogAndChatRoutes(t *testing.T) {
 	application := testutils.Setup(
 		testutils.WithAgentStore(true),
 		testutils.WithSessionStore(true),
@@ -14,8 +14,8 @@ func TestRoutesIncludesAuthAndCatalogRoutes(t *testing.T) {
 	)
 
 	routes := Routes(application)
-	if len(routes) != 22 {
-		t.Fatalf("len(Routes) = %d, want 22", len(routes))
+	if len(routes) != 32 {
+		t.Fatalf("len(Routes) = %d, want 32", len(routes))
 	}
 	paths := map[string]bool{}
 	for _, route := range routes {
@@ -43,6 +43,16 @@ func TestRoutesIncludesAuthAndCatalogRoutes(t *testing.T) {
 		{path: "/api/persona-find-by-id"},
 		{path: "/api/persona-update"},
 		{path: "/api/persona-soft-delete"},
+		{path: "/api/chat-create"},
+		{path: "/api/chat-list"},
+		{path: "/api/chat-count"},
+		{path: "/api/chat-find-by-id"},
+		{path: "/api/chat-update"},
+		{path: "/api/chat-soft-delete"},
+		{path: "/api/chat-message-create"},
+		{path: "/api/chat-message-list"},
+		{path: "/api/chat-message-update"},
+		{path: "/api/chat-message-soft-delete"},
 		{path: "/api/prompt-create"},
 		{path: "/api/prompt-list"},
 		{path: "/api/prompt-update"},
@@ -54,5 +64,11 @@ func TestRoutesIncludesAuthAndCatalogRoutes(t *testing.T) {
 				t.Errorf("route %s is not registered", tc.path)
 			}
 		})
+	}
+
+	for _, path := range []string{"/api/chat-completion", "/api/chat-message-regenerate"} {
+		if paths[path] {
+			t.Errorf("orchestration route %s must remain unregistered until T09", path)
+		}
 	}
 }

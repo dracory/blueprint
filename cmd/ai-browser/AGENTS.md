@@ -15,6 +15,12 @@ go run ./cmd/ai-browser -with-user test@example.com -admin
 - DB: dedicated SQLite at `tmp/ai-browser.db` (disposable — delete to reseed)
 - Seeded credentials: `ai-browser@blueprint.local` / `password123`
 - Session key + ready-made `authtoken=...` cookie are printed on startup
+- The sandbox runs with `APP_ENV=testing` (it is itself a test harness), so
+  the dracory test-key API login flow is active inside the sandbox only. The
+  computed test key and a ready-made `/auth/authknight/auth?once=...` login
+  URL are printed on startup; use them to authenticate the static dashboard
+  (`swiftai.session.v1` localStorage token). `test@test.com` is included in
+  the sandbox email allowlist alongside the seeded user.
 
 ## How auto-login works
 
