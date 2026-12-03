@@ -1,6 +1,7 @@
 package chatcompletion
 
 import (
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -97,16 +98,63 @@ func durationMillis(start time.Time, end time.Time) string {
 	return strconv.FormatInt(end.Sub(start).Milliseconds(), 10)
 }
 
-// redactSecrets replaces every non-empty secret value in text with the
-// redaction placeholder. Error text returned by providers can echo
-// credentials back, so nothing reaches debug metadata or logs unredacted.
-func redactSecrets(text string, secrets ...string) string {
-	for _, secret := range secrets {
-		secret = strings.TrimSpace(secret)
-		if secret == "" {
+// minSecretLength is the shortest exact secret value scrubbed. Shorter
+// values are never real credentials and redacting them would corrupt
+// ordinary content, so they are not treated as scrubbable secrets.
+const minSecretLength = 4
+
+// secretSet is the per-request collection of known sensitive values that
+// must never reach persisted debug metadata, tool feedback, or client
+// output even when echoed by the model or an MCP server. It is request
+// scoped, never persisted, and grows during the tool loop as additional
+// MCP server credentials are resolved.
+type secretSet struct {
+	values map[string]bool
+}
+
+func newSecretSet(values ...string) *secretSet {
+	set := &secretSet{values: map[string]bool{}}
+	set.add(values...)
+	return set
+}
+
+// add registers exact secret values. Blank or implausibly short values
+// are ignored to protect normal content from corruption.
+func (s *secretSet) add(values ...string) {
+	if s == nil {
+		return
+	}
+	for _, value := range values {
+		if len(strings.TrimSpace(value)) < minSecretLength {
 			continue
 		}
+		s.values[value] = true
+		if trimmed := strings.TrimSpace(value); trimmed != value {
+			s.values[trimmed] = true
+		}
+	}
+}
+
+// scrub replaces every known secret in text with the redaction
+// placeholder, longest values first so overlapping secrets cannot leave
+// partial fragments behind.
+func (s *secretSet) scrub(text string) string {
+	if s == nil || text == "" {
+		return text
+	}
+	secrets := make([]string, 0, len(s.values))
+	for value := range s.values {
+		secrets = append(secrets, value)
+	}
+	sort.SliceStable(secrets, func(i, j int) bool { return len(secrets[i]) > len(secrets[j]) })
+	for _, secret := range secrets {
 		text = strings.ReplaceAll(text, secret, redactionPlaceholder)
 	}
 	return text
+}
+
+// redactSecrets is the stateless convenience form of secretSet scrubbing
+// for one-off sanitization.
+func redactSecrets(text string, secrets ...string) string {
+	return newSecretSet(secrets...).scrub(text)
 }

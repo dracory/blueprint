@@ -65,6 +65,7 @@ func (s *Service) Regenerate(
 		ChatID:   chat.GetID(),
 		Agent:    map[string]any{"id": chat.GetAgentID()},
 		Messages: completionMessages,
+		Secrets:  input.Secrets,
 	}, false)
 	if err != nil {
 		return nil, err

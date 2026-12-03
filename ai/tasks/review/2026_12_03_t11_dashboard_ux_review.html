@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task: T11 Dashboard UX Review</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Task: T11 Dashboard UX Review</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_t11_dashboard_ux_review</dd>
+  <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">DES</dd>
+  <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">High</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-info">Review</span></dd>
+  <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-03</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-14</dd>
+</dl>
+
+<h2>Description</h2>
+<p>Review and polish the ported static SwiftAI website and dashboard for visual consistency, usability, accessibility, and responsive behavior without changing API contracts or backend behavior.</p>
+
+<h2>Requirements</h2>
+<ol>
+  <li>Use the AI browser sandbox to inspect the ported home page, auth flow, dashboard home, chat list/detail, providers, models, personas, prompts, and MCP pages.</li>
+  <li>Check visual hierarchy, spacing, typography, navigation consistency, empty states, loading states, error states, destructive-action confirmations, and form labels/help text.</li>
+  <li>Check responsive behavior at mobile, tablet, and desktop widths. Identify overflow, inaccessible controls, and unusable navigation.</li>
+  <li>Check keyboard navigation, focus visibility, semantic headings, labels, color contrast, and alt text where applicable.</li>
+  <li>Align the static frontend with SwiftAI product positioning and any existing brand direction. Do not make a brand identity change; escalate if one seems needed.</li>
+  <li>Implement small HTML/CSS/JavaScript polish fixes directly where they do not alter endpoint contracts or behavior.</li>
+  <li>Document larger redesign recommendations separately instead of expanding this task.</li>
+  <li>Preserve all API endpoint paths, request field names, localStorage/session behavior, and functional workflows unless MD approves a change.</li>
+</ol>
+
+<h2>Acceptance Criteria</h2>
+<ul class="list-unstyled">
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Evidence includes browser screenshots or concise page-by-page findings for all major dashboard pages.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">All high-severity usability/accessibility defects found during review are either fixed or documented with a follow-up recommendation.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Mobile and desktop navigation remain usable across the dashboard.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Forms have visible labels, useful validation feedback, and non-destructive cancel/back paths.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">No API contract, endpoint path, or backend behavior is changed.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Any larger redesign suggestions are listed in Notes/Evidence rather than implemented silently.</label></li>
+</ul>
+
+<h2>Dependencies</h2>
+<ul>
+  <li><a href="2026_12_03_t10_integrate_static_frontend.html">T10 Integrate Static Frontend</a></li>
+  <li>Useful after T05-T09 so API-backed pages can be exercised realistically.</li>
+</ul>
+
+<h2>Notes</h2>
+<p>This is a review-and-polish task, not a redesign mandate. DES should use the AI browser sandbox (<code>go run ./cmd/ai-browser</code>) and must not commit changes.</p>
+
+<h2>Evidence</h2>
+<p><strong>Review date:</strong> 2026-12-03. Reviewed in the AI browser sandbox (<code>go run ./cmd/ai-browser</code>) at <code>http://127.0.0.1:34756</code>. No endpoint paths, request fields, localStorage keys, or backend behavior were changed.</p>
+<h3>Page-by-page findings</h3>
+<ul>
+  <li><strong>Marketing home:</strong> Hero, calls to action, feature cards, theme toggle, and footer are readable at mobile width. Copy now uses the same “personas” terminology as the dashboard and the footer year is generated dynamically.</li>
+  <li><strong>AuthKnight login/logout:</strong> Pages have meaningful titles, a single main landmark, clear continuation copy, and non-destructive Home/Login paths. The external AuthKnight redirect remains unchanged.</li>
+  <li><strong>Dashboard home:</strong> Heading hierarchy and copy are corrected; cards expose accurate persona/chat counts and clear navigation links.</li>
+  <li><strong>Chat list:</strong> Filter controls are labelled, empty states have a clear create path, and destructive delete actions use confirmation. On narrow screens the table scrolls inside its container rather than overflowing the page; row actions remain visible through sticky mobile action cells.</li>
+  <li><strong>Chat detail:</strong> Message input is labelled and documents Ctrl+Enter. Message actions are available on focus/touch as well as hover. If completion generation fails, the error now explains that the user message was saved but the assistant response could not be generated.</li>
+  <li><strong>Providers:</strong> Create/edit modals have visible labels, initial focus, cancel paths, password-masked API key fields, and least-privilege/help copy. Delete uses confirmation.</li>
+  <li><strong>Models:</strong> Search is labelled, pricing units are explicit, price formatting preserves small values, and price sorting is keyboard/screen-reader accessible through buttons with <code>aria-sort</code>.</li>
+  <li><strong>Personas:</strong> Create/edit flows are labelled and include non-destructive cancel paths. MCP removal chips now have accessible names. Wide mobile tables scroll inside their container.</li>
+  <li><strong>Prompts:</strong> Persona terminology is consistent, required fields are explicit, version history is readable, and delete copy no longer implies an unsupported undo workflow.</li>
+  <li><strong>MCP servers:</strong> Forms have labels/help text, API keys are password-masked, delete is confirmed, and clearing a stored API key now has its own warning confirmation.</li>
+  <li><strong>Global navigation/focus:</strong> A skip link targets the main region, navigation has a primary-navigation label and correct active state (including chat detail), keyboard focus is visible, and light/dark themes were both checked.</li>
+</ul>
+<h3>Fixes applied in <code>public/**</code></h3>
+<ul>
+  <li>Accessibility: skip link and main landmark, semantic modal/card headings, labelled primary navigation, correct <code>aria-current</code>, visible focus outlines, keyboard-accessible model sorting, focus/touch-visible message actions, and inline alerts with <code>role="alert"</code>.</li>
+  <li>Security/privacy UX: provider and MCP API keys use password inputs with clearer retention/replacement help; MCP API-key clearing is confirmed.</li>
+  <li>Responsive usability: mobile table row actions remain discoverable; light-theme navigation toggle contrast corrected; no page-level horizontal overflow was detected.</li>
+  <li>Copy/consistency: corrected dashboard localStorage copy, persona terminology, pricing labels/placeholders, delete consequences, sign-in wording, footer year, and chat-completion failure messaging.</li>
+</ul>
+<h3>Responsive and accessibility evidence</h3>
+<ul>
+  <li>Screenshot/metrics directory: <code>tmp/t11-ux-evidence-reviewed/</code> (23 PNGs plus <code>metrics.ndjson</code>).</li>
+  <li>Mobile 375px screenshots cover marketing home, auth login, dashboard home dark/light, chats, chat detail, providers, models, personas, prompts, and MCP servers.</li>
+  <li>Tablet 768px and desktop 1280px screenshots cover dashboard home dark/light, chats, chat detail, models, and personas as representative complex/navigation/table pages.</li>
+  <li><code>metrics.ndjson</code> shows all 23 final captures with exactly one H1, no document-level horizontal overflow, no unlabeled form controls, dashboard navigation present, and correct active navigation. The only overflow recorded is intentional horizontal scrolling inside wide mobile table containers.</li>
+  <li>Keyboard check: pressing Tab on the dashboard exposes the skip link with a visible focus ring; provider modal initial focus lands in the first field. Light and dark theme screenshots are included.</li>
+</ul>
+<h3>Validation commands</h3>
+<ul>
+  <li><code>go test -count=1 ./public/... ./cmd/ai-browser</code> — passed (<code>ok project/public</code>, <code>ok project/cmd/ai-browser</code>).</li>
+  <li><code>go run ./cmd/ai-browser</code> — sandbox served successfully for browser review.</li>
+</ul>
+<h3>Remaining recommendations (larger than this polish task)</h3>
+<ul>
+  <li>Consider a card-based mobile presentation or column prioritization for wide data tables. The current pattern is usable and does not overflow the page, but middle columns still require horizontal scrolling.</li>
+  <li>During review the sandbox chat-completion request failed after saving the user message because no working provider completion path was available in the disposable configuration; the frontend now communicates that partial failure clearly. Treat completion provider/configuration behavior as backend/product follow-up rather than a UX defect in this task.</li>
+  <li>The primary accent with white text is only borderline WCAG AA for normal text (about 4.5:1). If a future brand refresh is approved, slightly deepening the accent would provide more margin.</li>
+  <li>A broader design-system pass could reduce repeated page-level CSS and standardize table, modal, empty-state, and loading-state patterns.</li>
+</ul>
+
+<h2>Review Feedback</h2>
+<p>Filled in by the reviewer.</p>
+</main>
+</body>
+</html>

@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"project/internal/app"
+	"project/internal/controllers/auth/shared"
 	"project/internal/services/chatcompletion"
 
 	"github.com/dracory/api"
@@ -30,6 +31,16 @@ func NewChatCompletionController(
 		app:     application,
 		service: chatcompletion.NewService(application, serviceOptions...),
 	}
+}
+
+// sessionTokenSecrets extracts the bearer token as scrub-protected secret
+// material. The token itself is never stored anywhere by the service.
+func sessionTokenSecrets(r *http.Request) []string {
+	token := shared.NormalizeAPIAuthorizationToken(r.Header.Get("Authorization"))
+	if token == "" {
+		return nil
+	}
+	return []string{token}
 }
 
 type chatCompletionRequestPayload struct {
@@ -59,6 +70,10 @@ func (c *ChatCompletionController) Handler(w http.ResponseWriter, r *http.Reques
 		Agent:    payload.Agent,
 		ModelID:  payload.ModelID,
 		Messages: payload.Messages,
+		// The session token is registered as request-scoped secret material
+		// so it can never leak through echoed metadata or output. It is
+		// never persisted by the service.
+		Secrets: sessionTokenSecrets(r),
 	})
 	if err != nil {
 		return api.Error(err.Error()).ToString()

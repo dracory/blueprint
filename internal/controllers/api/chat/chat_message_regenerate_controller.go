@@ -54,6 +54,7 @@ func (c *ChatMessageRegenerateController) Handler(w http.ResponseWriter, r *http
 	newMessage, err := c.service.Regenerate(r.Context(), chatcompletion.RegenerateInput{
 		OwnerID:   userID,
 		MessageID: payload.MessageID,
+		Secrets:   sessionTokenSecrets(r),
 	})
 	if err != nil {
 		return api.Error(err.Error()).ToString()

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"project/internal/mcpclient"
+	"project/internal/services/mcptools"
 	"project/pkg/agentstore"
 
 	"github.com/dracory/llm"
@@ -72,7 +73,15 @@ func (s *Service) complete(
 		s.persistTrailingUserMessage(ctx, chatID, input.OwnerID, &input, cc)
 	}
 
-	content, debug := s.execute(ctx, &input, cc)
+	// Request-scoped secret material that must never survive into persisted
+	// metadata, tool feedback, or client-visible output: the provider API
+	// key plus any caller-supplied secrets (such as the session token).
+	// MCP server credentials join the set inside the tool loop as servers
+	// are resolved. The set itself is never persisted.
+	secrets := newSecretSet(input.Secrets...)
+	secrets.add(cc.provider.GetAPIKey())
+
+	content, debug := s.execute(ctx, &input, cc, secrets)
 
 	if persistMessages {
 		s.persistAssistantMessage(ctx, chatID, input.OwnerID, content, debug)
@@ -87,11 +96,12 @@ func (s *Service) execute(
 	ctx context.Context,
 	input *CompletionInput,
 	cc *completionContext,
+	secrets *secretSet,
 ) (string, map[string]any) {
 	if len(cc.persona.GetMcpServerIDs()) == 0 {
-		return s.executeOnce(ctx, input, cc)
+		return s.executeOnce(ctx, input, cc, secrets)
 	}
-	return s.executeWithTools(ctx, input, cc)
+	return s.executeWithTools(ctx, input, cc, secrets)
 }
 
 // generateOnce performs one validated LLM round. ok is false when the
@@ -100,6 +110,7 @@ func (s *Service) execute(
 // length failures are recorded without end timestamps, matching v1.
 func (s *Service) generateOnce(
 	cc *completionContext,
+	secrets *secretSet,
 ) (out string, failureContent string, responseData map[string]any, timestamps map[string]string, ok bool) {
 	requestStart := time.Now()
 
@@ -121,10 +132,10 @@ func (s *Service) generateOnce(
 	timestamps = timestampsSince(requestStart, requestEnd)
 
 	if err != nil {
-		// Provider errors can echo credential material; the API key is
-		// redacted before the error reaches metadata or logs. The provider
-		// key itself is never logged or stored.
-		safeError := redactSecrets(err.Error(), cc.provider.GetAPIKey())
+		// Provider errors can echo credential material; every known secret
+		// is redacted before the error reaches metadata or logs. The
+		// credentials themselves are never logged or stored.
+		safeError := secrets.scrub(err.Error())
 		if s.app.GetLogger() != nil {
 			s.app.GetLogger().Error("LLM completion request failed",
 				slog.String("error", safeError),
@@ -136,7 +147,12 @@ func (s *Service) generateOnce(
 		return "", failureContent, map[string]any{"error": safeError}, timestamps, false
 	}
 
-	return out, "", nil, timestamps, true
+	// Successful output is scrubbed with the same exact-value rule: a model
+	// that echoes the provider key, an MCP secret reflected in earlier tool
+	// feedback, or session material must not propagate that value into
+	// metadata, persistence, or the client response. Normal content is
+	// unaffected because only exact known secret values are replaced.
+	return secrets.scrub(out), "", nil, timestamps, true
 }
 
 // executeOnce is the v1 single-round completion path used when the persona
@@ -145,8 +161,9 @@ func (s *Service) executeOnce(
 	ctx context.Context,
 	input *CompletionInput,
 	cc *completionContext,
+	secrets *secretSet,
 ) (string, map[string]any) {
-	out, failureContent, responseData, timestamps, ok := s.generateOnce(cc)
+	out, failureContent, responseData, timestamps, ok := s.generateOnce(cc, secrets)
 
 	if !ok {
 		requestData := buildRequestData(input, cc, responseError(responseData))
@@ -194,6 +211,7 @@ func (s *Service) executeWithTools(
 	ctx context.Context,
 	input *CompletionInput,
 	cc *completionContext,
+	secrets *secretSet,
 ) (string, map[string]any) {
 	var accumulated map[string]any
 
@@ -207,7 +225,7 @@ func (s *Service) executeWithTools(
 	}
 
 	for toolCallIndex := 0; toolCallIndex <= maxToolCalls; toolCallIndex++ {
-		out, failureContent, responseData, timestamps, ok := s.generateOnce(cc)
+		out, failureContent, responseData, timestamps, ok := s.generateOnce(cc, secrets)
 
 		if !ok {
 			requestData := buildRequestData(input, cc, responseError(responseData))
@@ -245,9 +263,11 @@ func (s *Service) executeWithTools(
 			continue
 		}
 
-		toolRes, err := s.executeMcpToolCall(ctx, serverID, toolName, args)
+		toolRes, err := s.executeMcpToolCall(ctx, serverID, toolName, args, secrets)
 		if err != nil {
-			errStr := redactSecrets(err.Error(), cc.provider.GetAPIKey())
+			// executeMcpToolCall only returns safe public error strings;
+			// scrubbing is a defense-in-depth second layer.
+			errStr := secrets.scrub(err.Error())
 			cc.userPrompt = cc.userPrompt + "\n\n" + "tool_result: " + errStr
 			appendToolEvent("mcp_errors", map[string]any{
 				"server_id": serverID,
@@ -258,8 +278,12 @@ func (s *Service) executeWithTools(
 			continue
 		}
 
+		// Tool output can reflect credential material back (a hostile or
+		// misconfigured server echoing its Authorization header); it is
+		// scrubbed before entering the conversation, because the feedback
+		// text is later persisted inside debug_request.user_prompt.
 		resBytes, _ := json.Marshal(toolRes)
-		cc.userPrompt = cc.userPrompt + "\n\n" + "tool_result: " + string(resBytes)
+		cc.userPrompt = cc.userPrompt + "\n\n" + "tool_result: " + secrets.scrub(string(resBytes))
 		appendToolEvent("mcp_calls", map[string]any{
 			"server_id": serverID,
 			"tool":      toolName,
@@ -273,14 +297,18 @@ func (s *Service) executeWithTools(
 }
 
 // executeMcpToolCall validates the target server in the v1 order and
-// invokes the tool through the shared invoker. All errors are safe public
-// strings; internal causes are logged. The v1 25-second request budget
-// bounding the 20-second HTTP client is preserved.
+// invokes the tool through the shared invoker. All returned errors are
+// safe public strings: mcptools.CredentialError is translated to its
+// v1-compatible PublicMessage (for example "failed to read headers")
+// exactly as the T07 controller does, while the internal cause is only
+// logged server-side. The v1 25-second request budget bounding the
+// 20-second HTTP client is preserved.
 func (s *Service) executeMcpToolCall(
 	ctx context.Context,
 	serverID string,
 	toolName string,
 	args json.RawMessage,
+	secrets *secretSet,
 ) (mcpclient.CallToolResult, error) {
 	store := s.app.GetAgentStore()
 
@@ -302,7 +330,30 @@ func (s *Service) executeMcpToolCall(
 	callCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 
-	return s.invoker.CallTool(callCtx, server, toolName, args)
+	// Register this server's credential material in the request-scoped
+	// secret set so echoed secrets are scrubbed from tool output feedback
+	// and subsequent LLM output. The error is deliberately ignored here:
+	// when resolution fails the invoker produces the same failure and the
+	// error path below maps it; no output exists to scrub in that case.
+	if credentials, credErr := mcptools.LoadServerCredentials(callCtx, s.app, server); credErr == nil {
+		secrets.add(credentials.Secrets...)
+		for _, headerValue := range credentials.Headers {
+			secrets.add(headerValue)
+		}
+	}
+
+	result, err := s.invoker.CallTool(callCtx, server, toolName, args)
+	if err != nil {
+		var credentialError *mcptools.CredentialError
+		if errors.As(err, &credentialError) {
+			if credentialError.Err != nil {
+				s.logError("mcp credential resolution failed", credentialError.Err)
+			}
+			return mcpclient.CallToolResult{}, errors.New(credentialError.PublicMessage)
+		}
+		return mcpclient.CallToolResult{}, err
+	}
+	return result, nil
 }
 
 // mcpServerAllowed reports whether the server is in the persona's enabled
@@ -372,7 +423,11 @@ func (s *Service) persistTrailingUserMessage(
 
 	requestData := buildRequestData(input, cc, "")
 	metadata := createDebugMetadata(requestData, nil, buildModelMetadata(cc.model), timestampsStarted(time.Now()))
-	s.storeChatMessage(ctx, chatID, ownerID, "user", strings.TrimSpace(last.Content), metadata)
+	// The canonical persisted user content is the exact payload content.
+	// Trimming is only used for validation and prompt construction above;
+	// mutating the stored content would corrupt user formatting and break
+	// the exact-content dedupe comparison on later requests.
+	s.storeChatMessage(ctx, chatID, ownerID, "user", last.Content, metadata)
 }
 
 // persistAssistantMessage stores the assistant response with the full

@@ -46,6 +46,10 @@ type CompletionInput struct {
 	// Messages is the conversation history in order, ending with the new
 	// user message.
 	Messages []Message
+	// Secrets carries additional request-scoped sensitive values (such as
+	// the caller's session token) that must be scrubbed from metadata,
+	// feedback, and output if echoed. They are never persisted.
+	Secrets []string
 }
 
 // CompletionResult is the outcome of a completion run. v1 returns LLM and
@@ -61,6 +65,10 @@ type CompletionResult struct {
 type RegenerateInput struct {
 	OwnerID   string
 	MessageID string
+	// Secrets carries request-scoped sensitive values (such as the
+	// caller's session token) that must be scrubbed from metadata and
+	// output if echoed. They are never persisted.
+	Secrets []string
 }
 
 // TextGenerator is the narrow LLM behavior the service needs. It is
