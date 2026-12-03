@@ -11,6 +11,7 @@ import (
 
 	"github.com/dracory/auth"
 	"github.com/dracory/base/cfmt"
+	"github.com/dracory/test"
 	"github.com/dracory/blindindexstore"
 	"github.com/dracory/sessionstore"
 	"github.com/dracory/subscriptionstore"
@@ -83,6 +84,19 @@ func seedUserAndSession(app app.AppInterface, email string, isAdmin bool) error 
 	cfmt.Infoln("User ID:    ", user.GetID())
 	cfmt.Infoln("Session Key:", session.GetKey())
 	cfmt.Infoln("Cookie:     ", auth.CookieName+"="+session.GetKey())
+	if app.GetConfig().IsEnvTesting() {
+		cfg := app.GetConfig()
+		apiTestKey := test.TestKey(
+			cfg.GetDatabaseDriver(),
+			cfg.GetDatabaseHost(),
+			cfg.GetDatabasePort(),
+			cfg.GetDatabaseName(),
+			cfg.GetDatabaseUsername(),
+			cfg.GetDatabasePassword(),
+		)
+		cfmt.Infoln("API Test Key (once):", apiTestKey)
+		cfmt.Infoln("API Login URL: ", appURL+"/auth/authknight/auth?once="+apiTestKey)
+	}
 	cfmt.Infoln("Login URL:  ", appURL+links.AUTH_LOGIN)
 	cfmt.Infoln("Dashboard:  ", appURL+links.USER_HOME)
 	cfmt.Infoln("==================================================")

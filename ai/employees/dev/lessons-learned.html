@@ -25,7 +25,9 @@
 <h2>Active Rules</h2>
 <p>Short one-line rules, each with the date learned, maximum about 20. This is the only section read every session.</p>
 <ul>
-  <!-- <li><strong>Rule in one line.</strong> <small>(learned YYYY-MM-DD)</small></li> -->
+  <li><strong>Never leave copied reference source inside the Go module while verifying; extract it outside the module or delete it before broad tests.</strong> <small>(learned 2026-12-03)</small></li>
+  <li><strong>When checking soft-delete sentinels, compare normalized datetime strings rather than <code>Carbon.String()</code> output.</strong> <small>(learned 2026-12-03)</small></li>
+  <li><strong>When porting legacy APIs, preserve response field contracts but redact write-only secrets even if the legacy implementation leaked them.</strong> <small>(learned 2026-12-03)</small></li>
 </ul>
 </section>
 
@@ -38,6 +40,18 @@
   <p><strong>Lesson in bold.</strong> What happened, what was learned, what to do differently next time.</p>
 </article>
 -->
+<article class="mb-4">
+  <h3>Temporary reference copies: T05 catalog API port (2026-12-03)</h3>
+  <p><strong>Never leave copied reference source inside the Go module while verifying.</strong> A read-only copy of v1 controllers under <code>tmp/v1ref-t05/</code> made <code>go test ./...</code> fail because the copied code referenced v1-only symbols. The real implementation packages were already passing. Next time extract reference code outside the module, or delete it before running repository-wide verification.</p>
+</article>
+<article class="mb-4">
+  <h3>Soft-delete sentinel comparisons: T05 catalog API port (2026-12-03)</h3>
+  <p><strong>Do not use <code>Carbon.String()</code> for soft-delete sentinel comparisons.</strong> <code>agentstore.MAX_DATETIME</code> is <code>9999-12-31 23:59:59</code>, but <code>Carbon.String()</code> can include a UTC suffix after parsing database values. Use a normalized layout such as <code>ToDateTimeString()</code> or <code>time.Format()</code>, or compare clock values directly.</p>
+</article>
+<article class="mb-4">
+  <h3>Legacy secret leakage: T05 catalog API port (2026-12-03)</h3>
+  <p><strong>Security regressions in legacy code should not be ported for compatibility.</strong> v1 returned plaintext provider API keys because the dashboard edit form reused the response field. The compatible safer contract is to keep the <code>api_key</code> response field but return it blank, and treat blank update values as “leave unchanged”.</p>
+</article>
 </section>
 </main>
 </body>

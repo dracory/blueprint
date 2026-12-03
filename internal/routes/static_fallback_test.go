@@ -352,3 +352,117 @@ func TestStaticFallback_DynamicHomeNotShadowedWithRealRouter(t *testing.T) {
 		t.Fatalf("expected dynamic swagger response, got static redirect page")
 	}
 }
+
+func TestStaticFallback_StaticResponsesCarrySecurityHeaders(t *testing.T) {
+	t.Parallel()
+
+	app := testutils.Setup(
+		testutils.WithCacheStore(true),
+		testutils.WithSessionStore(true),
+		testutils.WithUserStore(true),
+	)
+	handler := routes.WithStaticFallback(routes.Router(app))
+
+	requiredHeaders := []string{
+		"Content-Security-Policy",
+		"X-Frame-Options",
+		"X-Content-Type-Options",
+		"Referrer-Policy",
+		"Permissions-Policy",
+	}
+
+	paths := []string{
+		"/website/home",
+		"/dashboard/home",
+		"/shared/theme.js",
+	}
+
+	for _, path := range paths {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, req)
+
+		if rr.Code != http.StatusOK {
+			t.Errorf("path %q: expected status %d, got %d", path, http.StatusOK, rr.Code)
+			continue
+		}
+
+		for _, header := range requiredHeaders {
+			if rr.Header().Get(header) == "" {
+				t.Errorf("path %q: expected security header %q on static response, missing", path, header)
+			}
+		}
+	}
+}
+
+func TestStaticFallback_DynamicContentTypeNotLeakedIntoStaticResponse(t *testing.T) {
+	t.Parallel()
+
+	dynamic := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("X-Test-Security", "present")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte("not found"))
+	})
+
+	handler := routes.WithStaticFallback(dynamic)
+
+	req := httptest.NewRequest(http.MethodGet, "/shared/theme.js", nil)
+	rr := httptest.NewRecorder()
+	handler.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d", http.StatusOK, rr.Code)
+	}
+
+	if got := rr.Header().Get("Content-Type"); !strings.HasPrefix(got, "application/javascript") {
+		t.Fatalf("expected static javascript content type, got dynamic-leaked %q", got)
+	}
+
+	if got := rr.Header().Get("X-Test-Security"); got != "present" {
+		t.Fatalf("expected dynamic security headers preserved, got %q", got)
+	}
+}
+
+func TestStaticFallback_GoSourceFilesNotServed(t *testing.T) {
+	t.Parallel()
+
+	handler := routes.WithStaticFallback(notFoundHandler)
+
+	paths := []string{
+		"/embed.go",
+		"/embed_test.go",
+		"/../embed.go",
+	}
+
+	for _, path := range paths {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, req)
+
+		if strings.Contains(rr.Body.String(), "package public") {
+			t.Errorf("path %q: go source file served through static fallback", path)
+		}
+	}
+}
+
+func TestStaticFallback_GoSourceFilesNotServedWithRealRouter(t *testing.T) {
+	t.Parallel()
+
+	app := testutils.Setup(
+		testutils.WithCacheStore(true),
+		testutils.WithSessionStore(true),
+		testutils.WithUserStore(true),
+	)
+	handler := routes.WithStaticFallback(routes.Router(app))
+
+	for _, path := range []string{"/embed.go", "/embed_test.go"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, req)
+
+		if rr.Code == http.StatusOK || strings.Contains(rr.Body.String(), "package public") {
+			t.Errorf("path %q: go source file accessible through real router, status %d", path, rr.Code)
+		}
+	}
+}

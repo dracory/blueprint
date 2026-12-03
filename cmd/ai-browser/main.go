@@ -38,9 +38,12 @@ func main() {
 		email = aiBrowserDefaultEmail
 	}
 
-	// Restrict the allowlist to the seeded email so the sandbox only ever
-	// authenticates its own fixture user.
-	_ = os.Setenv("AUTH_EMAILS_ALLOWED_ACCESS", email)
+	// Restrict the allowlist to the seeded email plus the fixed testing-only
+	// email so the sandbox only ever authenticates its own fixture users.
+	// The testing email is required for the T04 test-key API login flow,
+	// which is active here because the sandbox runs in the testing
+	// environment; it has no meaning outside it.
+	_ = os.Setenv("AUTH_EMAILS_ALLOWED_ACCESS", email+","+"test@test.com")
 
 	cfg, err := config.NewFromEnv()
 	if err != nil {
@@ -126,7 +129,12 @@ func setHardcodedEnv() {
 	_ = os.Setenv("APP_URL", "http://127.0.0.1:34756")
 	_ = os.Setenv("APP_HOST", "127.0.0.1")
 	_ = os.Setenv("APP_PORT", "34756")
-	_ = os.Setenv("APP_ENV", "development")
+	// The sandbox runs in the testing environment: it is itself an automated
+	// testing harness, never a production deployment (it refuses production
+	// above). Testing mode is what activates the dracory test-key shortcut
+	// in the T04 API login flow, which the browser smoke validation uses.
+	// No production or development deployment is affected.
+	_ = os.Setenv("APP_ENV", "testing")
 	_ = os.Setenv("APP_DEBUG", "true")
 
 	_ = os.Setenv("DB_DRIVER", "sqlite")

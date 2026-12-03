@@ -56,7 +56,48 @@
 <p>v1 calls the persona reference <code>agent_id</code> on chat even though the implementation uses personas. Preserve the external field name for compatibility; document the terminology mismatch internally rather than renaming the API field.</p>
 
 <h2>Evidence</h2>
-<p>Filled in by the assignee before moving to review: command output, links, diffs.</p>
+<p>Implemented by DEV on 2026-12-03. Nothing was committed. Central registration is intentionally not complete because T05 currently owns <code>internal/controllers/api/routes.go</code>.</p>
+
+<h3>Complete in this phase</h3>
+<ul>
+  <li>Added the complete package under <code>internal/controllers/api/chat</code>: ten thin CRUD controllers, v1-compatible mappers, shared validation/ownership helpers, package-level <code>Routes(application)</code>, and table-driven integration-style tests using <code>testutils</code>, two users, real sessions, and the wired agentstore.</li>
+  <li>Implemented protected POST endpoints in the package route registration: <code>/api/chat-create</code>, <code>/api/chat-list</code>, <code>/api/chat-count</code>, <code>/api/chat-find-by-id</code>, <code>/api/chat-update</code>, <code>/api/chat-soft-delete</code>, <code>/api/chat-message-create</code>, <code>/api/chat-message-list</code>, <code>/api/chat-message-update</code>, and <code>/api/chat-message-soft-delete</code>.</li>
+  <li>Preserved the v1 envelope and field names, including <code>agent_id</code>/<code>agentId</code> and <code>chat_id</code>/<code>chatId</code> aliases, list <code>items</code>/<code>total</code> payloads, soft-delete fields, and the persona opening-message behavior on chat creation.</li>
+  <li>Ownership is enforced for chats and messages through the authenticated API user. Cross-user reads, updates, deletes, message creation, and message-ID probing are denied with not-found responses. No administrator exception was added because none exists in the inspected v1 controllers.</li>
+  <li>Message creation/update validates non-empty content, requires an existing active owned chat, accepts only standard LLM roles (<code>user</code>, <code>assistant</code>, <code>system</code>, <code>tool</code>), validates metadata objects, and preserves v1 model metadata merging. Message list ordering remains the v1/agentstore <code>created_at asc</code> ordering.</li>
+  <li>Ordinary list/find/message operations exclude soft-deleted records immediately after deletion. The controller helper compares the active sentinel rather than relying only on carbon's second-precision <code>IsPast</code>, which can report a row deleted in the current second as active.</li>
+  <li>No completion or regeneration controller, route, fake stub, or orchestration logic was added. Those endpoints remain isolated for T09.</li>
+</ul>
+
+<h3>Required central-registration integration (not yet applied)</h3>
+<p>After T05 finishes and central route ownership is released, make exactly these two edits to <code>internal/controllers/api/routes.go</code>:</p>
+<pre><code>import (
+    "project/internal/app"
+    apiauth "project/internal/controllers/api/auth"
++   "project/internal/controllers/api/chat"
+    "project/internal/controllers/api/model"
+    "project/internal/controllers/api/persona"
+    "project/internal/controllers/api/prompt"
+    "project/internal/controllers/api/provider"
+)</code></pre>
+<p>and inside <code>Routes(application)</code>:</p>
+<pre><code>routes = append(routes, model.Routes(application)...)
++routes = append(routes, chat.Routes(application)...)
+routes = append(routes, prompt.Routes(application)...)</code></pre>
+<p>The plus signs indicate the added lines; placement among the catalog routes is not behaviorally significant. Then run <code>go test ./internal/controllers/api/...</code>. Do not add <code>/api/chat-completion</code> or <code>/api/chat-message-regenerate</code> during this wiring step; they belong to T09.</p>
+
+<h3>Verification</h3>
+<ul>
+  <li><code>go test -count=1 ./internal/controllers/api/chat ./pkg/agentstore ./internal/middlewares ./internal/controllers/api/auth</code> — all ok.</li>
+  <li><code>go test -count=1 ./internal/controllers/api/...</code> — all ok, including chat, auth, and the concurrently present T05 catalog packages.</li>
+  <li><code>go vet ./internal/controllers/api/chat</code> — clean.</li>
+  <li>Tests cover all ten endpoint success paths, authentication rejection, invalid role/content/chat references, not-found rows, two-user ownership isolation in both directions, message-ID probing, metadata round-trip through persistence, list ordering, count correctness, soft-delete filtering/inclusion, soft-deleted-chat rejection, and immediate post-delete find behavior.</li>
+</ul>
+
+<h3>Blockers</h3>
+<ul>
+  <li>Only central registration remains blocked on T05's ownership of <code>internal/controllers/api/routes.go</code>. The chat package is otherwise ready for central wiring.</li>
+</ul>
 
 <h2>Review Feedback</h2>
 <p>Filled in by the reviewer.</p>

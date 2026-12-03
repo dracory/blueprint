@@ -52,7 +52,7 @@ func WithStaticFallback(next http.Handler) http.Handler {
 		next.ServeHTTP(buf, r)
 
 		if buf.Status() == http.StatusNotFound && !buf.Committed() {
-			if serveStaticFile(w, r) {
+			if serveStaticFile(w, r, buf.Header()) {
 				return
 			}
 		}
@@ -61,10 +61,30 @@ func WithStaticFallback(next http.Handler) http.Handler {
 	})
 }
 
+// copyDynamicHeaders copies the headers the dynamic middleware chain produced
+// onto the static response. Security headers (CSP, X-Frame-Options,
+// X-Content-Type-Options, Referrer-Policy, Permissions-Policy, HSTS) are set
+// by global middleware regardless of route, so the 404 the static fallback
+// replaces already carries them; discarding them would silently weaken the
+// security posture of every static page. Content-Type and Content-Length are
+// excluded because static serving determines those from the file itself.
+func copyDynamicHeaders(dst, src http.Header) {
+	for key, values := range src {
+		if http.CanonicalHeaderKey(key) == "Content-Type" || http.CanonicalHeaderKey(key) == "Content-Length" {
+			continue
+		}
+		for _, value := range values {
+			dst.Add(key, value)
+		}
+	}
+}
+
 // serveStaticFile writes the embedded public file matching the request path.
+// dynamicHeaders carries the headers the dynamic middleware chain produced
+// for the discarded 404 so application security headers survive the fallback.
 // It returns false when no file matches, the path is unsafe, or the method
 // is not GET/HEAD.
-func serveStaticFile(w http.ResponseWriter, r *http.Request) bool {
+func serveStaticFile(w http.ResponseWriter, r *http.Request, dynamicHeaders http.Header) bool {
 	publicFS := public.PublicFS()
 
 	publicPath := strings.TrimPrefix(r.URL.Path, "/")
@@ -91,6 +111,10 @@ func serveStaticFile(w http.ResponseWriter, r *http.Request) bool {
 	data, modTime, ok := readStaticBytes(publicFS, publicPath)
 	if !ok {
 		return false
+	}
+
+	if dynamicHeaders != nil {
+		copyDynamicHeaders(w.Header(), dynamicHeaders)
 	}
 
 	if w.Header().Get("Content-Type") == "" {

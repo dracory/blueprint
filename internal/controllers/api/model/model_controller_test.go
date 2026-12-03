@@ -347,6 +347,27 @@ func TestModelLifecycleRoundTripAndSoftDelete(t *testing.T) {
 	}
 }
 
+func TestModelUpdateRejectsInvalidProviderReference(t *testing.T) {
+	application := setupModelTestApp()
+	token := seedModelAuthToken(t, application)
+	providerID := seedModelProvider(t, application)
+
+	model := agentstore.NewModel()
+	model.SetName("Referenced model")
+	model.SetProviderID(providerID)
+	model.SetProviderModelKey("referenced-model")
+	if err := application.GetAgentStore().ModelCreate(t.Context(), model); err != nil {
+		t.Fatalf("create model fixture: %v", err)
+	}
+
+	payload, _ := json.Marshal(map[string]any{"id": model.GetID(), "provider_id": "missing"})
+	res := callModelEndpoint(application, "/api/model-update", token, string(payload))
+	response := decodeModelResponse(t, res.Body.String())
+	if response.Status != "error" || response.Message != "provider not found" {
+		t.Errorf("response = (%q, %q), want provider not found", response.Status, response.Message)
+	}
+}
+
 func TestModelCreateRejectsSoftDeletedProviderReference(t *testing.T) {
 	application := setupModelTestApp()
 	providerID := seedModelProvider(t, application)
