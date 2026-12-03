@@ -74,6 +74,17 @@ func (e *RedactedError) Unwrap() error {
 // Malformed stored header JSON intentionally resolves to no custom headers,
 // matching v1. The API key becomes Authorization only when the custom headers
 // do not already contain Authorization in any letter case.
+//
+// Custom headers and the API key are resolved independently: a failure in
+// one does not discard or prevent the other. When a resolution fails the
+// returned error is the first failure in v1 order (headers before API key)
+// with the v1-safe public message, while the returned Credentials still
+// carry every independently resolvable value. Callers that only use the
+// credentials when err == nil (the invocation path) observe exactly the
+// same error behavior as before; callers that scrub secrets (the chat
+// completion preload) must use the partial credentials even when err is
+// non-nil, because the resolvable values are real secrets that can be
+// echoed by other servers.
 func LoadServerCredentials(
 	ctx context.Context,
 	application app.AppInterface,
@@ -98,19 +109,30 @@ func LoadServerCredentials(
 		return nil
 	}
 
+	// firstErr records the first resolution failure in v1 order; resolution
+	// of the sibling credential continues regardless.
+	var firstErr error
+	fail := func(err error) {
+		if firstErr == nil {
+			firstErr = err
+		}
+	}
+
 	headersToken := strings.TrimSpace(server.GetHeadersToken())
 	if headersToken != "" {
 		if err := vaultUnavailable(); err != nil {
-			return credentials, err
-		}
-		value, err := application.GetVaultStore().TokenRead(ctx, headersToken, vaultKey)
-		if err != nil {
-			return credentials, &CredentialError{PublicMessage: "failed to read headers", Err: err}
-		}
-		_ = json.Unmarshal([]byte(value), &credentials.Headers)
-		for _, value := range credentials.Headers {
-			if strings.TrimSpace(value) != "" {
-				credentials.Secrets = append(credentials.Secrets, value)
+			fail(err)
+		} else {
+			value, err := application.GetVaultStore().TokenRead(ctx, headersToken, vaultKey)
+			if err != nil {
+				fail(&CredentialError{PublicMessage: "failed to read headers", Err: err})
+			} else {
+				_ = json.Unmarshal([]byte(value), &credentials.Headers)
+				for _, value := range credentials.Headers {
+					if strings.TrimSpace(value) != "" {
+						credentials.Secrets = append(credentials.Secrets, value)
+					}
+				}
 			}
 		}
 	}
@@ -118,29 +140,31 @@ func LoadServerCredentials(
 	apiKeyToken := strings.TrimSpace(server.GetAPIKeyToken())
 	if apiKeyToken != "" {
 		if err := vaultUnavailable(); err != nil {
-			return credentials, err
-		}
-		apiKey, err := application.GetVaultStore().TokenRead(ctx, apiKeyToken, vaultKey)
-		if err != nil {
-			return credentials, &CredentialError{PublicMessage: "failed to read api key", Err: err}
-		}
-		apiKey = strings.TrimSpace(apiKey)
-		if apiKey != "" {
-			credentials.Secrets = append(credentials.Secrets, apiKey)
-		}
-		hasAuthorization := false
-		for key := range credentials.Headers {
-			if strings.EqualFold(strings.TrimSpace(key), "Authorization") {
-				hasAuthorization = true
-				break
+			fail(err)
+		} else {
+			apiKey, err := application.GetVaultStore().TokenRead(ctx, apiKeyToken, vaultKey)
+			if err != nil {
+				fail(&CredentialError{PublicMessage: "failed to read api key", Err: err})
+			} else {
+				apiKey = strings.TrimSpace(apiKey)
+				if apiKey != "" {
+					credentials.Secrets = append(credentials.Secrets, apiKey)
+				}
+				hasAuthorization := false
+				for key := range credentials.Headers {
+					if strings.EqualFold(strings.TrimSpace(key), "Authorization") {
+						hasAuthorization = true
+						break
+					}
+				}
+				if !hasAuthorization && apiKey != "" {
+					credentials.Headers["Authorization"] = "Bearer " + apiKey
+				}
 			}
-		}
-		if !hasAuthorization && apiKey != "" {
-			credentials.Headers["Authorization"] = "Bearer " + apiKey
 		}
 	}
 
-	return credentials, nil
+	return credentials, firstErr
 }
 
 // RedactSecretValues removes known credential material from upstream MCP

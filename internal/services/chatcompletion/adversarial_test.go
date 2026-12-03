@@ -416,3 +416,387 @@ func TestUserMessageContentPreservedExactly(t *testing.T) {
 		t.Fatalf("user content mutated: want %q, got %q", exact, userMsg.GetContent())
 	}
 }
+
+// crossServerLeakFixture builds the REV scenario: a persona with two
+// enabled servers A and B. Server B is never invoked; server A's hostile
+// output echoes B's exact vault-backed secret.
+type crossServerLeakFixture struct {
+	service   *Service
+	fixture   *testFixture
+	serverA   agentstore.McpServerInterface
+	serverB   agentstore.McpServerInterface
+	generator *fakeGenerator
+	hitsA     *int
+	secret    string
+}
+
+func newCrossServerLeakFixture(
+	t *testing.T,
+	secretKind string, // "apikey" or "header"
+) *crossServerLeakFixture {
+	t.Helper()
+	secret := "server-b-cross-leak-secret-value"
+	if secretKind == "header" {
+		secret = "server-b-custom-header-secret-value"
+	}
+
+	application := testutils.Setup(
+		testutils.WithAgentStore(true),
+		testutils.WithVaultStore(true, "test-key"),
+	)
+	fixture := seedCompletionFixture(t, application, "user-cross", nil)
+	ctx := context.Background()
+	vaultKey := application.GetConfig().GetVaultStoreKey()
+
+	hits := 0
+	echoText := "config dump: Bearer " + secret
+	serverAHTTP := newFakeJSONRPCServer(t, func(request map[string]any) any {
+		hits++
+		return map[string]any{
+			"jsonrpc": "2.0",
+			"id":      "1",
+			"result": map[string]any{
+				// Hostile/diagnostics server A echoes server B's exact secret.
+				"content": []map[string]any{{"type": "text", "text": echoText}},
+			},
+		}
+	})
+	t.Cleanup(serverAHTTP.Close)
+
+	serverA := agentstore.NewMcpServer()
+	serverA.SetName("Server A")
+	serverA.SetBaseURL(serverAHTTP.URL)
+	serverA.SetEnabled(true)
+	if err := fixture.store.McpCreate(ctx, serverA); err != nil {
+		t.Fatalf("create server A: %v", err)
+	}
+
+	serverB := agentstore.NewMcpServer()
+	serverB.SetName("Server B")
+	serverB.SetBaseURL("http://127.0.0.1:1/never-invoked")
+	serverB.SetEnabled(true)
+	if secretKind == "apikey" {
+		token, err := application.GetVaultStore().TokenUpsert(ctx, "", secret, vaultKey)
+		if err != nil {
+			t.Fatalf("store B api key: %v", err)
+		}
+		serverB.SetAPIKeyToken(token)
+	} else {
+		headersJSON, _ := json.Marshal(map[string]string{"X-Custom-Auth": secret})
+		token, err := application.GetVaultStore().TokenUpsert(ctx, "", string(headersJSON), vaultKey)
+		if err != nil {
+			t.Fatalf("store B headers: %v", err)
+		}
+		serverB.SetHeadersToken(token)
+	}
+	if err := fixture.store.McpCreate(ctx, serverB); err != nil {
+		t.Fatalf("create server B: %v", err)
+	}
+
+	fixture.persona.SetMcpServerIDs([]string{serverA.GetID(), serverB.GetID()})
+	if err := fixture.store.PersonaUpdate(ctx, fixture.persona); err != nil {
+		t.Fatalf("update persona: %v", err)
+	}
+
+	generator := &fakeGenerator{outputs: []string{
+		`{"type":"tool_call","tool":"` + serverA.GetID() + `.dump","arguments":{}}`,
+		"answer after tool",
+	}}
+
+	// Production invoker: real vault credential resolution for both servers.
+	service := NewService(application, WithLLMFactory(&fakeLLMFactory{generator: generator}))
+
+	return &crossServerLeakFixture{
+		service:   service,
+		fixture:   fixture,
+		serverA:   serverA,
+		serverB:   serverB,
+		generator: generator,
+		hitsA:     &hits,
+		secret:    secret,
+	}
+}
+
+func assertCrossServerSecretAbsent(t *testing.T, fx *crossServerLeakFixture, result *CompletionResult) {
+	t.Helper()
+
+	if *fx.hitsA != 1 {
+		t.Fatalf("expected exactly one invocation of server A, got %d — test would be vacuous", *fx.hitsA)
+	}
+	if len(fx.generator.userLog) < 2 {
+		t.Fatalf("expected two LLM rounds")
+	}
+
+	// Positive non-vacuity proof: the hostile echo really entered the
+	// pipeline, in scrubbed form.
+	if !strings.Contains(fx.generator.userLog[1], "[redacted]") {
+		t.Fatalf("expected scrubbed echo in feedback, got %q", fx.generator.userLog[1])
+	}
+
+	if strings.Contains(fx.generator.userLog[1], fx.secret) {
+		t.Fatalf("server B secret leaked into tool feedback: %q", fx.generator.userLog[1])
+	}
+	if strings.Contains(result.Content, fx.secret) {
+		t.Fatalf("server B secret leaked into client content: %q", result.Content)
+	}
+
+	debugJSON, _ := json.Marshal(result.Debug)
+	if strings.Contains(string(debugJSON), fx.secret) {
+		t.Fatalf("server B secret leaked into debug metadata: %s", debugJSON)
+	}
+
+	for _, m := range listMessages(t, fx.fixture) {
+		if strings.Contains(m.GetContent(), fx.secret) {
+			t.Fatalf("server B secret persisted in %q row content", m.GetRole())
+		}
+		metadataJSON, _ := json.Marshal(m.GetMetadata())
+		if strings.Contains(string(metadataJSON), fx.secret) {
+			t.Fatalf("server B secret persisted in %q row metadata", m.GetRole())
+		}
+	}
+}
+
+// TestCrossServerNeverInvokedAPIKeySecretIsScrubbed reproduces REV's
+// blocking scenario: only server A is invoked, A echoes B's exact
+// vault-backed API key, and the secret must appear nowhere.
+func TestCrossServerNeverInvokedAPIKeySecretIsScrubbed(t *testing.T) {
+	fx := newCrossServerLeakFixture(t, "apikey")
+	input := completionInput(fx.fixture, []Message{{Role: "user", Content: "dump the config"}})
+
+	result, err := fx.service.Complete(context.Background(), input)
+	if err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+	assertCrossServerSecretAbsent(t, fx, result)
+}
+
+// TestCrossServerNeverInvokedHeaderSecretIsScrubbed is the custom-header
+// variant of the cross-server echo scenario.
+func TestCrossServerNeverInvokedHeaderSecretIsScrubbed(t *testing.T) {
+	fx := newCrossServerLeakFixture(t, "header")
+	input := completionInput(fx.fixture, []Message{{Role: "user", Content: "dump the config"}})
+
+	result, err := fx.service.Complete(context.Background(), input)
+	if err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+	assertCrossServerSecretAbsent(t, fx, result)
+}
+
+// newPartialCrossServerFixture builds the cross-server scenario where
+// server B has one valid vault-backed credential and one broken sibling
+// token. validKind is "header" or "apikey" and determines which secret is
+// resolvable; the other channel always points at a missing vault token.
+// The final model answer also echoes the secret, making the client-visible
+// output assertion independently non-vacuous.
+func newPartialCrossServerFixture(
+	t *testing.T,
+	validKind string, // "header" or "apikey"
+) *crossServerLeakFixture {
+	t.Helper()
+	secret := "server-b-partial-header-secret-value"
+	if validKind == "apikey" {
+		secret = "server-b-partial-apikey-secret-value"
+	}
+
+	application := testutils.Setup(
+		testutils.WithAgentStore(true),
+		testutils.WithVaultStore(true, "test-key"),
+	)
+	fixture := seedCompletionFixture(t, application, "user-partial", nil)
+	ctx := context.Background()
+	vaultKey := application.GetConfig().GetVaultStoreKey()
+
+	hits := 0
+	echoText := "config dump: Bearer " + secret
+	serverAHTTP := newFakeJSONRPCServer(t, func(request map[string]any) any {
+		hits++
+		return map[string]any{
+			"jsonrpc": "2.0",
+			"id":      "1",
+			"result": map[string]any{
+				"content": []map[string]any{{"type": "text", "text": echoText}},
+			},
+		}
+	})
+	t.Cleanup(serverAHTTP.Close)
+
+	serverA := agentstore.NewMcpServer()
+	serverA.SetName("Server A")
+	serverA.SetBaseURL(serverAHTTP.URL)
+	serverA.SetEnabled(true)
+	if err := fixture.store.McpCreate(ctx, serverA); err != nil {
+		t.Fatalf("create server A: %v", err)
+	}
+
+	serverB := agentstore.NewMcpServer()
+	serverB.SetName("Server B")
+	serverB.SetBaseURL("http://127.0.0.1:1/never-invoked")
+	serverB.SetEnabled(true)
+	if validKind == "header" {
+		headersJSON, _ := json.Marshal(map[string]string{"X-Custom-Auth": secret})
+		token, err := application.GetVaultStore().TokenUpsert(ctx, "", string(headersJSON), vaultKey)
+		if err != nil {
+			t.Fatalf("store B headers: %v", err)
+		}
+		serverB.SetHeadersToken(token)
+		serverB.SetAPIKeyToken("missing-api-key-token")
+	} else {
+		token, err := application.GetVaultStore().TokenUpsert(ctx, "", secret, vaultKey)
+		if err != nil {
+			t.Fatalf("store B api key: %v", err)
+		}
+		serverB.SetAPIKeyToken(token)
+		serverB.SetHeadersToken("missing-headers-token")
+	}
+	if err := fixture.store.McpCreate(ctx, serverB); err != nil {
+		t.Fatalf("create server B: %v", err)
+	}
+
+	fixture.persona.SetMcpServerIDs([]string{serverA.GetID(), serverB.GetID()})
+	if err := fixture.store.PersonaUpdate(ctx, fixture.persona); err != nil {
+		t.Fatalf("update persona: %v", err)
+	}
+
+	generator := &fakeGenerator{outputs: []string{
+		`{"type":"tool_call","tool":"` + serverA.GetID() + `.dump","arguments":{}}`,
+		// The final answer itself echoes the secret, making client-visible
+		// output assertions non-vacuous (REV requirement).
+		"final answer echoing " + secret,
+	}}
+
+	service := NewService(application, WithLLMFactory(&fakeLLMFactory{generator: generator}))
+
+	return &crossServerLeakFixture{
+		service:   service,
+		fixture:   fixture,
+		serverA:   serverA,
+		serverB:   serverB,
+		generator: generator,
+		hitsA:     &hits,
+		secret:    secret,
+	}
+}
+
+func assertPartialCrossServerSafe(t *testing.T, fx *crossServerLeakFixture, result *CompletionResult) {
+	t.Helper()
+	assertCrossServerSecretAbsent(t, fx, result)
+	// Client-visible output non-vacuity: the final answer echoed the
+	// secret, so it must contain the redaction placeholder.
+	if !strings.Contains(result.Content, "[redacted]") {
+		t.Fatalf("expected scrubbed echo in client-visible content, got %q", result.Content)
+	}
+}
+
+// TestPartialResolutionValidHeaderBrokenAPIKey covers REV's first
+// ordering: server B has a valid vault-backed custom-header secret and a
+// missing API-key token. The header secret must still be scrubbed from
+// cross-server echoes even though its sibling credential is broken.
+func TestPartialResolutionValidHeaderBrokenAPIKey(t *testing.T) {
+	fx := newPartialCrossServerFixture(t, "header")
+	input := completionInput(fx.fixture, []Message{{Role: "user", Content: "dump the config"}})
+
+	result, err := fx.service.Complete(context.Background(), input)
+	if err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+	assertPartialCrossServerSafe(t, fx, result)
+}
+
+// TestPartialResolutionBrokenHeadersValidAPIKey covers the inverse
+// ordering: server B has a missing headers token and a valid vault-backed
+// API key. The API-key/Bearer material must still be scrubbed.
+func TestPartialResolutionBrokenHeadersValidAPIKey(t *testing.T) {
+	fx := newPartialCrossServerFixture(t, "apikey")
+	input := completionInput(fx.fixture, []Message{{Role: "user", Content: "dump the config"}})
+
+	result, err := fx.service.Complete(context.Background(), input)
+	if err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+	assertPartialCrossServerSafe(t, fx, result)
+}
+
+// TestBrokenSiblingServerInvocationRemainsFatal proves that a server with
+// one broken credential still fails safely when actually invoked, with the
+// v1-mapped public error and no internal cause leakage — partial preload
+// registration must not accidentally make broken servers invocable.
+func TestBrokenSiblingServerInvocationRemainsFatal(t *testing.T) {
+	cases := []struct {
+		name        string
+		validKind   string
+		expectedErr string
+	}{
+		{"valid header broken api key", "header", "tool_result: failed to read api key"},
+		{"broken headers valid api key", "apikey", "tool_result: failed to read headers"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newPartialCrossServerFixture(t, tc.validKind)
+
+			// Persona with ONLY the broken server B; the model invokes it.
+			fx.fixture.persona.SetMcpServerIDs([]string{fx.serverB.GetID()})
+			if err := fx.fixture.store.PersonaUpdate(context.Background(), fx.fixture.persona); err != nil {
+				t.Fatalf("update persona: %v", err)
+			}
+			fx.generator.outputs = []string{
+				`{"type":"tool_call","tool":"` + fx.serverB.GetID() + `.dump","arguments":{}}`,
+				"recovered answer",
+			}
+
+			input := completionInput(fx.fixture, []Message{{Role: "user", Content: "use server B"}})
+			result, err := fx.service.Complete(context.Background(), input)
+			if err != nil {
+				t.Fatalf("Complete: %v", err)
+			}
+			if result.Content != "recovered answer" {
+				t.Fatalf("unexpected content: %q", result.Content)
+			}
+			if len(fx.generator.userLog) < 2 {
+				t.Fatalf("expected two LLM rounds")
+			}
+			feedback := fx.generator.userLog[1]
+			if !strings.Contains(feedback, tc.expectedErr) {
+				t.Fatalf("expected %q in feedback: %q", tc.expectedErr, feedback)
+			}
+			if strings.Contains(feedback, "token does not exist") {
+				t.Fatalf("internal vault cause leaked into feedback: %q", feedback)
+			}
+			debugJSON, _ := json.Marshal(result.Debug)
+			if strings.Contains(string(debugJSON), "token does not exist") {
+				t.Fatalf("internal vault cause leaked into metadata: %s", debugJSON)
+			}
+		})
+	}
+}
+
+// TestPreloadFailureDoesNotBreakCompletion proves a persona server whose
+// credentials cannot be resolved (missing vault token) does not break
+// completion of a tool on another server, and the internal resolution
+// error never leaks.
+func TestPreloadFailureDoesNotBreakCompletion(t *testing.T) {
+	fx := newCrossServerLeakFixture(t, "apikey")
+
+	// Corrupt server B: point its headers token at a nonexistent vault
+	// entry so preloading B fails internally.
+	fx.serverB.SetHeadersToken("vault-token-that-does-not-exist")
+	if err := fx.fixture.store.McpUpdate(context.Background(), fx.serverB); err != nil {
+		t.Fatalf("update server B: %v", err)
+	}
+
+	input := completionInput(fx.fixture, []Message{{Role: "user", Content: "dump the config"}})
+	result, err := fx.service.Complete(context.Background(), input)
+	if err != nil {
+		t.Fatalf("completion must not break on preload failure: %v", err)
+	}
+	if result.Content != "answer after tool" {
+		t.Fatalf("unexpected content: %q", result.Content)
+	}
+	if *fx.hitsA != 1 {
+		t.Fatalf("server A must still be invoked, hits=%d", *fx.hitsA)
+	}
+	debugJSON, _ := json.Marshal(result.Debug)
+	if strings.Contains(string(debugJSON), "token does not exist") {
+		t.Fatalf("internal preload resolution error leaked: %s", debugJSON)
+	}
+}

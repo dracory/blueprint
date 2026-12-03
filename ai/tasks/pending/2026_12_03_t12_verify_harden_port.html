@@ -27,6 +27,7 @@
   <li>Run and review <code>go test ./...</code>. Fix failures caused by the port. Document pre-existing unrelated failures separately rather than hiding them.</li>
   <li>Validate fresh-database migration and legacy-copy migration behavior on temporary SQLite databases, including running migrations twice.</li>
   <li>Exercise the complete browser workflow in the AI browser sandbox: login, create/update provider, sync or create model, create prompt, create persona, create MCP server, create chat, send completion using a safe fake/test provider, regenerate, and manage soft deletes.</li>
+  <li>Resolve and verify the release-critical chat persistence integration issue: the server now persists assistant completion messages, so the dashboard must not independently post-persist the same assistant content. User-message pre-persistence may remain only if dedupe behavior is verified; successful browser completions must not create duplicate user or assistant rows.</li>
   <li>Audit logs and API responses for session tokens, provider API keys, MCP secret headers, and other credentials. Remove or redact exposures.</li>
   <li>Audit authorization/ownership behavior across chat, messages, catalog objects, MCP objects, completion, regeneration, and administrator-only sync.</li>
   <li>Review timeout/cancellation behavior for OpenRouter, LLM, and MCP network calls.</li>
@@ -42,6 +43,7 @@
   <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>go test ./...</code> passes, or any remaining failure is proven pre-existing and unrelated with reproducible evidence.</label></li>
   <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Fresh and legacy-shaped migration tests pass and are idempotent.</label></li>
   <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Browser evidence demonstrates the complete core workflow end to end in the sandbox.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Browser completion evidence proves successful completion/regeneration does not create duplicate user or assistant messages.</label></li>
   <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Secret/logging audit finds no session tokens, provider API keys, or MCP secret headers in logs or API responses.</label></li>
   <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Cross-user access tests pass for protected user-owned resources.</label></li>
   <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">A written cutover checklist exists and explicitly states that production deployment requires separate GOD approval.</label></li>

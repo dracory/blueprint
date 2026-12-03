@@ -213,6 +213,15 @@ func (s *Service) executeWithTools(
 	cc *completionContext,
 	secrets *secretSet,
 ) (string, map[string]any) {
+	// Before any output can be produced or persisted, register resolvable
+	// credential material for every persona-enabled in-scope MCP server,
+	// not only servers that end up being invoked: one server's output can
+	// echo another server's exact secret (config-dump/introspection
+	// responses), and the strict exclusion contract covers all MCP
+	// authorization/custom-header secrets. Resolution is non-fatal per
+	// server; failures surface through the invocation path when reached.
+	s.preloadMcpSecrets(ctx, cc.persona, secrets)
+
 	var accumulated map[string]any
 
 	appendToolEvent := func(key string, event map[string]any) {
@@ -330,17 +339,13 @@ func (s *Service) executeMcpToolCall(
 	callCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 
-	// Register this server's credential material in the request-scoped
-	// secret set so echoed secrets are scrubbed from tool output feedback
-	// and subsequent LLM output. The error is deliberately ignored here:
-	// when resolution fails the invoker produces the same failure and the
-	// error path below maps it; no output exists to scrub in that case.
-	if credentials, credErr := mcptools.LoadServerCredentials(callCtx, s.app, server); credErr == nil {
-		secrets.add(credentials.Secrets...)
-		for _, headerValue := range credentials.Headers {
-			secrets.add(headerValue)
-		}
-	}
+	// Keep per-invocation registration as defense in depth (the preload
+	// already covered eligible servers). Partial credentials are registered
+	// even when resolution fails, because independently resolvable values
+	// are real secrets; the invocation itself still fails safely below
+	// because the invoker re-resolves and returns the error.
+	credentials, _ := mcptools.LoadServerCredentials(callCtx, s.app, server)
+	registerCredentialSecrets(secrets, credentials)
 
 	result, err := s.invoker.CallTool(callCtx, server, toolName, args)
 	if err != nil {
@@ -354,6 +359,62 @@ func (s *Service) executeMcpToolCall(
 		return mcpclient.CallToolResult{}, err
 	}
 	return result, nil
+}
+
+// preloadMcpSecrets registers resolvable credential material for all of
+// the persona's in-scope MCP servers into the request-scoped secret set.
+// Eligibility matches the invocation path: missing rows, soft-deleted
+// servers, and disabled servers are skipped. Every step is non-fatal —
+// credential resolution failures must never break completion before the
+// server is actually invoked — and internal resolution errors are only
+// logged server-side, never surfaced.
+func (s *Service) preloadMcpSecrets(
+	ctx context.Context,
+	persona agentstore.PersonaInterface,
+	secrets *secretSet,
+) {
+	store := s.app.GetAgentStore()
+	seen := map[string]bool{}
+	for _, serverID := range persona.GetMcpServerIDs() {
+		serverID = strings.TrimSpace(serverID)
+		if serverID == "" || seen[serverID] {
+			continue
+		}
+		seen[serverID] = true
+
+		server, err := store.McpFindByID(ctx, serverID)
+		if err != nil {
+			s.logError("failed to preload mcp server", err)
+			continue
+		}
+		if server == nil || isSoftDeleted(server.GetSoftDeletedAt()) || !server.GetEnabled() {
+			continue
+		}
+
+		credentials, err := mcptools.LoadServerCredentials(ctx, s.app, server)
+		// Register whatever resolved independently, even when a sibling
+		// credential on the same server failed: the resolvable values are
+		// real secrets another server's output can echo, and discarding
+		// them would leak exactly the material the vault protects.
+		registerCredentialSecrets(secrets, credentials)
+		if err != nil {
+			// Non-fatal by design: if the server is invoked later, the
+			// invocation path surfaces the mapped public error. Only the
+			// internal cause is logged here, never exposed.
+			s.logError("failed to preload mcp credentials", err)
+			continue
+		}
+	}
+}
+
+// registerCredentialSecrets adds every sensitive value of one resolved
+// credential set — API keys, bearer values, and custom header values — to
+// the request-scoped secret set.
+func registerCredentialSecrets(secrets *secretSet, credentials mcptools.Credentials) {
+	secrets.add(credentials.Secrets...)
+	for _, headerValue := range credentials.Headers {
+		secrets.add(headerValue)
+	}
 }
 
 // mcpServerAllowed reports whether the server is in the persona's enabled
