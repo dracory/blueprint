@@ -14,8 +14,8 @@ func TestRoutesIncludesAuthCatalogAndChatRoutes(t *testing.T) {
 	)
 
 	routes := Routes(application)
-	if len(routes) != 32 {
-		t.Fatalf("len(Routes) = %d, want 32", len(routes))
+	if len(routes) != 33 {
+		t.Fatalf("len(Routes) = %d, want 33", len(routes))
 	}
 	paths := map[string]bool{}
 	for _, route := range routes {
@@ -37,6 +37,7 @@ func TestRoutesIncludesAuthCatalogAndChatRoutes(t *testing.T) {
 		{path: "/api/model-find-by-id"},
 		{path: "/api/model-update"},
 		{path: "/api/model-soft-delete"},
+		{path: "/api/openrouter-sync-models"},
 		{path: "/api/persona-create"},
 		{path: "/api/persona-list"},
 		{path: "/api/persona-count"},

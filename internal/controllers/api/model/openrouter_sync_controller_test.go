@@ -11,6 +11,8 @@ import (
 	"project/internal/tasks/openrouter_sync_models"
 	"project/internal/testutils"
 
+	basesession "github.com/dracory/base/session"
+	"github.com/dracory/taskstore"
 	"github.com/dracory/userstore"
 )
 
@@ -73,8 +75,8 @@ func TestOpenRouterSyncEndpoint_RejectsNonAdministrator(t *testing.T) {
 
 	res := callModelEndpoint(application, "/api/openrouter-sync-models", token, `{}`)
 	response := decodeModelResponse(t, res.Body.String())
-	if response.Status != "error" {
-		t.Fatalf("expected error status, got %q", res.Body.String())
+	if response.Status != "unauthorized" {
+		t.Fatalf("expected unauthorized status, got %q", res.Body.String())
 	}
 	if response.Message != "this action is reserved for Administrators only" {
 		t.Fatalf("unexpected message %q", response.Message)
@@ -167,8 +169,8 @@ func TestOpenRouterSyncController_UserRequired(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/openrouter-sync-models", strings.NewReader(`{}`))
 	out := NewOpenRouterSyncController(application).Handler(httptest.NewRecorder(), req)
 	response := decodeModelResponse(t, out)
-	if response.Status != "error" || response.Message != "user is required" {
-		t.Fatalf("response = (%q, %q), want error 'user is required'", response.Status, response.Message)
+	if response.Status != "unauthorized" || response.Message != "user is required" {
+		t.Fatalf("response = (%q, %q), want unauthorized 'user is required'", response.Status, response.Message)
 	}
 }
 

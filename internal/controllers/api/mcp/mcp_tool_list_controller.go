@@ -3,12 +3,13 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
 
 	"project/internal/app"
-	"project/internal/mcpclient"
+	"project/internal/services/mcptools"
 
 	"github.com/dracory/api"
 )
@@ -86,7 +87,7 @@ func (c *McpToolListController) Handler(w http.ResponseWriter, r *http.Request) 
 		return api.Error("failed to list mcp servers").ToString()
 	}
 
-	client := mcpclient.NewHttpClient(c.clientTimeout)
+	invoker := mcptools.NewInvoker(c.app, c.clientTimeout)
 	ctx, cancel := context.WithTimeout(r.Context(), c.requestTimeout)
 	defer cancel()
 
@@ -104,17 +105,15 @@ func (c *McpToolListController) Handler(w http.ResponseWriter, r *http.Request) 
 			continue
 		}
 
-		credentials, publicError, credentialErr := loadServerCredentials(ctx, c.app, server)
-		if publicError != "" {
-			return api.Error(publicError).ToString()
-		}
-		if credentialErr != nil {
-			logStoreError(c.app, credentialErr)
-			return api.Error("failed to read mcp credentials").ToString()
-		}
-
-		items, err := client.ListTools(ctx, baseURL, credentials.headers)
+		items, err := invoker.ListTools(ctx, server)
 		if err != nil {
+			var credentialError *mcptools.CredentialError
+			if errors.As(err, &credentialError) {
+				if credentialError.Err != nil {
+					logStoreError(c.app, credentialError.Err)
+				}
+				return api.Error(credentialError.PublicMessage).ToString()
+			}
 			// v1 compatibility: one unavailable or malformed server does not
 			// prevent discovery from the remaining enabled servers.
 			continue

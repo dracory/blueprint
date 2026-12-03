@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"sort"
 	"strings"
 	"time"
 
@@ -104,101 +103,9 @@ func vaultTokenUpsert(
 		application.GetConfig().GetVaultStoreKey(),
 	)
 	if err != nil {
-		return "", "failed to store " + label, err
+		return "", "", err
 	}
 	return token, "", nil
-}
-
-type serverCredentials struct {
-	headers map[string]string
-	secrets []string
-}
-
-// loadServerCredentials decrypts custom headers and the optional API key.
-// Malformed stored header JSON intentionally resolves to no custom headers,
-// matching v1. The API key becomes Authorization only when the custom headers
-// do not already contain Authorization in any letter case.
-func loadServerCredentials(
-	ctx context.Context,
-	application app.AppInterface,
-	server agentstore.McpServerInterface,
-) (serverCredentials, string, error) {
-	credentials := serverCredentials{headers: map[string]string{}}
-	vaultKey := ""
-	if application.GetConfig() != nil {
-		vaultKey = strings.TrimSpace(application.GetConfig().GetVaultStoreKey())
-	}
-
-	headersToken := strings.TrimSpace(server.GetHeadersToken())
-	if headersToken != "" {
-		if application.IsDisabledVaultStore() {
-			return credentials, "vault store is required", nil
-		}
-		if vaultKey == "" {
-			return credentials, "vault store key is required", nil
-		}
-		value, err := application.GetVaultStore().TokenRead(ctx, headersToken, vaultKey)
-		if err != nil {
-			return credentials, "failed to read headers", err
-		}
-		_ = json.Unmarshal([]byte(value), &credentials.headers)
-		for _, value := range credentials.headers {
-			if strings.TrimSpace(value) != "" {
-				credentials.secrets = append(credentials.secrets, value)
-			}
-		}
-	}
-
-	apiKeyToken := strings.TrimSpace(server.GetAPIKeyToken())
-	if apiKeyToken != "" {
-		if application.IsDisabledVaultStore() {
-			return credentials, "vault store is required", nil
-		}
-		if vaultKey == "" {
-			return credentials, "vault store key is required", nil
-		}
-		apiKey, err := application.GetVaultStore().TokenRead(ctx, apiKeyToken, vaultKey)
-		if err != nil {
-			return credentials, "failed to read api key", err
-		}
-		apiKey = strings.TrimSpace(apiKey)
-		if apiKey != "" {
-			credentials.secrets = append(credentials.secrets, apiKey)
-		}
-		hasAuthorization := false
-		for key := range credentials.headers {
-			if strings.EqualFold(strings.TrimSpace(key), "Authorization") {
-				hasAuthorization = true
-				break
-			}
-		}
-		if !hasAuthorization && apiKey != "" {
-			credentials.headers["Authorization"] = "Bearer " + apiKey
-		}
-	}
-
-	return credentials, "", nil
-}
-
-// redactSecretValues removes known credential material from an upstream MCP
-// error before that error is returned to an API client. Error text can be
-// controlled by the remote MCP server, so propagation must not blindly echo
-// secrets back even when a malicious server reflects them.
-func redactSecretValues(message string, credentials serverCredentials) string {
-	secrets := append([]string{}, credentials.secrets...)
-	for _, value := range credentials.headers {
-		if strings.TrimSpace(value) != "" {
-			secrets = append(secrets, value)
-		}
-	}
-	sort.SliceStable(secrets, func(i, j int) bool { return len(secrets[i]) > len(secrets[j]) })
-	for _, secret := range secrets {
-		if secret == "" {
-			continue
-		}
-		message = strings.ReplaceAll(message, secret, "[redacted]")
-	}
-	return message
 }
 
 func logStoreError(application app.AppInterface, err error) {

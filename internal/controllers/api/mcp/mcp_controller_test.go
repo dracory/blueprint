@@ -136,6 +136,29 @@ func storeSecretForServer(
 	}
 }
 
+func storeHeadersForServer(
+	t *testing.T,
+	application app.AppInterface,
+	server agentstore.McpServerInterface,
+	headers map[string]string,
+) {
+	t.Helper()
+	serialized, err := json.Marshal(headers)
+	if err != nil {
+		t.Fatalf("marshal headers: %v", err)
+	}
+	token, err := application.GetVaultStore().TokenUpsert(
+		context.Background(), server.GetHeadersToken(), string(serialized), application.GetConfig().GetVaultStoreKey(),
+	)
+	if err != nil {
+		t.Fatalf("store headers: %v", err)
+	}
+	server.SetHeadersToken(token)
+	if err := application.GetAgentStore().McpUpdate(context.Background(), server); err != nil {
+		t.Fatalf("update MCP server headers token: %v", err)
+	}
+}
+
 func TestRoutes(t *testing.T) {
 	application := setupMcpTestApp()
 	routes := Routes(application)
@@ -349,6 +372,23 @@ func TestMcpLifecycleRoundTripSoftDeleteAndSecretRedaction(t *testing.T) {
 	}
 }
 
+func TestMcpCreateDefaultsNameToIDAndEnabledToNo(t *testing.T) {
+	application := setupMcpTestApp()
+	token := seedMcpAuthToken(t, application, false)
+	res := callMcpEndpoint(application, "/api/mcp-create", token, `{"base_url":"http://example.test/mcp"}`)
+	response := decodeMcpResponse(t, res.Body.String())
+	if response.Status != "success" {
+		t.Fatalf("create failed: %s", res.Body.String())
+	}
+	created := mcpFromResponse(t, response)
+	if created["id"] == "" || created["name"] != created["id"] {
+		t.Errorf("default name does not fall back to ID: %#v", created)
+	}
+	if created["enabled"] != agentstore.NO {
+		t.Errorf("default enabled = %v, want %q", created["enabled"], agentstore.NO)
+	}
+}
+
 func TestMcpUpdateNotFoundAndSecretClearing(t *testing.T) {
 	application := setupMcpTestApp()
 	token := seedMcpAuthToken(t, application, false)
@@ -360,6 +400,7 @@ func TestMcpUpdateNotFoundAndSecretClearing(t *testing.T) {
 
 	server := createMcpServerRecord(t, application, "http://example.test/mcp", true)
 	storeSecretForServer(t, application, server, "secret-to-clear")
+	storeHeadersForServer(t, application, server, map[string]string{"X-Test": "header-to-clear"})
 	body, _ := json.Marshal(map[string]any{"id": server.GetID(), "api_key": "", "headers": map[string]string{}})
 	clearRes := callMcpEndpoint(application, "/api/mcp-update", token, string(body))
 	if response := decodeMcpResponse(t, clearRes.Body.String()); response.Status != "success" {
@@ -459,10 +500,12 @@ func TestMcpToolCallSuccessForwardsArgumentsAndReturnsContent(t *testing.T) {
 	application := setupMcpTestApp()
 	token := seedMcpAuthToken(t, application, false)
 	secret := "tool-call-secret-never-leak"
-	var sawName, sawArguments, sawAuthorization string
+	headerSecret := "tool-call-header-secret-never-leak"
+	var sawName, sawArguments, sawAuthorization, sawCustomHeader string
 
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sawAuthorization = r.Header.Get("Authorization")
+		sawCustomHeader = r.Header.Get("X-Custom-Auth")
 		var request map[string]any
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request["method"] != "tools/call" {
 			http.Error(w, "bad request", http.StatusBadRequest)
@@ -486,21 +529,24 @@ func TestMcpToolCallSuccessForwardsArgumentsAndReturnsContent(t *testing.T) {
 
 	server := createMcpServerRecord(t, application, fake.URL, true)
 	storeSecretForServer(t, application, server, secret)
+	storeHeadersForServer(t, application, server, map[string]string{"X-Custom-Auth": headerSecret})
 	body, _ := json.Marshal(map[string]any{
 		"serverId":  server.GetID(),
 		"toolName":  "echo",
 		"arguments": map[string]any{"text": "hello"},
 	})
 	res := callMcpEndpoint(application, "/api/mcp-tool-call", token, string(body))
-	if strings.Contains(res.Body.String(), secret) {
+	if strings.Contains(res.Body.String(), secret) || strings.Contains(res.Body.String(), headerSecret) {
 		t.Fatalf("tool call response leaked secret: %s", res.Body.String())
 	}
 	response := decodeMcpResponse(t, res.Body.String())
 	if response.Status != "success" {
 		t.Fatalf("tool call failed: %s", res.Body.String())
 	}
-	if sawAuthorization != "Bearer "+secret || sawName != "echo" || sawArguments != `{"text":"hello"}` {
-		t.Errorf("forwarding mismatch: auth=%q name=%q arguments=%q", sawAuthorization, sawName, sawArguments)
+	if sawAuthorization != "Bearer "+secret || sawCustomHeader != headerSecret ||
+		sawName != "echo" || sawArguments != `{"text":"hello"}` {
+		t.Errorf("forwarding mismatch: auth=%q custom=%q name=%q arguments=%q",
+			sawAuthorization, sawCustomHeader, sawName, sawArguments)
 	}
 	result, ok := response.Data["result"].(map[string]any)
 	if !ok || result["isError"] != false {

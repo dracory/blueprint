@@ -3,12 +3,13 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
 
 	"project/internal/app"
-	"project/internal/mcpclient"
+	"project/internal/services/mcptools"
 
 	"github.com/dracory/api"
 )
@@ -88,19 +89,17 @@ func (c *McpToolCallController) Handler(w http.ResponseWriter, r *http.Request) 
 	ctx, cancel := context.WithTimeout(r.Context(), c.requestTimeout)
 	defer cancel()
 
-	credentials, publicError, credentialErr := loadServerCredentials(ctx, c.app, server)
-	if publicError != "" {
-		return api.Error(publicError).ToString()
-	}
-	if credentialErr != nil {
-		logStoreError(c.app, credentialErr)
-		return api.Error("failed to read mcp credentials").ToString()
-	}
-
-	client := mcpclient.NewHttpClient(c.clientTimeout)
-	result, err := client.CallTool(ctx, strings.TrimSpace(server.GetBaseURL()), credentials.headers, toolName, payload.Arguments)
+	invoker := mcptools.NewInvoker(c.app, c.clientTimeout)
+	result, err := invoker.CallTool(ctx, server, toolName, payload.Arguments)
 	if err != nil {
-		return api.Error(redactSecretValues(err.Error(), credentials)).ToString()
+		var credentialError *mcptools.CredentialError
+		if errors.As(err, &credentialError) {
+			if credentialError.Err != nil {
+				logStoreError(c.app, credentialError.Err)
+			}
+			return api.Error(credentialError.PublicMessage).ToString()
+		}
+		return api.Error(err.Error()).ToString()
 	}
 
 	return api.SuccessWithData("success", map[string]any{
