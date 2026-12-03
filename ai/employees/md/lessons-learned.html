@@ -26,12 +26,23 @@
 <p>Short one-line rules, each with the date learned, maximum about 20. This is the only section read every session.</p>
 <ul>
   <li><strong>Hiring via direct GOD directive is the fastest path: approval and trigger arrive in a single step.</strong> <small>(learned 2026-09-19)</small></li>
+  <li><strong>Status reports must separate company operations, product implementation, technical health, and repository hygiene.</strong> <small>(learned 2026-12-03)</small></li>
+  <li><strong>Before declaring product code missing, inspect branch topology and deployed behavior; main is not necessarily the live product lineage.</strong> <small>(learned 2026-12-03)</small></li>
+  <li><strong>When porting deployed systems, migration signatures, table names, endpoint paths, and payload shapes are compatibility contracts even if internal names are modernized.</strong> <small>(learned 2026-12-03)</small></li>
 </ul>
 </section>
 
 <section id="entries">
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
+<article class="mb-4">
+  <h3>Branch recovery: Treat deployed compatibility surfaces as contracts (2026-12-03)</h3>
+  <p><strong>Before declaring product code missing, inspect branch topology and deployed behavior; main is not necessarily the live product lineage. When porting deployed systems, migration signatures, table names, endpoint paths, and payload shapes are compatibility contracts even if internal names are modernized.</strong> The first SwiftAI status report inspected only main and incorrectly concluded that the product was mostly unimplemented. The real implementation was on the unrelated orphan-history branch <code>v1-static-frontend-cleanlit</code>. During the recovery plan, the safest porting rule was to modernize internal structure to Blueprint conventions while preserving the externally deployed database and API contract.</p>
+</article>
+<article class="mb-4">
+  <h3>Project status assessment: Layer the report (2026-12-03)</h3>
+  <p><strong>Status reports must separate company operations, product implementation, technical health, and repository hygiene.</strong> While assessing SwiftAI, the company layer had no open tasks or escalations, the product scaffolds were still empty, most package tests passed, one e2e package failed because two browser suites share port 34757, and git reported hundreds of modified files largely consistent with line-ending noise. Reporting these as one combined &quot;status&quot; would hide the real blockers and make the project look either healthier or worse than it is.</p>
+</article>
 </section>
 </main>
 </body>

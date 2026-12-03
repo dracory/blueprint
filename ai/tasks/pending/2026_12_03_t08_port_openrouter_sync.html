@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task: T08 Port OpenRouter Sync</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Task: T08 Port OpenRouter Sync</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_t08_port_openrouter_sync</dd>
+  <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">MD</dd>
+  <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">High</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-warning">Pending</span></dd>
+  <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-03</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-09</dd>
+</dl>
+
+<h2>Description</h2>
+<p>Port the OpenRouter model catalog synchronization task and its administrator-only enqueue endpoint, preserving v1 behavior while adapting registration to main's task system.</p>
+
+<h2>Requirements</h2>
+<ol>
+  <li>Port <code>internal/tasks/openrouter_sync_models</code> from v1 into main with table-driven tests.</li>
+  <li>Preserve deterministic OpenRouter provider ID/model ID generation so repeated syncs update rather than duplicate rows.</li>
+  <li>Fetch the public OpenRouter <code>/models</code> catalog through an injectable base URL and HTTP client for testing.</li>
+  <li>Parse flexible numeric/string pricing, context lengths, input/output modalities, architecture, top-provider moderation, timestamps, Hugging Face IDs, canonical slugs, and raw metadata.</li>
+  <li>Upsert provider and models into agentstore with status/source fields matching v1 constants.</li>
+  <li>Support both direct execution and enqueueing through taskstore, matching v1's <code>enqueue=yes</code> behavior.</li>
+  <li>Register the task conditionally in main's task registration only when taskstore and agentstore are enabled.</li>
+  <li>Implement <code>/api/openrouter-sync-models</code> as a thin controller that enqueues the task.</li>
+  <li>Restrict the endpoint to administrators/superusers exactly as v1 does.</li>
+  <li>Use <code>httptest.Server</code> for OpenRouter responses in tests; no live external API calls in unit tests.</li>
+</ol>
+
+<h2>Acceptance Criteria</h2>
+<ul class="list-unstyled">
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>go test ./internal/tasks/openrouter_sync_models</code> passes.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>go test ./internal/controllers/api/model</code> includes passing coverage for the sync endpoint.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">A fake OpenRouter response creates/updates provider and model rows with expected pricing, context, modalities, source, and metadata.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Running the sync twice against the same fixture does not create duplicate providers or models.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Tests prove non-administrator users cannot enqueue sync and administrator/superuser users can.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Tests prove malformed JSON, HTTP failure, empty model IDs, and partial model failures are handled without panics.</label></li>
+</ul>
+
+<h2>Dependencies</h2>
+<ul>
+  <li><a href="2026_12_03_t02_wire_agentstore_blueprint.html">T02 Wire Agentstore into Blueprint</a></li>
+  <li><a href="2026_12_03_t04_reconcile_api_auth.html">T04 Reconcile API Authentication</a></li>
+  <li>Can run in parallel with T05 once the store is wired.</li>
+</ul>
+
+<h2>Notes</h2>
+<p>Do not schedule automatic recurring synchronization unless GOD separately approves the cadence. This task only ports manual/enqueue behavior present in v1.</p>
+
+<h2>Evidence</h2>
+<p>Filled in by the assignee before moving to review: command output, links, diffs.</p>
+
+<h2>Review Feedback</h2>
+<p>Filled in by the reviewer.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task: T02 Wire Agentstore into Blueprint</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Task: T02 Wire Agentstore into Blueprint</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_t02_wire_agentstore_blueprint</dd>
+  <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">MD</dd>
+  <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">Critical</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-warning">Pending</span></dd>
+  <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-03</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-06</dd>
+</dl>
+
+<h2>Description</h2>
+<p>Wire the ported agentstore into main using the Blueprint configuration, application, migration, and testing patterns. This task makes the store available to controllers, tasks, seeders, and tests without copying v1's misleading <code>PersonaStore</code> application terminology.</p>
+
+<h2>Requirements</h2>
+<ol>
+  <li>Add <code>agentStoreUsed</code> to <code>internal/config/stores_config.go</code> and enable it for the SwiftAI product configuration.</li>
+  <li>Add getter/setter methods through the appropriate config interface in <code>internal/config/config_interfaces.go</code> and implement them on <code>configImplementation</code>, following existing store-flag patterns.</li>
+  <li>Add <code>NewAgentStore(db *sql.DB, debug bool)</code> or the closest existing builder signature to <code>internal/config/store_builders.go</code>, using the exact production <code>snv_swiftai_*</code> table names.</li>
+  <li>Extend the app interface/implementation with <code>GetAgentStore</code>, <code>SetAgentStore</code>, and <code>IsDisabledAgentStore</code> using the same nil/disabled semantics as other stores.</li>
+  <li>Add <code>setupAgentStore</code> to <code>internal/app/datastores.go</code> and invoke it in the correct store initialization order.</li>
+  <li>Create a store migration type, preferably <code>StoreAgentMigrate</code>, but keep the deployed signature exactly <code>2026_03_21_0023_store_persona_migrate</code>.</li>
+  <li>Register the migration conditionally in <code>getStoreMigrations</code> when <code>GetAgentStoreUsed()</code> is true.</li>
+  <li>Port <code>SwiftaiLegacyTablesMigrate</code> with its exact deployed signature <code>2026_09_18_0001_swiftai_legacy_tables_migrate</code>, idempotent copy behavior, legacy-table preservation, and no-op down migration.</li>
+  <li>Adapt custom migration registration to main cleanly. If <code>getSQLMigrations()</code> must accept the app for database access, make that explicit and update all callers/tests consistently.</li>
+  <li>Add or update testutils helpers such as <code>WithAgentStore</code> so controller/service tests can enable the store consistently.</li>
+  <li>Do not enable the generic dracory chatstore as a substitute for SwiftAI chat.</li>
+</ol>
+
+<h2>Acceptance Criteria</h2>
+<ul class="list-unstyled">
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>go test ./internal/config ./internal/app ./database/...</code> passes.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>go test ./internal/testutils/...</code> passes.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">A test application built with the agent store enabled returns a non-nil store from <code>GetAgentStore()</code>.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">A test application built with the agent store disabled reports it disabled and does not initialize it.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Migration tests prove the exact legacy signatures are unchanged.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">A fixture containing legacy-shaped <code>snv_agents_*</code>/<code>snv_chat_*</code> tables is copied into SwiftAI tables without duplicating existing IDs on a second run.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>go test ./...</code> has no new failures caused by this task.</label></li>
+</ul>
+
+<h2>Dependencies</h2>
+<ul>
+  <li><a href="2026_12_03_t01_port_agentstore_core.html">T01 Port Agentstore Core</a></li>
+  <li>Decision: <a href="../../decisions/2026_12_03_port_swiftai_v1_to_main.html">Port SwiftAI v1 Product Code to Main</a></li>
+</ul>
+
+<h2>Notes</h2>
+<p>Pay close attention to <code>database/AGENTS.md</code> and <code>internal/config/AGENTS.md</code>. Migration signatures are deployed compatibility identifiers, not cosmetic names. The migration struct/file may use agent terminology, but the signature string must not be modernized.</p>
+
+<h2>Evidence</h2>
+<p>Filled in by the assignee before moving to review: command output, links, diffs.</p>
+
+<h2>Review Feedback</h2>
+<p>Filled in by the reviewer.</p>
+</main>
+</body>
+</html>

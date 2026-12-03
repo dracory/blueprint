@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision: Port SwiftAI v1 Product Code to Main</title>
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Decision: Port SwiftAI v1 Product Code to Main</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_port_swiftai_v1_to_main</dd>
+  <dt class="col-sm-3">Date</dt><dd class="col-sm-9">2026-12-03</dd>
+  <dt class="col-sm-3">Decided by</dt><dd class="col-sm-9">GOD direction, documented by MD</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Approved</span></dd>
+  <dt class="col-sm-3">Supersedes</dt><dd class="col-sm-9">none</dd>
+  <dt class="col-sm-3">Superseded by</dt><dd class="col-sm-9">none</dd>
+</dl>
+
+<h2>Context</h2>
+<p>The real SwiftAI product implementation exists on the unrelated orphan-history branch <code>v1-static-frontend-cleanlit</code>, while <code>main</code> contains the newer Blueprint/Dracory foundation but lacks the agentstore, API, MCP, chat completion, and static dashboard implementation. The branches have no merge base, so a normal merge is unsafe and misleading. GOD directed that the v1 functionality be retained while porting it to main using the Blueprint way of doing things.</p>
+
+<h2>Decision</h2>
+<p>Use <code>main</code> as the canonical codebase and port the v1 product implementation in controlled vertical slices. Do not merge the unrelated branch. Preserve external behavior and deployed data compatibility, while adapting internal structure to Blueprint conventions.</p>
+
+<h2>Rationale</h2>
+<p>Main has the newer application infrastructure, authentication middleware, configuration discipline, testing structure, and AI-company layer. The v1 branch has the product functionality. Selecting one wholesale would lose either the infrastructure or the product. A deliberate port preserves both and creates reviewable, testable increments.</p>
+
+<h2>Key Design Choices</h2>
+<ul>
+  <li>Preserve v1 API endpoint paths and payload compatibility unless an explicit later decision deprecates them.</li>
+  <li>Preserve deployed table names and migration signatures exactly, including <code>2026_03_21_0023_store_persona_migrate</code> and <code>2026_09_18_0001_swiftai_legacy_tables_migrate</code>.</li>
+  <li>Name the application integration <code>AgentStore</code> rather than v1's misleading <code>PersonaStore</code>, because it persists the whole agent domain.</li>
+  <li>Wire the store through <code>stores_config.go</code>, config interfaces, <code>store_builders.go</code>, app datastores, conditional migrations, and testutils.</li>
+  <li>Use thin API controllers and folder-per-controller organization with <code>rtr.PostJSON</code>; move chat orchestration into a service.</li>
+  <li>Keep main's stricter API session security, adding only v1-compatible Bearer-token normalization.</li>
+  <li>Reuse or extract shared authentication logic rather than maintaining two independent AuthKnight login implementations.</li>
+  <li>Port the MCP client and tool-loop behavior, but isolate them behind interfaces so the later agent-harness work can evolve without another disruptive rewrite.</li>
+  <li>Embed the static dashboard/website from <code>public/</code> and serve it through a carefully ordered static fallback.</li>
+  <li>No production deployment, destructive migration, or external cutover is authorized by this decision.</li>
+</ul>
+
+<h2>Impact</h2>
+<ul>
+  <li>Restores the actual SwiftAI product scope to the canonical codebase.</li>
+  <li>Creates a multi-step implementation programme across persistence, auth, API, MCP, completion, frontend, and verification.</li>
+  <li>Requires careful migration compatibility with the currently deployed database.</li>
+  <li>Requires security hardening of v1 behaviors such as token logging and plaintext secret handling before production cutover.</li>
+</ul>
+
+<h2>GOD Approval Required</h2>
+<p>Yes, because this is a technical architecture change. GOD supplied the direction explicitly on 2026-12-03: retain the v1 functionality while keeping the Blueprint way of doing things. This page records that approval. Production deployment or external cutover still requires separate approval.</p>
+
+<h2>Implementation Plan</h2>
+<p>The detailed inventory, target design, dependency waves, risks, and definition of done are recorded in <a href="../memory/swiftai_v1_port_plan.html">SwiftAI v1 Port Plan</a>. Execution is decomposed into the pending tasks created on 2026-12-03.</p>
+
+<h2>Outcome</h2>
+<p>Pending execution.</p>
+
+<h2>Lessons Learned</h2>
+<p>Orphan product branches must be detected early. Status assessments must inspect branch topology and deployed behavior rather than assuming main represents the live product.</p>
+</main>
+</body>
+</html>

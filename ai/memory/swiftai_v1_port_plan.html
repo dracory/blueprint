@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwiftAI v1 Port Plan</title>
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>SwiftAI v1 Port Plan</h1>
+<p>2026-12-03 — Detailed inventory and implementation plan for porting the real SwiftAI product code from <code>v1-static-frontend-cleanlit</code> into <code>main</code> without merging unrelated git histories.</p>
+
+<h2>Source and Target Baselines</h2>
+<ul>
+  <li>Source branch: <code>v1-static-frontend-cleanlit</code>, latest inspected commit <code>67f09461</code>.</li>
+  <li>Target branch: <code>main</code>, the canonical Blueprint/Dracory codebase.</li>
+  <li>The branches have no merge base. Do not merge with <code>--allow-unrelated-histories</code>; port deliberately in reviewable vertical slices.</li>
+  <li>Main already contains empty scaffold directories for <code>pkg/agentstore</code>, <code>internal/mcpclient</code>, and <code>internal/controllers/api/{auth,chat,mcp,model,persona,prompt,provider}</code>, confirming the intended target layout.</li>
+</ul>
+
+<h2>v1 Functionality Inventory</h2>
+
+<h3>1. Agent domain persistence</h3>
+<p><code>pkg/agentstore</code> is a complete neat-backed persistence library with interfaces, implementations, query objects, constants, test utilities, and tests.</p>
+<ul>
+  <li>Entities: Provider, Model, Persona, Prompt, Chat, ChatMessage, MCP server.</li>
+  <li>Store methods: CRUD, list/count/query, upsert, soft-delete and restore-style filtering patterns.</li>
+  <li>Soft-delete convention: <code>soft_deleted_at</code> uses a max-datetime sentinel for active rows.</li>
+  <li>Schema tables: <code>snv_swiftai_provider</code>, <code>snv_swiftai_model</code>, <code>snv_swiftai_persona</code>, <code>snv_swiftai_prompt</code>, <code>snv_swiftai_chat</code>, <code>snv_swiftai_chat_message</code>, <code>snv_swiftai_mcp</code>.</li>
+  <li>Additional table-name options exist for knowledge and agent relationship tables, but no implemented knowledge feature was found. Do not port dead options unless needed for strict constructor compatibility.</li>
+  <li>Model fields include provider key, input/output modalities as JSON arrays, input/output prices, context length, source, and provider metadata JSON.</li>
+  <li>Persona fields include opening message, model ID, prompt ID, and comma-separated MCP server IDs.</li>
+  <li>Chat messages include owner, role, content, status, and metadata JSON used for completion debugging.</li>
+</ul>
+
+<h3>2. Store migration and legacy data migration</h3>
+<ul>
+  <li><code>StorePersonaMigrate</code> creates all SwiftAI tables through the store. Its deployed signature is <code>2026_03_21_0023_store_persona_migrate</code>.</li>
+  <li><code>SwiftaiLegacyTablesMigrate</code> copies data from legacy <code>snv_agents_*</code> and <code>snv_chat_*</code> tables into the renamed SwiftAI tables. Its deployed signature is <code>2026_09_18_0001_swiftai_legacy_tables_migrate</code>.</li>
+  <li>The legacy migration is idempotent, skips existing IDs, converts legacy agents into prompt+persona pairs, and deliberately leaves legacy tables in place as backup.</li>
+  <li>Both signatures must be preserved byte-for-byte because they may already exist in the live database's migration tracker.</li>
+</ul>
+
+<h3>3. JSON API surface</h3>
+<p>v1 exposes a POST-oriented JSON API under <code>/api</code>. These routes are the compatibility contract for the existing static dashboard and any deployed clients:</p>
+<ul>
+  <li>Auth: <code>/api/auth/login</code>, <code>/api/auth/logout</code>.</li>
+  <li>Providers: <code>/api/provider-create</code>, <code>/api/provider-list</code>, <code>/api/provider-find-by-id</code>, <code>/api/provider-update</code>, <code>/api/provider-soft-delete</code>.</li>
+  <li>Models: <code>/api/model-create</code>, <code>/api/model-list</code>, <code>/api/model-find-by-id</code>, <code>/api/model-update</code>, <code>/api/model-soft-delete</code>, <code>/api/openrouter-sync-models</code>.</li>
+  <li>Personas: <code>/api/persona-create</code>, <code>/api/persona-list</code>, <code>/api/persona-count</code>, <code>/api/persona-find-by-id</code>, <code>/api/persona-update</code>, <code>/api/persona-soft-delete</code>.</li>
+  <li>Prompts: <code>/api/prompt-create</code>, <code>/api/prompt-list</code>, <code>/api/prompt-update</code>, <code>/api/prompt-soft-delete</code>.</li>
+  <li>Chats: <code>/api/chat-create</code>, <code>/api/chat-list</code>, <code>/api/chat-count</code>, <code>/api/chat-find-by-id</code>, <code>/api/chat-update</code>, <code>/api/chat-soft-delete</code>.</li>
+  <li>Messages: <code>/api/chat-message-create</code>, <code>/api/chat-message-list</code>, <code>/api/chat-message-update</code>, <code>/api/chat-message-soft-delete</code>, <code>/api/chat-message-regenerate</code>.</li>
+  <li>Completion: <code>/api/chat-completion</code>.</li>
+  <li>MCP: <code>/api/mcp-create</code>, <code>/api/mcp-list</code>, <code>/api/mcp-update</code>, <code>/api/mcp-soft-delete</code>, <code>/api/mcp-tool-list</code>, <code>/api/mcp-tool-call</code>.</li>
+</ul>
+
+<h3>4. API authentication</h3>
+<ul>
+  <li>v1 login accepts an AuthKnight <code>once</code> token, exchanges it at <code>authknight.com/api/who</code>, applies the allowed-email rule, finds or creates a user, creates a 2-hour session (4 hours in development), and returns the session token as JSON.</li>
+  <li>Testing mode accepts the dracory test key and uses <code>test@test.com</code>.</li>
+  <li>Logout expires the session token supplied either in the Authorization header or JSON body.</li>
+  <li>v1 middleware accepts a raw token or <code>Bearer </code>-prefixed token, validates session and user, and stores both in request context.</li>
+  <li>Main already has a newer middleware that rejects remember-me sessions. Keep that security improvement and add only the Bearer normalization compatibility.</li>
+  <li>Main also has the package-based browser auth flow. The API login must reuse or extract shared auth logic rather than becoming a competing authentication implementation.</li>
+</ul>
+
+<h3>5. MCP client and endpoints</h3>
+<ul>
+  <li><code>internal/mcpclient/http_client.go</code> implements JSON-RPC 2.0 over HTTP POST.</li>
+  <li>Supported methods: <code>tools/list</code> and <code>tools/call</code>.</li>
+  <li>It supports custom headers, context cancellation, configurable timeout, JSON-RPC error propagation, and typed tool/input-schema results.</li>
+  <li>API endpoints expose MCP server CRUD plus tool listing and tool invocation against a selected server.</li>
+</ul>
+
+<h3>6. Chat completion behavior</h3>
+<ul>
+  <li>The completion controller loads chat, persona, prompt, model, and provider context.</li>
+  <li>It validates ownership/access and context length, prepares an LLM client from provider configuration, sends conversation history, stores user and assistant messages, and writes debug metadata including request/response and timings.</li>
+  <li>It implements a bounded tool-call loop (<code>maxToolCalls = 3</code>) by parsing tool-call instructions from LLM output and invoking MCP tools through the HTTP client.</li>
+  <li>Regeneration reuses the completion pipeline for an existing assistant/user message context.</li>
+  <li>Token counting is a simple word-based approximation. Preserve compatibility initially, but isolate it behind a service interface so it can be replaced safely.</li>
+</ul>
+
+<h3>7. OpenRouter synchronization</h3>
+<ul>
+  <li><code>OpenRouterSyncModelsTask</code> fetches the public <code>https://openrouter.ai/api/v1/models</code> catalog.</li>
+  <li>It upserts a deterministic OpenRouter provider and deterministic model IDs, storing pricing, context length, modalities, moderation/metadata, timestamps, and raw provider metadata.</li>
+  <li>The API endpoint enqueues the task and is restricted to administrators/superusers.</li>
+  <li>The task has tests and uses the existing taskstore queue.</li>
+</ul>
+
+<h3>8. Static frontend</h3>
+<ul>
+  <li><code>public/</code> contains a static product website, AuthKnight-oriented auth pages, shared JavaScript/CSS/assets, and dashboard pages for home, chats, chat detail, providers, models, personas, prompts, and MCP servers.</li>
+  <li>The dashboard stores a session in localStorage under <code>swiftai.session.v1</code> and calls the hyphenated JSON API endpoints.</li>
+  <li><code>public/embed.go</code> embeds the static files, and <code>internal/routes/static_fallback.go</code> serves extensionless directories and file paths after dynamic routes.</li>
+  <li>Main currently has empty <code>public/</code> directories and no static fallback wrapper.</li>
+</ul>
+
+<h2>Blueprint Target Architecture</h2>
+<ul>
+  <li>Configuration values must be exposed through domain config files, getters/setters, and <code>config_interfaces.go</code>.</li>
+  <li>Store construction belongs in <code>internal/config/store_builders.go</code>; runtime initialization belongs in <code>internal/app/datastores.go</code>; feature gates live in <code>stores_config.go</code>; test helpers mirror the wiring in <code>internal/testutils</code>.</li>
+  <li>Store migrations are conditional on the store flag. Custom data migrations are registered centrally. Deployed migration signatures never change.</li>
+  <li>Controllers are thin. Business logic belongs in services or domain packages. Use the folder-per-controller style and <code>rtr.PostJSON</code>/<code>rtr.GetHTML</code>; do not use liveflux.</li>
+  <li>Tests are table-driven and must not require real external services. OpenRouter, AuthKnight, MCP, and LLM behavior must be mockable or use <code>httptest</code>.</li>
+  <li>Secrets must not be logged or returned in API responses. Existing plaintext compatibility may be required for migration, but the target design should support vault-backed secret storage when vault is enabled.</li>
+</ul>
+
+<h2>Porting Principles</h2>
+<ol>
+  <li><strong>Compatibility first:</strong> preserve endpoint paths, request/response shapes, table names, migration signatures, localStorage key behavior where practical, and user-visible workflows.</li>
+  <li><strong>No wholesale copy:</strong> copy v1 as reference, but adapt names, wiring, controller structure, security behavior, and tests to main's Blueprint conventions.</li>
+  <li><strong>Thin controllers:</strong> move orchestration into services/domain packages. The large v1 completion controller must not be pasted as a 765-line controller.</li>
+  <li><strong>Security regression avoidance:</strong> keep main's remember-session rejection, do not log session tokens, redact provider API keys and MCP secret headers, and avoid introducing plaintext secret exposure in responses.</li>
+  <li><strong>Incremental vertical slices:</strong> each task must compile and test independently as far as its dependency order allows.</li>
+  <li><strong>Data preservation:</strong> never rename or drop deployed tables or migration signatures. Additive, idempotent migrations only.</li>
+</ol>
+
+<h2>Target Design</h2>
+
+<h3>Agentstore naming and schema</h3>
+<ul>
+  <li>Use <code>agentStoreUsed</code>, <code>GetAgentStoreUsed</code>, <code>NewAgentStore</code>, <code>setupAgentStore</code>, <code>GetAgentStore</code>/<code>SetAgentStore</code>, and <code>IsDisabledAgentStore</code>.</li>
+  <li>The domain entity remains <code>Persona</code>; only the store/application wiring is renamed from v1's misleading persona-store terminology.</li>
+  <li>Preserve v1 table names exactly. The store migration type may be named <code>StoreAgentMigrate</code>, but its signature must remain <code>2026_03_21_0023_store_persona_migrate</code> for tracker compatibility.</li>
+  <li>Do not enable v1's old generic Blueprint <code>chatstore</code> for SwiftAI chat; SwiftAI chat belongs to agentstore.</li>
+</ul>
+
+<h3>Service decomposition</h3>
+<ul>
+  <li>Create a chat completion service package, preferably <code>internal/services/chatcompletion</code> or a small cohesive equivalent, containing context loading, prompt construction, LLM invocation, MCP tool-loop execution, persistence, and debug metadata construction.</li>
+  <li>The controller only parses input, authenticates/authorizes, calls the service, and maps the result to JSON.</li>
+  <li>Keep the v1 tool-loop limit and output compatibility initially. Align interfaces with the approved direction of the agent harness proposal without implementing the full harness in this port.</li>
+  <li>Keep provider construction behind an interface so tests can use fake LLM clients.</li>
+</ul>
+
+<h3>API structure</h3>
+<ul>
+  <li>Create package-level route registration in <code>internal/controllers/api/routes.go</code> and register it from the main route list.</li>
+  <li>Use one folder per entity and small controllers, with shared request/response helpers where duplication is real.</li>
+  <li>All protected entity routes use main's API auth middleware. Login is public; logout may accept the token without requiring the middleware so expired-token behavior remains simple.</li>
+  <li>Normalize <code>Bearer </code> in the middleware but preserve main's remember-session rejection and one-minute cache behavior.</li>
+</ul>
+
+<h3>Static frontend integration</h3>
+<ul>
+  <li>Port the static website/dashboard assets into the existing empty <code>public/</code> tree, adding <code>embed.go</code>.</li>
+  <li>Port a static fallback wrapper, but ensure it runs only after all dynamic routes and never intercepts API/auth/admin/user routes.</li>
+  <li>Adapt the frontend auth flow to main's authentication rules while retaining the dashboard's bearer-token API usage for compatibility.</li>
+  <li>DES should review the ported UI for brand consistency, accessibility, responsive behavior, and visual polish after the functional port.</li>
+</ul>
+
+<h2>Implementation Waves</h2>
+
+<h3>Wave 0 — safety and contract</h3>
+<ol>
+  <li>Create a feature branch for the port when implementation begins.</li>
+  <li>Do not mix the port with the unrelated repository-wide line-ending cleanup. If line endings are normalized, do it in a separate dedicated change.</li>
+  <li>Use the v1 branch as read-only reference; do not merge it.</li>
+</ol>
+
+<h3>Wave 1 — persistence foundation</h3>
+<ol>
+  <li>Port agentstore entities, interfaces, queries, store methods, migrations, and tests.</li>
+  <li>Wire the store through config, app, migrations, and testutils.</li>
+  <li>Port the legacy data migration with the exact deployed signatures.</li>
+</ol>
+
+<h3>Wave 2 — integration primitives</h3>
+<ol>
+  <li>Port and test the MCP HTTP client.</li>
+  <li>Reconcile API auth login/logout and middleware behavior with main's auth system.</li>
+</ol>
+
+<h3>Wave 3 — CRUD API slices</h3>
+<ol>
+  <li>Provider/model/persona/prompt API endpoints.</li>
+  <li>Chat/chat-message API endpoints.</li>
+  <li>MCP server and tool API endpoints.</li>
+  <li>OpenRouter sync task and enqueue endpoint.</li>
+</ol>
+
+<h3>Wave 4 — completion and product UI</h3>
+<ol>
+  <li>Implement the chat completion service and completion/regeneration endpoints.</li>
+  <li>Integrate the static frontend and static fallback.</li>
+  <li>Adapt frontend auth/session handling and review UX polish.</li>
+</ol>
+
+<h3>Wave 5 — verification and hardening</h3>
+<ol>
+  <li>Run endpoint contract tests, unit tests, integration tests, and browser smoke tests.</li>
+  <li>Audit secret handling, logging, authorization, ownership scoping, and administrator-only operations.</li>
+  <li>Prepare a deployment/cutover checklist; production deployment itself requires GOD approval.</li>
+</ol>
+
+<h2>Orchestration Dependency Map</h2>
+<ul>
+  <li>T01 agentstore core → T02 store wiring → T05, T06, T07, T08.</li>
+  <li>T03 MCP client → T07 MCP API and T09 completion.</li>
+  <li>T04 API auth → T05, T06, T07, T08, T09, T10.</li>
+  <li>T05 catalog APIs + T06 chat APIs + T07 MCP APIs → T09 completion service.</li>
+  <li>T04 auth + API contract → T10 static frontend integration → T11 UX adaptation/review.</li>
+  <li>All implementation tasks → T12 verification and hardening.</li>
+</ul>
+
+<h2>Risks and Mitigations</h2>
+<ul>
+  <li><strong>Production migration drift:</strong> inspect the live migration tracker before deployment; preserve signatures and make all data copies idempotent.</li>
+  <li><strong>Auth duplication:</strong> extract/reuse shared logic; do not create a second independent authentication policy.</li>
+  <li><strong>Secret exposure:</strong> remove token logging, redact API keys, and avoid returning write-only secrets in API responses.</li>
+  <li><strong>Completion regressions:</strong> build contract tests around message ordering, regeneration, tool-loop limits, metadata shape, and error behavior before refactoring internals.</li>
+  <li><strong>Static route shadowing:</strong> test API and auth routes with the fallback enabled.</li>
+  <li><strong>Test-suite port conflict:</strong> e2e chromedp/rod port contention is pre-existing and should be fixed independently, not hidden inside the product port.</li>
+</ul>
+
+<h2>Definition of Done for the Overall Port</h2>
+<ul>
+  <li><code>go test ./...</code> passes, excluding only documented pre-existing unrelated failures if still unfixed.</li>
+  <li>Every v1 API endpoint either exists with compatible behavior or has an explicit documented replacement/deprecation decision.</li>
+  <li>SwiftAI tables can migrate a fresh SQLite database and an idempotent copy of a legacy-shaped database.</li>
+  <li>The static dashboard can authenticate, manage providers/models/personas/prompts/MCP servers/chats, run a completion with a fake/test provider, and regenerate a message in the AI browser sandbox.</li>
+  <li>No secrets or session tokens appear in logs or API responses.</li>
+  <li>Deployment/cutover remains a separate GOD-approved action.</li>
+</ul>
+</main>
+</body>
+</html>

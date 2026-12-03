@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task: T05 Port Catalog APIs</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Task: T05 Port Catalog APIs</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_t05_port_catalog_apis</dd>
+  <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">MD</dd>
+  <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">Critical</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-warning">Pending</span></dd>
+  <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-03</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-08</dd>
+</dl>
+
+<h2>Description</h2>
+<p>Port the provider, model, persona, and prompt JSON API endpoints from v1 into main as thin Blueprint-style controllers. These endpoints define the catalog objects used by the dashboard and chat completion.</p>
+
+<h2>Requirements</h2>
+<ol>
+  <li>Create or complete folder-per-controller packages under <code>internal/controllers/api/provider</code>, <code>model</code>, <code>persona</code>, and <code>prompt</code>.</li>
+  <li>Implement the exact v1 endpoint paths: provider create/list/find-by-id/update/soft-delete; model create/list/find-by-id/update/soft-delete; persona create/list/count/find-by-id/update/soft-delete; prompt create/list/update/soft-delete.</li>
+  <li>Use POST JSON route registration consistent with main's <code>rtr.PostJSON</code> conventions. Keep response envelope compatibility with dracory <code>api.Success</code>/<code>api.Error</code>.</li>
+  <li>Preserve v1 request fields, defaults, validation errors, status handling, timestamps, soft-delete behavior, list ordering/pagination behavior, and response field names unless a security improvement is explicitly documented.</li>
+  <li>Scope user-owned data consistently with v1. If v1 lacks ownership scoping for catalog objects, preserve behavior but document the security implication for the hardening task.</li>
+  <li>Redact provider API keys and other write-only secrets in API responses. If the v1 dashboard requires a masked/blank value for editing, preserve that UI contract without exposing plaintext.</li>
+  <li>Validate references where v1 does: persona model/prompt IDs and provider IDs for models. Do not introduce database foreign keys in this task.</li>
+  <li>Keep controllers thin. Shared serialization, validation, and reference-loading logic may be placed in small package-level helpers or a service if reused.</li>
+  <li>Register routes centrally in <code>internal/controllers/api/routes.go</code> behind main's API auth middleware.</li>
+  <li>Write table-driven controller tests with testutils, authenticated test users, and the wired agentstore.</li>
+</ol>
+
+<h2>Acceptance Criteria</h2>
+<ul class="list-unstyled">
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>go test ./internal/controllers/api/...</code> passes for the implemented catalog packages.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Every endpoint listed in Requirements is registered and covered by at least one success-path test.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Tests cover unauthenticated requests, invalid JSON/payloads, missing IDs, validation failures, not-found rows, update behavior, and soft-delete behavior.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Tests prove provider API keys are not returned in list/find/create/update responses.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Persona MCP server IDs, prompt content/history, model modalities/pricing/context/metadata, and provider configuration round-trip correctly.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>go test ./...</code> has no new failures caused by this task.</label></li>
+</ul>
+
+<h2>Dependencies</h2>
+<ul>
+  <li><a href="2026_12_03_t02_wire_agentstore_blueprint.html">T02 Wire Agentstore into Blueprint</a></li>
+  <li><a href="2026_12_03_t04_reconcile_api_auth.html">T04 Reconcile API Authentication</a></li>
+</ul>
+
+<h2>Notes</h2>
+<p>The OpenRouter sync endpoint is deliberately excluded; it belongs to T08. The exact v1 endpoint inventory is recorded in <a href="../../memory/swiftai_v1_port_plan.html">SwiftAI v1 Port Plan</a>.</p>
+
+<h2>Evidence</h2>
+<p>Filled in by the assignee before moving to review: command output, links, diffs.</p>
+
+<h2>Review Feedback</h2>
+<p>Filled in by the reviewer.</p>
+</main>
+</body>
+</html>

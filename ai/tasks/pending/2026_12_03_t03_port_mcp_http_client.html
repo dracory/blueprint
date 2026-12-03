@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task: T03 Port MCP HTTP Client</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Task: T03 Port MCP HTTP Client</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_t03_port_mcp_http_client</dd>
+  <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">MD</dd>
+  <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">High</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-warning">Pending</span></dd>
+  <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-03</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-05</dd>
+</dl>
+
+<h2>Description</h2>
+<p>Port the v1 JSON-RPC-over-HTTP MCP client into main's empty <code>internal/mcpclient</code> package, preserving behavior while making it testable and safe for use by MCP API endpoints and chat completion.</p>
+
+<h2>Requirements</h2>
+<ol>
+  <li>Port <code>Tool</code>, <code>ListToolsResult</code>, <code>CallToolResult</code>, and <code>HttpClient</code> behavior from v1.</li>
+  <li>Implement JSON-RPC 2.0 <code>tools/list</code> and <code>tools/call</code> over HTTP POST.</li>
+  <li>Support context cancellation, configurable timeout, custom headers, tool input schemas as raw JSON, tool-call arguments as raw JSON, content arrays, and <code>isError</code>.</li>
+  <li>Trim and validate base URLs and tool names. Return clear errors for empty values, malformed responses, JSON-RPC errors, transport errors, and invalid result payloads.</li>
+  <li>Do not log Authorization headers, API keys, or other secret header values.</li>
+  <li>Use <code>httptest.Server</code> based table-driven tests; no external MCP server may be required.</li>
+  <li>Keep the client independent from the app and agentstore so it remains easy to reuse in the future agent harness.</li>
+</ol>
+
+<h2>Acceptance Criteria</h2>
+<ul class="list-unstyled">
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>internal/mcpclient</code> contains the implemented client and tests.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>go test ./internal/mcpclient</code> passes.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Tests verify exact JSON-RPC method names, request IDs, content type, custom headers, and request body shape.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Tests cover successful tool listing, successful tool call, JSON-RPC error response, malformed JSON, empty base URL, empty tool name, and context cancellation/timeout behavior.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">No secret header values are written to logs or test output.</label></li>
+</ul>
+
+<h2>Dependencies</h2>
+<ul>
+  <li>Decision: <a href="../../decisions/2026_12_03_port_swiftai_v1_to_main.html">Port SwiftAI v1 Product Code to Main</a></li>
+  <li>No agentstore dependency.</li>
+</ul>
+
+<h2>Notes</h2>
+<p>This task can run in parallel with T01/T02. The v1 reference is <code>internal/mcpclient/http_client.go</code> and its test.</p>
+
+<h2>Evidence</h2>
+<p>Filled in by the assignee before moving to review: command output, links, diffs.</p>
+
+<h2>Review Feedback</h2>
+<p>Filled in by the reviewer.</p>
+</main>
+</body>
+</html>
