@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multica Implementation Patterns</title>
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Multica Implementation Patterns</h1>
+<p>Part of the <a href="multica_spike.html">Multica AI spike</a>. Implementation details found in the public documentation and a shallow clone of <code>github.com/multica-ai/multica</code> inspected on 2026-12-03.</p>
+
+<h2>Repository layout</h2>
+<ul>
+  <li><code>server/</code> — Go backend, CLI, daemon, migrations, agent adapters</li>
+  <li><code>apps/web/</code> — Next.js web application</li>
+  <li><code>apps/desktop/</code> — Electron app</li>
+  <li><code>apps/mobile/</code> — Expo/React Native app</li>
+  <li><code>apps/docs/</code> — documentation site</li>
+  <li><code>packages/core/</code> — headless client logic, API client, query hooks, shared stores</li>
+  <li><code>packages/ui/</code> — UI primitives</li>
+  <li><code>packages/views/</code> — shared web/desktop business views</li>
+  <li><code>deploy/helm/multica/</code> — Helm deployment</li>
+  <li><code>docker/</code> — Docker assets</li>
+</ul>
+<p>For this project, <code>server/</code> is the only directly relevant implementation reference. The frontend is large and not aligned with Blueprint's thin-controller/admin-package style.</p>
+
+<h2>Initial domain model</h2>
+<p>The initial migration contains these core tables:</p>
+<ul>
+  <li><code>workspace</code></li>
+  <li><code>member</code></li>
+  <li><code>agent</code></li>
+  <li><code>issue</code></li>
+  <li><code>comment</code></li>
+  <li><code>inbox_item</code></li>
+  <li><code>agent_task_queue</code></li>
+  <li><code>daemon_connection</code></li>
+  <li><code>activity_log</code></li>
+</ul>
+<p>Notable design choices:</p>
+<ul>
+  <li><code>issue.assignee_type</code> + <code>assignee_id</code> is polymorphic (<code>member</code>, later <code>agent</code>/<code>squad</code>).</li>
+  <li><code>comment.author_type</code> + <code>author_id</code> is also polymorphic.</li>
+  <li><code>activity_log</code> records actor type, action, and JSON details.</li>
+  <li><code>agent_task_queue</code> stores execution status, timestamps, result JSON, and error.</li>
+</ul>
+<p>This model is simple enough to adapt, although this project should avoid foreign-key-heavy design if that conflicts with its existing store conventions.</p>
+
+<h2>Runtime separation</h2>
+<p>Migration <code>004_agent_runtime_loop</code> introduces <code>agent_runtime</code> as a separate table:</p>
+<ul>
+  <li>workspace ID</li>
+  <li>daemon ID</li>
+  <li>name</li>
+  <li>runtime mode</li>
+  <li>provider</li>
+  <li>status</li>
+  <li>device info</li>
+  <li>metadata</li>
+  <li>last seen timestamp</li>
+</ul>
+<p>Agents then reference a runtime. Task queue rows also carry <code>runtime_id</code> so queued work can be claimed by the correct machine/tool.</p>
+<p>This is a key pattern: <strong>agent identity must not be conflated with the machine that executes it</strong>.</p>
+
+<h2>Run lifecycle</h2>
+<p>Documented run states include:</p>
+<ul>
+  <li><code>deferred</code></li>
+  <li><code>queued</code></li>
+  <li><code>dispatched</code></li>
+  <li><code>waiting_local_directory</code></li>
+  <li><code>running</code></li>
+  <li><code>completed</code></li>
+  <li><code>failed</code></li>
+  <li><code>cancelled</code></li>
+</ul>
+<p>Important lifecycle behaviours:</p>
+<ul>
+  <li>Queued runs wait for offline runtimes instead of immediately failing.</li>
+  <li>Infrastructure failures can retry automatically; agent-caused errors generally do not.</li>
+  <li>Failed runs can be manually retried.</li>
+  <li>Changing an issue assignee/status does not stop an already-running execution; cancellation is explicit.</li>
+  <li>Run records are immutable history; retrying creates another run rather than overwriting the old one.</li>
+</ul>
+
+<h2>Agent adapter interface</h2>
+<p><code>server/pkg/agent/agent.go</code> defines a narrow interface:</p>
+<pre><code>type Backend interface {
+    Execute(ctx context.Context, prompt string, opts ExecOptions) (*Session, error)
+}</code></pre>
+<p><code>ExecOptions</code> carries provider-neutral execution concerns:</p>
+<ul>
+  <li>working directory</li>
+  <li>model</li>
+  <li>system prompt / runtime brief</li>
+  <li>max turns</li>
+  <li>timeout and inactivity watchdogs</li>
+  <li>resume session ID and continuity metadata</li>
+  <li>task-scoped API token</li>
+  <li>Multica server URL and workspace ID</li>
+  <li>extra CLI arguments</li>
+  <li>MCP config</li>
+  <li>thinking/reasoning level</li>
+  <li>provider-specific optional fields</li>
+</ul>
+<p>Lesson: keep the interface narrow, but expect real-world provider support to become messy. Start with a small adapter surface and add providers only when needed.</p>
+
+<h2>Task-scoped credentials</h2>
+<p>Multica mints a task-scoped token (<code>MULTICA_TOKEN</code>) at claim time. It is bound to that agent and run, preventing the run from acting as the human user or another agent through the Multica API.</p>
+<p>This is a strong pattern for SwiftAI: agent tool calls should use scoped identities and be auditable as agent actions, not generic admin actions.</p>
+
+<h2>Skills</h2>
+<p>Migration <code>008_structured_skills</code> introduces:</p>
+<ul>
+  <li><code>skill</code> — workspace-level skill metadata/content/config</li>
+  <li><code>skill_file</code> — supporting files with paths and content</li>
+  <li><code>agent_skill</code> — many-to-many binding</li>
+</ul>
+<p>Multica uses <code>SKILL.md</code> as the main file and supports supporting references, templates, and scripts. Skills can be attached to multiple agents and enabled/disabled per agent.</p>
+<p>Important security warning from the docs: imported skills may contain scripts/commands/unsafe instructions and are not sandboxed or reviewed by Multica. Trusted sources are required.</p>
+
+<h2>Squads</h2>
+<p>Migration <code>084_squad</code> introduces:</p>
+<ul>
+  <li><code>squad</code> — leader agent, name, description, creator</li>
+  <li><code>squad_member</code> — polymorphic agent/member rows with role text</li>
+</ul>
+<p>The important part is not the schema but the operating protocol:</p>
+<ol>
+  <li>Assigning an issue to a squad wakes the leader, not every member.</li>
+  <li>The leader receives a roster and routing instructions.</li>
+  <li>The leader delegates by mentioning members.</li>
+  <li>The leader stops after dispatching.</li>
+  <li>Follow-up comments re-trigger the leader or direct members depending on collaboration mode.</li>
+  <li>Guardrails prevent endless handoffs.</li>
+</ol>
+<p>This is a useful later-phase model for manager/employee agents, but it depends on reliable runs, mentions, and audit history. It should not be the first implementation target.</p>
+
+<h2>Autopilots</h2>
+<p>Migration <code>042_autopilot</code> introduces:</p>
+<ul>
+  <li><code>autopilot</code> — recurring work definition and assignee</li>
+  <li><code>autopilot_trigger</code> — schedule/webhook/API trigger</li>
+  <li><code>autopilot_run</code> — one autopilot execution, linked to issue/task</li>
+</ul>
+<p>Execution modes:</p>
+<ul>
+  <li><strong>Create issue</strong> — creates durable collaborative work and then assigns it.</li>
+  <li><strong>Run only</strong> — creates a run with no issue; useful for low-value background work.</li>
+</ul>
+<p>Webhook support includes event filters, payload conditions, idempotency keys, and delivery records. This is powerful but complex. A first implementation should support simple schedules before webhook filtering.</p>
+
+<h2>Security model</h2>
+<p>Multica explicitly states that runs are not sandboxed by default. A run executes with the permissions of the OS user running the daemon. The real boundary must be outside the daemon:</p>
+<ol>
+  <li>dedicated Unix user</li>
+  <li>container</li>
+  <li>virtual machine</li>
+</ol>
+<p>Multica does provide blast-radius conveniences:</p>
+<ul>
+  <li>per-run working directories</li>
+  <li>per-run agent state</li>
+  <li>run-scoped API tokens</li>
+</ul>
+<p>But these are not a strong filesystem sandbox.</p>
+<p>For SwiftAI, this validates the agent-harness proposal's <code>WorkspaceRoot</code>, approval callbacks, and restricted tool design. We should not treat prompt instructions as a security boundary.</p>
+
+<h2>License and reuse constraints</h2>
+<p>Multica uses the "Multica License": Apache 2.0 plus additional conditions.</p>
+<p>Important restrictions:</p>
+<ul>
+  <li>Internal use within a single organization is free.</li>
+  <li>Providing Multica as a hosted service to third parties requires a commercial license, even if free.</li>
+  <li>Embedding Multica as a component of a commercially distributed product/service requires a commercial license.</li>
+  <li>UI branding/copyright cannot be removed without a waiver.</li>
+  <li>Backend/daemon/CLI use without the UI still requires attribution when redistributed or operated as a product.</li>
+  <li><code>server/ee/</code> and <code>packages/ee/</code> are separately commercially licensed.</li>
+</ul>
+<p>Conclusion: use Multica as inspiration. Do not copy substantial code or embed it in a product without legal review. A clean-room implementation of the small concepts we need is safer.</p>
+</main>
+</body>
+</html>

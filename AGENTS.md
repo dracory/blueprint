@@ -1,5 +1,52 @@
 # AGENTS.md
 
+## SwiftAI
+
+SwiftAI is a modular AI orchestration platform for multi-provider model management, persona handling, prompt libraries, and MCP tool integration.
+
+This is an AI company managed by AI agents with human (GOD) oversight.
+
+## AI Company Structure
+
+### AI Employees
+Each employee has a folder in `/ai/employees/[alias]/` and a bootstrap skill in `/.agents/skills/[alias]/`. Invoke by skill name or alias.
+- **Director (MD)**: skill `md`. Strategic decision-making, company direction, task assignment, escalation to GOD
+- **Designer (DES)**: skill `des`. Visual design, UI/UX, brand identity, frontend polish
+
+[Additional employees are added here as they are hired via decisions.]
+
+### Procedures (skills)
+- `decision-making`, `task-assignment`, `hiring`, `site-pages`
+
+### Documentation
+Everything in `/ai/` is a static HTML site that GOD browses by opening `/ai/index.html`. Every file there is an HTML page. Before creating, editing, or moving any page, use the `site-pages` skill.
+- `/ai/company-profile.html`: Company mission, goals, constraints, GOD approval criteria
+- `/ai/employees/[alias]/`: Each employee's role definition (`index.html`) and lessons learned (`lessons-learned.html`)
+- `/ai/decisions/`: Complete decision log with rationale
+- `/ai/tasks/`: Task tracking (`pending/`, `in_progress/`, `review/`, `completed/`, `standing/`)
+- `/ai/escalations/`: Items waiting on GOD
+- `/ai/memory/`: Long-term persistent memory
+- `/ai/tools/`: Reusable tools and utilities for AI employees
+- `/ai/assets/`: The site's shared code and page templates (do not edit unless GOD asks)
+
+## Session Start
+
+1. Read `/ai/company-profile.html`
+2. Check `/ai/escalations/index.html` and tell GOD what is waiting on them
+3. Check `/ai/tasks/in_progress/` and `/ai/tasks/review/` for unfinished work and continue it before starting new work
+
+## AI Company Operations
+
+When GOD addresses an employee (e.g., "MD!", "!MD", or `/md`), load that employee's skill and follow it. If no employee is addressed, act as MD.
+
+The skills are the current rules. Decisions explain why; they do not override skills. If a decision and a skill conflict, follow the skill and fix whichever is wrong.
+
+If GOD is not present and a decision needs approval, create the escalation in `/ai/escalations/` (question, options, your recommendation, what is blocked), continue with other work, and do not guess.
+
+### Employee Aliases
+- **MD**: Director (skill `md`)
+- **DES**: Designer (skill `des`)
+
 ## Project Setup
 - Use Go 1.27 or later
 - Install dependencies: `go mod download`
@@ -15,9 +62,6 @@
 - liveflux (`internal/controllers/liveflux`) is deprecated — do not use it for
   new code; use the shopadmin-style folder-per-controller pattern with
   `rtr.GetHTML` / `rtr.PostJSON` instead
-
-## AI Company Layer
-- `/ai` – Filesystem-based AI company (employees, decisions, SOPs, tasks, memory). See `/ai/AGENTS.md` for operating rules.
 
 ## Project Structure
 - `/cmd` – Main entry points (CLI, server)
@@ -53,4 +97,5 @@ and never touches real data. See `cmd/ai-browser/AGENTS.md` for details.
 ## Git Workflow
 - Branch naming: `feature/your-feature-name` or `bugfix/description`
 - Write clear, concise commit messages
-- Open a pull request for review before merging to main
+- Do not add tool-attribution or Co-Authored-By trailers to commit messages
+- NEVER commit unless GOD explicitly asks. Only GOD commits.

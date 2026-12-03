@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multica: Relevance to SwiftAI/Blueprint</title>
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Multica: Relevance to SwiftAI/Blueprint</h1>
+<p>Part of the <a href="multica_spike.html">Multica AI spike</a> (2026-12-03).</p>
+
+<h2>Current project context</h2>
+<p>The repository already has the beginning of an agent/AI-company layer:</p>
+<ul>
+  <li><code>/ai</code> — filesystem-based AI company structure: employees, decisions, skills, tasks, memory</li>
+  <li><code>pkg/agentstore</code> — empty scaffold</li>
+  <li><code>pkg/agentadmin/{chats,models,personas,prompts,providers,mcps}</code> — empty admin scaffolds</li>
+  <li><code>internal/mcpclient</code> — empty scaffold</li>
+  <li><code>docs/proposals/agent-harness-loop.md</code> — proposal for a provider-agnostic tool-calling agent loop</li>
+  <li><code>dracory/llm</code> — provider access and tool-calling primitives</li>
+  <li><code>chatstore</code>, <code>taskstore</code>, <code>auditstore</code> — possible persistence/audit building blocks</li>
+</ul>
+<p>The current proposal correctly identifies the missing low-level harness: model &rarr; tool call &rarr; tool result &rarr; model, with budgets, workspace fencing, and approvals.</p>
+<p>Multica shows the missing higher-level operating model: durable work assignment, execution history, reusable agent identities, runtimes, skills, routing, scheduling, and human review.</p>
+
+<h2>Concept mapping</h2>
+<table class="table">
+  <thead><tr><th>Multica concept</th><th>SwiftAI/Blueprint equivalent or candidate</th></tr></thead>
+  <tbody>
+    <tr><td>Workspace</td><td>Application tenant/company context; possibly <code>/ai</code> root for now</td></tr>
+    <tr><td>Issue</td><td><code>taskstore</code> task or a new agent-work record</td></tr>
+    <tr><td>Agent</td><td><code>/ai/employees</code> employee definition + future <code>agentstore.Agent</code></td></tr>
+    <tr><td>Runtime</td><td>Future <code>agentstore.Runtime</code> or worker registration</td></tr>
+    <tr><td>Run</td><td>Future <code>agentstore.Run</code> plus audit events</td></tr>
+    <tr><td>Skill</td><td>Procedure skills in <code>.agents/skills</code></td></tr>
+    <tr><td>Squad</td><td>Future manager/delegation concept; not needed yet</td></tr>
+    <tr><td>Autopilot</td><td>Existing cron/background workers could trigger agent tasks later</td></tr>
+    <tr><td>Inbox</td><td>Existing notification/task UI patterns; not core initially</td></tr>
+    <tr><td>Execution log</td><td><code>auditstore</code> + dedicated run-event stream</td></tr>
+  </tbody>
+</table>
+
+<h2>What is directly useful now</h2>
+<h3>1. Separate durable work from execution</h3>
+<p>Multica's most important distinction:</p>
+<ul>
+  <li>an <strong>issue/task</strong> represents the goal and accumulated context</li>
+  <li>a <strong>run</strong> represents one attempt/execution against that goal</li>
+</ul>
+<p>This maps well to the current project. A task may need multiple agent runs because of retries, human feedback, or changing assignees. Do not overwrite execution history.</p>
+
+<h3>2. Treat agent identity as configuration, not a process</h3>
+<p>A Multica agent is not a daemon or long-running process. It is reusable configuration:</p>
+<ul>
+  <li>name/identity</li>
+  <li>instructions</li>
+  <li>model/provider</li>
+  <li>skills</li>
+  <li>access</li>
+  <li>runtime binding</li>
+  <li>execution settings</li>
+</ul>
+<p>This matches <code>/ai/employees</code>: an employee should be a durable definition that can be invoked for many runs.</p>
+
+<h3>3. Treat skills as reusable operational knowledge</h3>
+<p>Multica separates:</p>
+<ul>
+  <li>instructions — who the agent is and what it is responsible for</li>
+  <li>skills — reusable methods for kinds of work</li>
+</ul>
+<p>That maps cleanly to the difference between an employee role prompt and a procedure skill. Procedure skills should be attachable to multiple employees rather than duplicated into every employee prompt.</p>
+
+<h3>4. Record run events as first-class audit data</h3>
+<p>Multica's execution log can replay messages, tool calls, errors, cost, timing, retries, and outcomes. For an AI company layer, this is not optional; it is the memory of what the company did.</p>
+<p><code>auditstore</code> can help, but a dedicated run-event stream is likely a better fit for high-volume append-only events.</p>
+
+<h3>5. Keep security boundaries explicit</h3>
+<p>Multica assumes agents are unsandboxed and recommends isolating the daemon user/container/VM. Our harness proposal already includes <code>WorkspaceRoot</code> and <code>ApprovalFunc</code>; keep those as hard design constraints.</p>
+
+<h2>What should not be copied now</h2>
+<h3>1. The full product surface</h3>
+<p>Multica includes web, desktop, mobile, docs collaboration, channels, Git host integrations, analytics, real-time coediting, many provider adapters, and a large migration history. None of that is needed for the next Blueprint iteration.</p>
+
+<h3>2. Deep multi-provider CLI adapters immediately</h3>
+<p>Multica supports 31 coding tools. That breadth is expensive. This project already has <code>dracory/llm</code>; the first implementation should be provider-agnostic at the LLM API level, not a process manager for many CLI tools.</p>
+
+<h3>3. Squads before reliable runs</h3>
+<p>Leader routing depends on reliable mention triggers, run state, history, and deduplication. Implementing squads before those primitives exist would create a fragile control loop.</p>
+
+<h3>4. Webhook filtering complexity</h3>
+<p>Autopilot webhook filters, payload conditions, and delivery semantics are useful but premature. Start with manual triggers and simple schedules.</p>
+
+<h2>Implications for agent-harness-loop.md</h2>
+<p>The existing proposal remains valid, but Multica research suggests additions:</p>
+<ol>
+  <li><strong>Add a durable Run abstraction</strong> around the loop rather than treating the loop as a one-off function only.</li>
+  <li><strong>Add run events</strong> for model messages, tool calls, approvals, errors, and completion.</li>
+  <li><strong>Separate agent definition from execution options</strong> so the same employee/agent can run repeatedly.</li>
+  <li><strong>Keep skills/SOPs outside the core loop</strong> and inject them as context or tool resources.</li>
+  <li><strong>Design for future runtime separation</strong> even if phase 1 executes in-process.</li>
+</ol>
+
+<h2>Strategic fit</h2>
+<p>Multica validates the overall direction of the <code>/ai</code> company layer. The strongest overlap is conceptual:</p>
+<ul>
+  <li>agents as teammates, not chat sessions</li>
+  <li>work survives individual model sessions</li>
+  <li>reusable operational knowledge compounds</li>
+  <li>human review remains the gate for consequential action</li>
+  <li>every action should be auditable</li>
+</ul>
+<p>The difference is scope: Multica is building a full team workspace product. SwiftAI/Blueprint only needs the minimal operating layer necessary to support agent employees inside this application.</p>
+</main>
+</body>
+</html>

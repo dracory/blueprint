@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multica: Sources</title>
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Multica: Sources</h1>
+<p>Part of the <a href="multica_spike.html">Multica AI spike</a>. Research performed on 2026-12-03 using public documentation and a shallow clone of the public repository.</p>
+
+<h2>Official documentation</h2>
+<ul>
+  <li>Multica documentation home — <a href="https://multica.ai/docs">https://multica.ai/docs</a></li>
+  <li>Core concepts — <a href="https://www.multica.ai/docs/concepts">https://www.multica.ai/docs/concepts</a></li>
+  <li>How Multica works — <a href="https://www.multica.ai/docs/how-multica-works">https://www.multica.ai/docs/how-multica-works</a></li>
+  <li>Agents — <a href="https://www.multica.ai/docs/agents">https://www.multica.ai/docs/agents</a></li>
+  <li>Daemon and runtimes — <a href="https://www.multica.ai/docs/daemon-runtimes">https://www.multica.ai/docs/daemon-runtimes</a></li>
+  <li>Runs — <a href="https://www.multica.ai/docs/tasks">https://www.multica.ai/docs/tasks</a></li>
+  <li>Skills — <a href="https://www.multica.ai/docs/skills">https://www.multica.ai/docs/skills</a></li>
+  <li>Squads — <a href="https://www.multica.ai/docs/squads">https://www.multica.ai/docs/squads</a></li>
+  <li>Autopilots — <a href="https://www.multica.ai/docs/autopilots">https://www.multica.ai/docs/autopilots</a></li>
+  <li>Security model — <a href="https://www.multica.ai/docs/security-model">https://www.multica.ai/docs/security-model</a></li>
+  <li>CLI — <a href="https://www.multica.ai/docs/cli">https://www.multica.ai/docs/cli</a></li>
+  <li>Comparison with OpenHands, Devin, and Factory — <a href="https://www.multica.ai/docs/compare/openhands-devin-factory">https://www.multica.ai/docs/compare/openhands-devin-factory</a></li>
+</ul>
+
+<h2>Repository files</h2>
+<ul>
+  <li>GitHub repository — <a href="https://github.com/multica-ai/multica">https://github.com/multica-ai/multica</a></li>
+  <li>README — <a href="https://raw.githubusercontent.com/multica-ai/multica/main/README.md">https://raw.githubusercontent.com/multica-ai/multica/main/README.md</a></li>
+  <li>Vision — <a href="https://raw.githubusercontent.com/multica-ai/multica/main/VISION.md">https://raw.githubusercontent.com/multica-ai/multica/main/VISION.md</a></li>
+  <li>Self-hosting guide — <a href="https://raw.githubusercontent.com/multica-ai/multica/main/SELF_HOSTING.md">https://raw.githubusercontent.com/multica-ai/multica/main/SELF_HOSTING.md</a></li>
+  <li>License — <a href="https://raw.githubusercontent.com/multica-ai/multica/main/LICENSE">https://raw.githubusercontent.com/multica-ai/multica/main/LICENSE</a></li>
+</ul>
+
+<h2>Inspected implementation paths</h2>
+<p>A temporary shallow clone was inspected at <code>tmp/multica-ai-multica</code> and is not part of the application.</p>
+<p>Relevant paths inspected:</p>
+<ul>
+  <li><code>server/pkg/agent/agent.go</code> — provider-neutral backend interface and execution options</li>
+  <li><code>server/pkg/agent/devin.go</code>, <code>claude.go</code>, <code>codex.go</code>, and neighbouring files — provider adapter breadth</li>
+  <li><code>server/internal/daemon/client.go</code> — daemon/server control-plane client patterns</li>
+  <li><code>server/migrations/001_init.up.sql</code> — initial workspace/agent/issue/task model</li>
+  <li><code>server/migrations/004_agent_runtime_loop.up.sql</code> — runtime separation</li>
+  <li><code>server/migrations/008_structured_skills.up.sql</code> — skill/skill-file/agent-skill model</li>
+  <li><code>server/migrations/042_autopilot.up.sql</code> — autopilot/trigger/run model</li>
+  <li><code>server/migrations/084_squad.up.sql</code> — squad/member model</li>
+  <li><code>server/go.mod</code> — Go backend dependency stack</li>
+</ul>
+
+<h2>Version/context notes</h2>
+<ul>
+  <li>Search results showed Multica v0.14.0 in the changelog on 2026-12-02.</li>
+  <li>The GitHub repository displayed approximately 58.9k stars and 7.8k forks at research time.</li>
+  <li>The inspected repository was cloned at shallow depth from <code>main</code> on 2026-12-03.</li>
+</ul>
+</main>
+</body>
+</html>

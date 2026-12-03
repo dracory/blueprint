@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multica: Recommendation</title>
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Multica: Recommendation</h1>
+<p>Part of the <a href="multica_spike.html">Multica AI spike</a> (2026-12-03).</p>
+
+<h2>Decision</h2>
+<p><strong>Adapt Multica's concepts natively. Do not adopt Multica as a dependency, embed it, or copy substantial implementation code.</strong></p>
+<p>Multica is best treated as a reference implementation and product benchmark.</p>
+
+<h2>Why not adopt Multica directly?</h2>
+<ul>
+  <li>It is a full product, not a library.</li>
+  <li>It introduces PostgreSQL, a large Go server, a Next.js frontend, daemon/CLI operations, and many integrations.</li>
+  <li>Its license is source-available with commercial-use restrictions.</li>
+  <li>Our immediate need is much narrower: a safe, testable agent execution layer for Blueprint.</li>
+  <li>Much of Multica's value comes from polish and operational completeness, not concepts we need on day one.</li>
+</ul>
+
+<h2>What to implement natively</h2>
+<h3>Phase 1 — Core harness and run model</h3>
+<p>Build the agent harness proposed in <code>docs/proposals/agent-harness-loop.md</code>, but persist execution as a run.</p>
+<p>Minimum concepts:</p>
+<pre><code>Agent
+- id
+- name
+- instructions
+- provider/model config
+- skill bindings
+- created/updated metadata
+
+Run
+- id
+- agent_id
+- task/issue/reference ID (optional initially)
+- trigger type
+- status
+- input/prompt reference
+- result summary
+- error/failure reason
+- started/finished timestamps
+
+RunEvent
+- run_id
+- sequence
+- type: message, tool_call, tool_result, approval_request, approval_decision, error, status
+- payload JSON
+- created_at</code></pre>
+<p>Phase 1 can execute in-process. A separate runtime/daemon is not required yet.</p>
+
+<h3>Phase 2 — Employees and skills</h3>
+<p>Connect <code>/ai/employees</code> to agent definitions.</p>
+<ul>
+  <li>Employee instructions define responsibilities and boundaries.</li>
+  <li>Procedure skills become reusable method packages.</li>
+  <li>Skills can be attached to multiple employees.</li>
+  <li>Runs record which instructions/skills were used.</li>
+</ul>
+<p>Use the existing skill style already present in the repository (<code>.agents/skills</code>) rather than inventing a completely different package format.</p>
+
+<h3>Phase 3 — Review and audit UI</h3>
+<p>Fill <code>pkg/agentadmin</code> incrementally:</p>
+<ul>
+  <li>agents/employees list and detail pages</li>
+  <li>runs list and run transcript view</li>
+  <li>approval queue for side-effecting tool calls</li>
+  <li>provider/model configuration pages</li>
+  <li>prompts/personas/skills management</li>
+</ul>
+<p>Follow the established shopadmin/blogadmin thin-controller pattern rather than Multica's Next.js architecture.</p>
+
+<h3>Phase 4 — Runtime separation</h3>
+<p>Only add runtimes when there is a real need to execute outside the web process.</p>
+<p>A future runtime model should separate:</p>
+<ul>
+  <li>control plane: creates runs, owns state, stores audit</li>
+  <li>worker/runtime: claims runs and executes tools</li>
+  <li>heartbeat/claim protocol</li>
+  <li>run-scoped credentials</li>
+</ul>
+<p>Do not start with a daemon. The first implementation can be synchronous/background-worker based.</p>
+
+<h3>Phase 5 — Automation</h3>
+<p>After stable runs exist:</p>
+<ul>
+  <li>manual trigger</li>
+  <li>simple recurring schedule</li>
+  <li>webhook trigger</li>
+  <li>issue wakeups</li>
+  <li>leader/squad routing</li>
+</ul>
+<p>This order avoids building complex routing on top of unreliable execution primitives.</p>
+
+<h2>Design principles to copy</h2>
+<p>These are conceptual patterns, not copied code:</p>
+<ol>
+  <li><strong>Agent is configuration; run is execution.</strong></li>
+  <li><strong>Run history is append-only.</strong> Never overwrite prior attempts.</li>
+  <li><strong>Human review is explicit.</strong> Work lands in review; it does not silently ship.</li>
+  <li><strong>Skills/SOPs are reusable packages.</strong></li>
+  <li><strong>Access and credentials are scoped.</strong> Agent actions should not use broad user credentials by default.</li>
+  <li><strong>The agent is not the security boundary.</strong> Use workspace fencing, approvals, scoped credentials, and OS/container isolation where needed.</li>
+  <li><strong>Retries create new attempts.</strong> Preserve failure evidence.</li>
+  <li><strong>Every trigger is explicit.</strong> Agents do not start work without assignment, mention, schedule, webhook, or manual action.</li>
+</ol>
+
+<h2>Suggested first experiment</h2>
+<p>Implement a narrow proof of concept:</p>
+<ol>
+  <li>Define one agent/employee: <code>researcher</code>.</li>
+  <li>Attach one skill: <code>web-research</code>.</li>
+  <li>Run one task through the harness.</li>
+  <li>Persist the run and events.</li>
+  <li>Display the transcript in admin.</li>
+  <li>Require approval before any write/exec tool call.</li>
+</ol>
+<p>Success criteria:</p>
+<ul>
+  <li>transcript can be replayed</li>
+  <li>failure creates inspectable evidence</li>
+  <li>retry creates a new run</li>
+  <li>tool calls are attributable to the agent</li>
+  <li>no path outside workspace root is accessible</li>
+  <li>no secrets are written to run events</li>
+</ul>
+
+<h2>Open questions</h2>
+<ol>
+  <li>Should <code>Run</code> live in <code>pkg/agentstore</code>, or should task orchestration remain in <code>taskstore</code> with agent events in <code>agentstore</code>?</li>
+  <li>Should employees be database rows, filesystem definitions under <code>/ai/employees</code>, or filesystem definitions synchronized into DB records?</li>
+  <li>How should skills be versioned so a run can reference the exact instructions used?</li>
+  <li>What is the minimum approval UI that fits existing admin patterns?</li>
+  <li>Should run transcripts use <code>auditstore</code>, <code>chatstore</code>, or a dedicated append-only event table?</li>
+  <li>Do we need webhook-triggered agents in the product, or only scheduled/internal triggers?</li>
+</ol>
+
+<h2>Practical next step</h2>
+<p>Update <code>docs/proposals/agent-harness-loop.md</code> with a second proposal or amendment covering:</p>
+<ul>
+  <li><code>Agent</code> / <code>Run</code> / <code>RunEvent</code> model</li>
+  <li>persistence boundaries</li>
+  <li>approval workflow</li>
+  <li>transcript redaction rules</li>
+  <li>relationship to <code>/ai/employees</code> and the procedure skills</li>
+</ul>
+<p>Then implement the smallest vertical slice described above.</p>
+</main>
+</body>
+</html>
