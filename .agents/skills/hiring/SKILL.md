@@ -7,6 +7,11 @@ description: Use when the company needs a new employee role, or when changing or
 
 **Owner**: Director (MD)
 
+## Role Shape Rules
+
+- Prefer short memorable aliases that match the employee's broad function (for example DEV, REV, DES) because GOD uses these aliases directly.
+- In a small company, prefer elite full-stack/general-purpose specialists before narrow specialists; hire narrow specialists only when sustained workload justifies them.
+
 ## Steps
 
 1. Create a decision (decision-making skill) proposing the hire: role, why now, scope, expected workload. Hiring requires GOD approval, so create an escalation.

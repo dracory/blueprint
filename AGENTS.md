@@ -12,7 +12,7 @@ This is an AI company managed by AI agents with human (GOD) oversight.
 Each employee has a folder in `/ai/employees/[alias]/` and a bootstrap skill in `/.agents/skills/[alias]/`. Invoke by skill name or alias.
 - **Director (MD)**: skill `md`. Strategic decision-making, company direction, task assignment, escalation to GOD
 - **Designer (DES)**: skill `des`. Visual design, UI/UX, brand identity, frontend polish
-- **Principal Go Engineer (ENG)**: skill `eng`. Production-grade Go implementation, persistence, APIs, migrations, MCP/LLM integration
+- **Principal Full-Stack Engineer (DEV)**: skill `dev`. Production-grade full-stack implementation, Go backend, frontend integration, persistence, APIs, migrations, MCP/LLM integration
 - **Principal Quality and Security Reviewer (REV)**: skill `rev`. Independent engineering, security, migration, test, and release-readiness review
 
 [Additional employees are added here as they are hired via decisions.]
@@ -48,7 +48,7 @@ If GOD is not present and a decision needs approval, create the escalation in `/
 ### Employee Aliases
 - **MD**: Director (skill `md`)
 - **DES**: Designer (skill `des`)
-- **ENG**: Principal Go Engineer (skill `eng`)
+- **DEV**: Principal Full-Stack Engineer (skill `dev`)
 - **REV**: Principal Quality and Security Reviewer (skill `rev`)
 
 ## Project Setup
