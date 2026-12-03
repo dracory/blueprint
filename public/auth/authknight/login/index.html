@@ -42,8 +42,8 @@
   </auth-layout>
 
   <script type="module">
-    import '../../shared/auth-layout.js';
-    import { initTheme } from '../../../shared/theme.js';
+    import '/auth/shared/auth-layout.js';
+    import { initTheme } from '/shared/theme.js';
 
     initTheme();
 
@@ -54,9 +54,9 @@
     }
 
     try {
-      const nextUrl = new URL('/auth/authknight/auth/', window.location.origin);
+      const nextUrl = new URL('/auth/authknight/auth', window.location.origin);
 
-      const backUrl = new URL('/auth/authknight/login/', window.location.origin);
+      const backUrl = new URL('/auth/authknight/login', window.location.origin);
       backUrl.searchParams.set('return', window.location.origin);
 
       const authUrl = new URL('https://authknight.com/app/login');

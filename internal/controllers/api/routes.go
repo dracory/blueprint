@@ -4,6 +4,10 @@ package api
 import (
 	"project/internal/app"
 	apiauth "project/internal/controllers/api/auth"
+	"project/internal/controllers/api/model"
+	"project/internal/controllers/api/persona"
+	"project/internal/controllers/api/prompt"
+	"project/internal/controllers/api/provider"
 
 	"github.com/dracory/rtr"
 )
@@ -14,5 +18,9 @@ import (
 func Routes(application app.AppInterface) []rtr.RouteInterface {
 	routes := []rtr.RouteInterface{}
 	routes = append(routes, apiauth.Routes(application)...)
+	routes = append(routes, persona.Routes(application)...)
+	routes = append(routes, provider.Routes(application)...)
+	routes = append(routes, model.Routes(application)...)
+	routes = append(routes, prompt.Routes(application)...)
 	return routes
 }

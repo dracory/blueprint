@@ -82,7 +82,7 @@ export class DashboardNavigation extends HTMLElement {
               >
                 ${themeIcon}
               </button>
-              <a class="nav-link px-3 py-2 rounded-pill" style="border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.03);" href="/auth/logout/">Logout</a>
+              <a class="nav-link px-3 py-2 rounded-pill" style="border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.03);" href="/auth/authknight/logout">Logout</a>
             </div>
           </div>
         </div>

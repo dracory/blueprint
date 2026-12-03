@@ -34,6 +34,7 @@
   <li><strong>Subagent orchestration must respect employee workload limits, use disjoint file ownership, and centralize task-index transitions in MD.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>Reviewer subagents should be explicitly authorized to write Review Feedback in the task page while MD alone controls moves and index updates.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>When moving a task in the index, verify the entry is removed from the old section and inserted under the correct heading, not merely relabeled in place.</strong> <small>(learned 2026-12-03)</small></li>
+  <li><strong>Parallel API slices cannot all own central route registration; phase them as package-local implementation first, then serialize final route wiring.</strong> <small>(learned 2026-12-03)</small></li>
 </ul>
 </section>
 

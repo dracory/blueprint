@@ -19,7 +19,7 @@ func TestRoutes_HTTPWorkflows_WebsiteHomeReturnsOk(t *testing.T) {
 		testutils.WithSessionStore(true),
 		testutils.WithUserStore(true),
 	)
-	router := routes.Router(app)
+	router := routes.WithStaticFallback(routes.Router(app))
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	rr := httptest.NewRecorder()
@@ -31,8 +31,13 @@ func TestRoutes_HTTPWorkflows_WebsiteHomeReturnsOk(t *testing.T) {
 	}
 
 	body := rr.Body.String()
-	if !strings.Contains(body, "<!DOCTYPE html>") {
+	if !strings.Contains(strings.ToLower(body), "<!doctype html>") {
 		t.Fatalf("expected response to contain html doctype, got %q", body)
+	}
+
+	// The home page is the embedded static site, which redirects to /website/home.
+	if !strings.Contains(body, "/website/home") {
+		t.Fatalf("expected embedded static home page, got %q", body)
 	}
 }
 

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task: T10 Integrate Static Frontend</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Task: T10 Integrate Static Frontend</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_t10_integrate_static_frontend</dd>
+  <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">DEV</dd>
+  <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">High</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-info">Review</span></dd>
+  <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-03</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-11</dd>
+</dl>
+
+<h2>Description</h2>
+<p>Port the static SwiftAI website, auth support pages, shared frontend assets, and dashboard from v1 into main's empty <code>public/</code> tree, embed them in the binary, and serve them through a safe static fallback after dynamic routes.</p>
+
+<h2>Requirements</h2>
+<ol>
+  <li>Port v1 <code>public/website</code>, <code>public/dashboard</code>, <code>public/auth</code>, and <code>public/shared</code> content needed for the working product UI.</li>
+  <li>Add <code>public/embed.go</code> using Go embed, exposing a filesystem and/or handler consistent with project conventions.</li>
+  <li>Port/adapt <code>internal/routes/static_fallback.go</code> so extensionless directories resolve to <code>index.html</code>, correct content types are served, missing paths return appropriate behavior, and path traversal is impossible.</li>
+  <li>Wrap the dynamic router in the static fallback in <code>cmd/server/main.go</code> or the route construction layer without interfering with testability.</li>
+  <li>Ensure static fallback never shadows or intercepts dynamic API, auth, admin, user, shared resource, swagger, or other application routes.</li>
+  <li>Adapt frontend API authentication to T04. Keep the v1 localStorage key <code>swiftai.session.v1</code> if needed for compatibility, but remove dead flows that conflict with main auth.</li>
+  <li>Update frontend API calls only where endpoint/request behavior intentionally changed; otherwise preserve the v1 contract.</li>
+  <li>Audit asset references, cache headers, embedded paths, and content types. Confirm the UI works when embedded rather than only from disk.</li>
+  <li>Do not perform a visual redesign in this task; functional integration comes first. DES review/polish is T11.</li>
+  <li>Add route/static fallback tests and browser smoke coverage where practical.</li>
+</ol>
+
+<h2>Acceptance Criteria</h2>
+<ul class="list-unstyled">
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>go test ./internal/routes ./public/...</code> passes if packages contain tests; otherwise evidence explains package coverage.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">The home page, auth page, dashboard shell, chat page, and management pages return expected content from the embedded filesystem.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Extensionless static paths resolve correctly and directory traversal attempts do not serve files outside <code>public/</code>.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Dynamic API and auth routes still behave correctly with the fallback wrapper enabled.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Browser smoke evidence shows the dashboard authenticating through the test flow and loading at least one API-backed page in the AI browser sandbox.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">No broken local asset references are found in the ported static files.</label></li>
+</ul>
+
+<h2>Dependencies</h2>
+<ul>
+  <li><a href="2026_12_03_t04_reconcile_api_auth.html">T04 Reconcile API Authentication</a></li>
+  <li>For full end-to-end validation, depends on the relevant API slices being available; initial asset integration may start earlier.</li>
+</ul>
+
+<h2>Notes</h2>
+<p>Main currently has empty <code>public/auth</code>, <code>public/dashboard</code>, <code>public/shared</code>, and <code>public/website</code> directories. Replace those empty scaffolds with the real ported implementation. Keep security headers in mind if CSP blocks inline scripts or external assets.</p>
+
+<h2>Evidence</h2>
+<p>Implemented 2026-12-03 by DEV on <code>feature/swiftai-v1-port</code>. Nothing committed.</p>
+
+<h3>What was done</h3>
+<ul>
+  <li>Ported v1 <code>public/website</code>, <code>public/dashboard</code>, <code>public/auth</code>, <code>public/shared</code>, <code>public/index.html</code>, and <code>public/embed.go</code> (go:embed) from <code>v1-static-frontend-cleanlit</code> into the empty scaffold tree. Added <code>public/embed_test.go</code>.</li>
+  <li>Added <code>internal/routes/static_fallback.go</code>: dynamic router runs first (buffered); static embedded files are served only when the dynamic answer is 404, so dynamic API/auth/admin/user/swagger/CMS routes are never shadowed. Extensionless directories resolve to <code>index.html</code> without redirecting; correct content types; traversal segments rejected (embed.FS cannot escape the root by construction); non-GET/HEAD requests bypass the fallback entirely; streaming (SSE flush) and large responses pass through unbuffered.</li>
+  <li>Wired <code>routes.WithStaticFallback(...)</code> in <code>cmd/server/main.go</code> and <code>cmd/ai-browser/main.go</code>.</li>
+  <li>Removed the Blueprint scaffold home route registration in <code>internal/controllers/website/routes.go</code> (non-CMS branch only) so <code>/</code> serves the embedded <code>public/index.html</code> exactly as v1 did; the scaffold itself instructed replacement with the real landing page. CMS-enabled behavior unchanged (CMS owns <code>/</code> when enabled).</li>
+  <li>Frontend auth adapted to main/T04: static <code>/auth/login/</code> and <code>/auth/logout/</code> pages were dead flows (main's dracory auth package mux owns <code>/auth/login</code> and <code>/auth/logout</code> and canonicalizes trailing slashes with 301s). The v1 token-bootstrap flow lives in the still-reachable <code>/auth/authknight/*</code> pages: login redirects to authknight.com, callback exchanges <code>once</code> at T04's <code>/api/auth/login</code>, stores token under the preserved <code>swiftai.session.v1</code> localStorage key, and the dashboard sends it as a Bearer token. Dashboard login redirects and website login links now target <code>/auth/authknight/login</code>; the logout page moved to <code>/auth/authknight/logout</code> (calls <code>/api/auth/logout</code>, clears local session); dead <code>public/auth/login</code>/<code>public/auth/logout</code> pages removed. Inline module imports converted to absolute paths because the mux's trailing-slash canonicalization changes the base URL and broke relative imports. Logout body now sends both <code>token</code> (T04 contract) and <code>auth_token</code> (v1 contract) keys.</li>
+  <li>Asset audit: no broken local href/src/import references in any ported HTML/JS (scripted audit); all dashboard endpoints match the v1 contract list in the port plan; content types verified per extension; embedded serving verified through the compiled binary (embed.FS has zero modtime so no Last-Modified; v1 cache behavior intentionally unchanged).</li>
+</ul>
+
+<h3>Test commands</h3>
+<pre><code>go test -count=1 ./public/... ./internal/routes/    ok project/public, ok project/internal/routes
+go test -count=1 ./internal/middlewares/            ok project/internal/middlewares
+go test -count=1 ./internal/controllers/api/...     ok (incl. api/auth T04 package)
+go test -count=1 ./internal/controllers/website/... ok (all packages)
+go vet ./public/... ./internal/routes/              clean
+go build ./cmd/... ./internal/... ./pkg/... ./public/... ./database/...  clean</code></pre>
+<p>Note: <code>go build ./...</code> / <code>go test ./...</code> across the whole repo currently fail inside <code>tmp/v1ref-t05/</code>, another task's scratch reference tree that imports not-yet-ported packages. Pre-existing, outside T10 scope; MD should decide whether that tree belongs in the module.</p>
+
+<h3>Static fallback tests</h3>
+<p><code>internal/routes/static_fallback_test.go</code>: root index, extensionless resolution for all dashboard/auth pages, content types for js/css/svg, traversal attempts (<code>/../</code>, encoded, nested) never serve outside public/, missing paths replay the original dynamic 404 with headers intact, dynamic non-404 never shadowed even where a static file exists, POST bypasses fallback, SSE flush and 64KB bodies pass through unbuffered, nil-next safety, plus real-router integration tests (dynamic API login error passes through; static pages served through the real router).</p>
+
+<h3>Browser smoke evidence (AI browser sandbox, <code>go run ./cmd/ai-browser</code>)</h3>
+<ul>
+  <li><code>/website/home</code> renders fully styled (screenshot: SwiftAI landing, theme CSS/JS active); <code>/</code> serves the embedded redirect page.</li>
+  <li><code>/auth/authknight/login</code> renders "Continue to AuthKnight"; module imports resolve; continue button correctly builds the authknight.com URL with <code>next_url=/auth/authknight/auth</code>.</li>
+  <li><code>/auth/authknight/auth?once=invalid-test-once</code> calls <code>POST /api/auth/login</code> and displays the API error "once is invalid" — proves the browser ↔ T04 login wiring end to end (error path).</li>
+  <li>Dashboard shell (<code>/dashboard/home</code>) renders navigation/layout/footer fully styled with a session in localStorage (screenshot).</li>
+  <li>With no session, <code>/dashboard/home</code> redirects to <code>/auth/authknight/login?return_to=/dashboard/home</code> — auth gate wiring works.</li>
+  <li><code>POST /api/auth/logout</code> with Bearer token returns <code>{"status":"success"}</code> from the browser.</li>
+  <li>All management pages return 200 embedded content: chat, chats, mcps, models, personas, prompts, providers. <code>/go.mod</code> → 404; traversal → canonicalized 307 then 404; unknown API paths → 404.</li>
+</ul>
+
+<h3>Blockers / caveats (acceptance partially blocked)</h3>
+<ul>
+  <li><strong>API-backed page validation blocked:</strong> the dashboard's entity endpoints (<code>/api/persona-count</code>, <code>/api/chat-count</code>, etc.) belong to T05–T09 and do not exist yet, so no API-backed dashboard data page can load real data. Dashboard shells render and correctly issue bearer-token API calls; the counts show "—" because the endpoints 404. Full acceptance of that criterion depends on T05+ landing.</li>
+  <li><strong>Login success path not browser-verifiable in the sandbox:</strong> ai-browser runs <code>APP_ENV=development</code>, so the T04 testing-only key is inactive and real AuthKnight is external/disabled. The success path contract (<code>data.token</code>/<code>data.email</code>) is covered by T04's passing login lifecycle tests; the frontend reads exactly that shape and the error path is browser-verified above.</li>
+  <li><strong>CMS-enabled caveat:</strong> when the CMS store is enabled, its catch-all <code>PageNotFoundHandler</code> returns a 200-ish "Not found" body rather than a 404 status, which would prevent the static fallback from firing. Static-site operation (CMS disabled) is unaffected. Flagging for MD: either accept (SwiftAI product site is static) or adjust the CMS not-found handler in a later task.</li>
+  <li><strong>Security headers:</strong> purely static responses are served outside the dynamic router, so the global security headers middleware does not decorate them. The pages' inline scripts/CDN usage are compatible with the existing CSP either way. Reviewer/MD may decide whether the fallback should apply baseline headers.</li>
+  <li>Dracory browser login (<code>/auth/login</code>) produces a cookie session, not a dashboard bearer token; dashboard users must use the AuthKnight token flow. Whether the two flows should be unified is a product question for MD/DES (T11 territory), documented here rather than silently redesigned.</li>
+</ul>
+
+<h2>Review Feedback</h2>
+<p>Filled in by the reviewer.</p>
+</main>
+</body>
+</html>

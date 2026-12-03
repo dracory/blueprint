@@ -54,8 +54,8 @@ func TestStaticFallback_ExtensionlessPathsResolveToIndexHtml(t *testing.T) {
 		"/dashboard/personas",
 		"/dashboard/prompts",
 		"/dashboard/providers",
-		"/auth/login/",
-		"/auth/logout/",
+		"/auth/authknight/login",
+		"/auth/authknight/logout",
 		"/auth/authknight/login/",
 		"/auth/authknight/auth/",
 	}

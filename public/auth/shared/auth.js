@@ -107,7 +107,7 @@ export function redirectTo(url) {
 export function logoutAndRedirectToLogin() {
   clearSession();
   const returnTo = window.location.pathname + window.location.search;
-  const u = new URL('/auth/login/', window.location.origin);
+  const u = new URL('/auth/authknight/login', window.location.origin);
   if (returnTo && returnTo !== '/') {
     u.searchParams.set('return_to', returnTo);
   }

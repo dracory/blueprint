@@ -11,7 +11,6 @@ import (
 	"project/internal/controllers/website/blog"
 	"project/internal/controllers/website/cms"
 	"project/internal/controllers/website/contact"
-	"project/internal/controllers/website/home"
 	"project/internal/controllers/website/seo"
 	"project/internal/controllers/website/swagger"
 )
@@ -21,11 +20,11 @@ func Routes(app app.AppInterface) []rtr.RouteInterface {
 		return []rtr.RouteInterface{}
 	}
 
-	homeRoute := rtr.NewRoute().
-		SetName("Website > Home Controller").
-		SetPath(links.HOME).
-		SetHTMLHandler(home.NewHomeController(app).Handler)
-
+	// Note: the scaffold home route is intentionally not registered. The
+	// SwiftAI product landing page is the embedded static site in public/
+	// (see internal/routes/static_fallback.go), which serves the home page
+	// after the dynamic router yields a 404. When the CMS is enabled, the
+	// CMS controller owns the home page instead.
 	pageNotFoundRoute := rtr.NewRoute().
 		SetName("Shared > Page Not Found Controller").
 		SetPath(links.CATCHALL).
@@ -59,7 +58,7 @@ func Routes(app app.AppInterface) []rtr.RouteInterface {
 	if isCmsUsed {
 		websiteRoutes = append(websiteRoutes, cms.Routes(app)...)
 	} else {
-		websiteRoutes = append(websiteRoutes, []rtr.RouteInterface{homeRoute, pageNotFoundRoute}...)
+		websiteRoutes = append(websiteRoutes, []rtr.RouteInterface{pageNotFoundRoute}...)
 	}
 
 	return websiteRoutes
