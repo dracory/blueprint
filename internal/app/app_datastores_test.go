@@ -26,6 +26,7 @@ func newTestApp(t *testing.T) app.AppInterface {
 	cfg.SetDatabasePassword("")
 	cfg.SetDatabaseName(fmt.Sprintf("file:mp_test_%d?mode=memory&cache=shared", time.Now().UnixNano()))
 
+	cfg.SetAgentStoreUsed(true)
 	cfg.SetAuditStoreUsed(true)
 	cfg.SetBlogStoreUsed(true)
 	cfg.SetChatStoreUsed(true)
@@ -64,6 +65,9 @@ func TestAppNew_InitializesStoresAndCreatesTables(t *testing.T) {
 	ctx := context.Background()
 
 	// Verify all stores are wired (non-nil)
+	if a.IsDisabledAgentStore() {
+		t.Fatal("AgentStore should not be nil")
+	}
 	if a.IsDisabledAuditStore() {
 		t.Fatal("AuditStore should not be nil")
 	}
@@ -128,6 +132,13 @@ func TestAppNew_InitializesStoresAndCreatesTables(t *testing.T) {
 
 	// Verify some key tables exist
 	mustHaveTables := []string{
+		"snv_swiftai_persona",
+		"snv_swiftai_prompt",
+		"snv_swiftai_provider",
+		"snv_swiftai_model",
+		"snv_swiftai_chat",
+		"snv_swiftai_chat_message",
+		"snv_swiftai_mcp",
 		"snv_chat_chats",
 		"snv_chat_messages",
 		"snv_users_user",

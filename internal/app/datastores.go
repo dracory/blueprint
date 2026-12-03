@@ -36,6 +36,7 @@ func (app *appImplementation) dataStoresInitialize() error {
 		enabled bool
 		init    func(AppInterface) error
 	}{
+		{cfg.GetAgentStoreUsed(), setupAgentStore},
 		{cfg.GetAuditStoreUsed(), setupAuditStore},
 		{cfg.GetBlogStoreUsed(), setupBlogStore},
 		{cfg.GetCacheStoreUsed(), setupCacheStore},
@@ -95,6 +96,15 @@ func appDebugEnabled(app AppInterface) bool {
 func appEnvDevelopment(app AppInterface) bool {
 	cfg := app.GetConfig()
 	return cfg != nil && cfg.IsEnvDevelopment()
+}
+
+func setupAgentStore(app AppInterface) error {
+	st, err := config.NewAgentStore(app.GetDatabase(), appDebugEnabled(app))
+	if err != nil {
+		return err
+	}
+	app.SetAgentStore(st)
+	return nil
 }
 
 func setupAuditStore(app AppInterface) error {

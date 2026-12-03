@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chats</title>
+
+  <link rel="icon" href="/shared/favicon.svg" type="image/svg+xml" />
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.4.10/dist/sweetalert2.min.css">
+  <link rel="stylesheet" href="../shared/styles/theme.css">
+
+  <style>
+    body {
+      background: radial-gradient(1200px 600px at 30% 0%, rgba(109, 94, 252, 0.22), transparent 50%),
+        radial-gradient(900px 500px at 70% 20%, rgba(124, 58, 237, 0.18), transparent 55%),
+        linear-gradient(180deg, #0f172a, #0b1020);
+    }
+
+    .glass {
+      background: radial-gradient(120% 120% at 10% 0%, rgba(255, 255, 255, 0.06), transparent 40%),
+        rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    .muted {
+      color: rgba(255, 255, 255, 0.68);
+    }
+
+    html[data-theme='light'] .muted {
+      color: var(--clr-text-muted) !important;
+    }
+
+    .table td,
+    .table th {
+      background: transparent;
+    }
+
+    .table thead th {
+      color: rgba(255, 255, 255, 0.72);
+      font-weight: 600;
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    html[data-theme='light'] .table thead th {
+      color: var(--clr-text-muted) !important;
+      border-color: var(--clr-border) !important;
+    }
+
+    .table tbody td {
+      color: rgba(255, 255, 255, 0.9);
+      border-color: rgba(255, 255, 255, 0.06);
+      vertical-align: middle;
+    }
+
+    html[data-theme='light'] .table tbody td {
+      color: var(--clr-text) !important;
+      border-color: var(--clr-border) !important;
+    }
+
+    .table code {
+      color: rgba(255, 255, 255, 0.82);
+    }
+
+    html[data-theme='light'] .table code {
+      color: rgba(2, 6, 23, 0.82) !important;
+    }
+
+    .form-control,
+    .form-select {
+      background-color: rgba(255, 255, 255, 0.04);
+      border-color: rgba(255, 255, 255, 0.10);
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    html[data-theme='light'] .form-control,
+    html[data-theme='light'] .form-select {
+      background-color: rgba(255, 255, 255, 0.85) !important;
+      border-color: var(--clr-border) !important;
+      color: var(--clr-text) !important;
+    }
+
+    .form-control:focus,
+    .form-select:focus {
+      background-color: rgba(255, 255, 255, 0.05);
+      border-color: rgba(109, 94, 252, 0.45);
+      box-shadow: 0 0 0 .25rem rgba(109, 94, 252, 0.15);
+      color: rgba(255, 255, 255, 0.95);
+    }
+
+    html[data-theme='light'] .form-control:focus,
+    html[data-theme='light'] .form-select:focus {
+      background-color: rgba(255, 255, 255, 0.92) !important;
+      border-color: rgba(109, 94, 252, 0.50) !important;
+      box-shadow: 0 0 0 .25rem rgba(109, 94, 252, 0.18) !important;
+      color: var(--clr-text) !important;
+    }
+
+    .form-select option {
+      background-color: #0f172a;
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    .form-select option:checked {
+      background-color: rgba(109, 94, 252, 0.35);
+      color: rgba(255, 255, 255, 0.98);
+    }
+
+    .form-label {
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    html[data-theme='light'] .form-label {
+      color: var(--clr-text-muted) !important;
+    }
+
+    .badge-soft {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(255, 255, 255, 0.86) !important;
+    }
+
+    html[data-theme='light'] .badge-soft {
+      border-color: rgba(2, 6, 23, 0.12) !important;
+      background: rgba(2, 6, 23, 0.06) !important;
+      color: rgba(2, 6, 23, 0.82) !important;
+    }
+
+    .desc-clamp {
+      display: -webkit-box;
+      line-clamp: 3;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .modal-content {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      color: var(--clr-text);
+    }
+
+    .modal-header,
+    .modal-footer {
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    .btn-close {
+      filter: invert(1) grayscale(1);
+    }
+
+    html[data-theme='light'] .modal-content {
+      background: rgba(248, 250, 252, 0.96) !important;
+      border-color: var(--clr-border) !important;
+      color: var(--clr-text) !important;
+    }
+
+    html[data-theme='light'] .modal-header,
+    html[data-theme='light'] .modal-footer {
+      border-color: var(--clr-border) !important;
+    }
+
+    html[data-theme='light'] .btn-close {
+      filter: none !important;
+    }
+  </style>
+</head>
+<body>
+  <dashboard-layout>
+    <div class="container py-5">
+      <div class="glass rounded-4 p-4 p-md-5">
+        <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+          <div>
+            <h1 class="display-6 fw-semibold mb-1">Chats</h1>
+            <div class="muted">Open and delete chats.</div>
+          </div>
+          <div class="d-flex gap-2">
+            <a class="btn btn-primary rounded-pill px-4" href="/dashboard/chat" role="button">New chat</a>
+          </div>
+        </div>
+
+        <div id="apiError" class="alert alert-danger" style="display:none;"></div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-md-8">
+            <label class="form-label" for="filterAgentId">Filter by personaId (optional)</label>
+            <input class="form-control" id="filterAgentId" placeholder="persona id" />
+          </div>
+          <div class="col-12 col-md-4 d-flex align-items-end gap-2">
+            <button id="btnApplyFilter" type="button" class="btn btn-outline-light rounded-pill px-4">Apply</button>
+            <button id="btnClearFilter" type="button" class="btn btn-outline-light rounded-pill px-4">Clear</button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-borderless align-middle mb-0">
+            <thead>
+              <tr>
+                <th style="width: 28%">Title</th>
+                <th style="width: 20%">Persona</th>
+                <th style="width: 16%">Status</th>
+                <th style="width: 16%">Updated</th>
+                <th style="width: 20%" class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="chatsTbody"></tbody>
+          </table>
+        </div>
+
+        <div id="loadingState" class="text-center py-5" style="display: none;">
+          <div class="muted mb-3">Loading chat list...</div>
+        </div>
+
+        <div id="emptyState" class="text-center py-5" style="display: none;">
+          <div class="muted mb-3">No chats yet.</div>
+          <a class="btn btn-primary rounded-pill px-4" href="/dashboard/chat" role="button">Start a new chat</a>
+        </div>
+      </div>
+    </div>
+  </dashboard-layout>
+
+  <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="deleteModalLabel">Delete chat</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="deleteId" />
+          <div class="mb-2">Are you sure you want to delete:</div>
+          <div class="fw-semibold" id="deleteTitle"></div>
+          <div class="muted small mt-2">This action cannot be undone.</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+          <button id="btnConfirmDelete" type="button" class="btn btn-danger rounded-pill px-4">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <script type="module">
+    import '/dashboard/shared/components/dashboard-layout.js';
+    import { apiPost } from '/dashboard/shared/api.js';
+    import { createApiErrorHandlers } from '/dashboard/shared/alerts.js';
+
+    (function () {
+      const { showApiError, clearApiError } = createApiErrorHandlers(document.getElementById('apiError'));
+
+      function escapeHtml(str) {
+        return String(str)
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#039;');
+      }
+
+      function escapeAttr(str) {
+        return escapeHtml(str).replaceAll('`', '');
+      }
+
+      function formatDate(dateString) {
+        if (!dateString) return '';
+        try {
+          const date = new Date(dateString);
+          if (isNaN(date.getTime())) return dateString; // Return original if invalid
+          
+          const now = new Date();
+          const diffMs = now - date;
+          const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+          
+          if (diffDays === 0) {
+            // Today: show time only
+            return date.toLocaleTimeString('en-US', { 
+              hour: '2-digit', 
+              minute: '2-digit',
+              hour12: false 
+            });
+          } else if (diffDays === 1) {
+            // Yesterday
+            return 'Yesterday';
+          } else if (diffDays < 7) {
+            // This week: show day name
+            return date.toLocaleDateString('en-US', { 
+              weekday: 'short' 
+            });
+          } else if (diffDays < 365) {
+            // This year: show month and day
+            return date.toLocaleDateString('en-US', { 
+              month: 'short', 
+              day: 'numeric' 
+            });
+          } else {
+            // Older: show full date
+            return date.toLocaleDateString('en-US', { 
+              month: 'short', 
+              day: 'numeric', 
+              year: 'numeric' 
+            });
+          }
+        } catch (e) {
+          return dateString; // Return original if parsing fails
+        }
+      }
+
+      function mapApiChatToUi(c) {
+        if (!c || typeof c !== 'object') return null;
+        return {
+          id: String(c.id || ''),
+          agentId: String(c.agent_id || ''),
+          title: String(c.title || ''),
+          status: String(c.status || ''),
+          updatedAt: String(c.updated_at || ''),
+        };
+      }
+
+      let chatsCache = [];
+      let agentsCache = [];
+
+      function mapApiAgentToUi(a) {
+        if (!a || typeof a !== 'object') return null;
+        return {
+          id: String(a.id || ''),
+          name: String(a.name || ''),
+          status: String(a.status || ''),
+        };
+      }
+
+      function getAgentLabel(agentId) {
+        const id = String(agentId || '').trim();
+        if (id === '') return '';
+        const a = agentsCache.find((x) => x.id === id);
+        if (!a) return id;
+        return (a.name || '').trim() !== '' ? a.name : id;
+      }
+
+      async function loadAgents() {
+        try {
+          const json = await apiPost('/api/persona-list', {}, { clearError: clearApiError });
+          const items = Array.isArray(json?.data?.items) ? json.data.items : [];
+          agentsCache = items.map(mapApiAgentToUi).filter(Boolean);
+        } catch (_) {
+          agentsCache = [];
+        }
+      }
+
+      async function refresh() {
+        const tbody = document.getElementById('chatsTbody');
+        const emptyState = document.getElementById('emptyState');
+        const loadingState = document.getElementById('loadingState');
+        tbody.innerHTML = '';
+        emptyState.style.display = 'none';
+        loadingState.style.display = 'block';
+
+        if (agentsCache.length === 0) {
+          await loadAgents();
+        }
+
+        const agentId = String(document.getElementById('filterAgentId').value || '').trim();
+        const payload = agentId ? { agentId } : {};
+
+        try {
+          const json = await apiPost('/api/chat-list', payload, { clearError: clearApiError });
+          const items = Array.isArray(json?.data?.items) ? json.data.items : [];
+          chatsCache = items.map(mapApiChatToUi).filter(Boolean);
+        } catch (err) {
+          showApiError(err instanceof Error ? err.message : String(err));
+          chatsCache = [];
+        }
+
+        loadingState.style.display = 'none';
+        render();
+      }
+
+      function render() {
+        const tbody = document.getElementById('chatsTbody');
+        const emptyState = document.getElementById('emptyState');
+
+        tbody.innerHTML = '';
+
+        if (chatsCache.length === 0) {
+          emptyState.style.display = 'block';
+          return;
+        }
+
+        emptyState.style.display = 'none';
+
+        for (const c of chatsCache) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>
+              <div class="fw-semibold">${escapeHtml(c.title || '')}</div>
+            </td>
+            <td>${escapeHtml(getAgentLabel(c.agentId || ''))}</td>
+            <td><span class="badge rounded-pill badge-soft">${escapeHtml(c.status || '')}</span></td>
+            <td>
+              <div class="muted small">${escapeHtml(formatDate(c.updatedAt || ''))}</div>
+            </td>
+            <td class="text-end">
+              <div class="d-inline-flex gap-2">
+                <a class="btn btn-sm btn-outline-light rounded-pill px-3" href="/dashboard/chat?id=${encodeURIComponent(c.id)}">View</a>
+                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" data-action="delete" data-id="${escapeAttr(c.id)}">Delete</button>
+              </div>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        }
+      }
+
+      function findById(id) {
+        return chatsCache.find((c) => c.id === id) || null;
+      }
+
+      const tbody = document.getElementById('chatsTbody');
+      const btnConfirmDelete = document.getElementById('btnConfirmDelete');
+
+      document.getElementById('btnApplyFilter').addEventListener('click', refresh);
+      document.getElementById('btnClearFilter').addEventListener('click', function () {
+        document.getElementById('filterAgentId').value = '';
+        refresh();
+      });
+
+      tbody.addEventListener('click', function (e) {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        if (!action || !id) return;
+
+        if (action === 'delete') {
+          const chat = findById(id);
+          if (!chat) return;
+          document.getElementById('deleteId').value = chat.id;
+          document.getElementById('deleteTitle').textContent = chat.title || '';
+          new bootstrap.Modal(document.getElementById('deleteModal')).show();
+        }
+      });
+
+      btnConfirmDelete.addEventListener('click', async function () {
+        const id = document.getElementById('deleteId').value;
+        try {
+          await apiPost('/api/chat-soft-delete', { id }, { clearError: clearApiError });
+        } catch (err) {
+          showApiError(err instanceof Error ? err.message : String(err));
+          return;
+        }
+        bootstrap.Modal.getInstance(document.getElementById('deleteModal')).hide();
+        await refresh();
+      });
+
+      refresh();
+    })();
+  </script>
+</body>
+</html>

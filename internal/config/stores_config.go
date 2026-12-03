@@ -11,6 +11,11 @@ import "fmt"
 //
 // ============================================================================
 
+// agentStoreUsed enables / disables the SwiftAI agent store. When true,
+// persona, prompt, provider, model, chat, and MCP tables are expected to
+// be present.
+const agentStoreUsed = true
+
 // auditStoreUsed enables / disables the audit store responsible for
 // recording change history.
 // Enable it when audit logging should be persisted.

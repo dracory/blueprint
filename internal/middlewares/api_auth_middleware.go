@@ -27,8 +27,10 @@ func NewAPIAuthMiddleware(app app.AppInterface) rtr.MiddlewareInterface {
 		SetName("API Auth Middleware").
 		SetHandler(func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				// 1. Get token from Authorization header
-				token := r.Header.Get("Authorization")
+				// 1. Get token from Authorization header. v1 clients send the
+				// raw session key, while standard HTTP clients commonly use
+				// the optional Bearer scheme; both resolve to the same token.
+				token := shared.NormalizeAPIAuthorizationToken(r.Header.Get("Authorization"))
 				if token == "" {
 					if _, err := w.Write([]byte(api.Error("Authorization token required").ToString())); err != nil {
 						http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -37,14 +39,28 @@ func NewAPIAuthMiddleware(app app.AppInterface) rtr.MiddlewareInterface {
 					return
 				}
 
-				cacheKey := "api-auth:" + token
-				if item := memoryCache.Get(cacheKey); item != nil {
-					if cacheData, ok := item.Value().(apiAuthCacheItem); ok {
-						if !cacheData.session.IsExpired() {
-							ctx := context.WithValue(r.Context(), config.APIAuthenticatedSessionContextKey{}, cacheData.session)
-							ctx = context.WithValue(ctx, config.APIAuthenticatedUserContextKey{}, cacheData.user)
-							next.ServeHTTP(w, r.WithContext(ctx))
-							return
+				// Disabled stores are a hard authentication failure, not a cache
+				// hit: runtime store removal must never leave cached credentials
+				// accepted for the remainder of the positive-cache TTL.
+				if app.IsDisabledSessionStore() {
+					_, _ = w.Write([]byte(api.Error("session store is required").ToString()))
+					return
+				}
+				if app.IsDisabledUserStore() {
+					_, _ = w.Write([]byte(api.Error("user store is required").ToString()))
+					return
+				}
+
+				cacheKey := shared.APIAuthCacheKey(token)
+				if memoryCache != nil {
+					if item := memoryCache.Get(cacheKey); item != nil {
+						if cacheData, ok := item.Value().(apiAuthCacheItem); ok {
+							if !cacheData.session.IsExpired() {
+								ctx := context.WithValue(r.Context(), config.APIAuthenticatedSessionContextKey{}, cacheData.session)
+								ctx = context.WithValue(ctx, config.APIAuthenticatedUserContextKey{}, cacheData.user)
+								next.ServeHTTP(w, r.WithContext(ctx))
+								return
+							}
 						}
 					}
 				}
@@ -91,9 +107,11 @@ func NewAPIAuthMiddleware(app app.AppInterface) rtr.MiddlewareInterface {
 					return
 				}
 
-				// Cache the data for 1 minute
-				cacheData := apiAuthCacheItem{session: session, user: user}
-				memoryCache.Set(cacheKey, cacheData, 1*time.Minute)
+				// Cache the data for 1 minute when the application cache is available.
+				if memoryCache != nil {
+					cacheData := apiAuthCacheItem{session: session, user: user}
+					memoryCache.Set(cacheKey, cacheData, 1*time.Minute)
+				}
 
 				ctx := context.WithValue(r.Context(), config.APIAuthenticatedSessionContextKey{}, session)
 				ctx = context.WithValue(ctx, config.APIAuthenticatedUserContextKey{}, user)

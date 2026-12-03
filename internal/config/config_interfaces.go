@@ -26,6 +26,7 @@ type ConfigInterface interface {
 	GetCmsMcpApiKey() string
 
 	// Datastores
+	AgentStoreConfigInterface
 	AuditStoreConfigInterface
 	BlogStoreConfigInterface
 	CacheStoreConfigInterface
@@ -366,6 +367,12 @@ type SEOConfigInterface interface {
 // ============================================================================
 // Store Config Interfaces
 // ============================================================================
+
+// AgentStoreConfigInterface defines agent store configuration methods.
+type AgentStoreConfigInterface interface {
+	SetAgentStoreUsed(bool)
+	GetAgentStoreUsed() bool
+}
 
 // AuditStoreConfigInterface defines audit store configuration methods.
 type AuditStoreConfigInterface interface {

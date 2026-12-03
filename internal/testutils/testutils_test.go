@@ -447,3 +447,22 @@ func TestTestKey_WithConfig(t *testing.T) {
 		t.Error("Expected non-empty test key")
 	}
 }
+
+func TestSetup_WithAgentStore_EnablesStore(t *testing.T) {
+	app := Setup(WithAgentStore(true))
+
+	if app.IsDisabledAgentStore() {
+		t.Error("expected agent store to be enabled with WithAgentStore(true)")
+	}
+	if app.GetAgentStore() == nil {
+		t.Error("expected GetAgentStore to return a non-nil store")
+	}
+}
+
+func TestSetup_WithoutAgentStore_DisablesStore(t *testing.T) {
+	app := Setup()
+
+	if app.IsEnabledAgentStore() {
+		t.Error("expected agent store to be disabled by default")
+	}
+}

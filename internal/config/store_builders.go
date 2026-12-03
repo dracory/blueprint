@@ -3,6 +3,8 @@ package config
 import (
 	"database/sql"
 
+	"project/pkg/agentstore"
+
 	"github.com/dracory/auditstore"
 	"github.com/dracory/blindindexstore"
 	"github.com/dracory/blogstore"
@@ -38,6 +40,28 @@ import (
 // NewStoreOptions structs below.
 //
 // ============================================================================
+
+// NewAgentStore creates the SwiftAI agent store with the production
+// snv_swiftai_* table names. Automigrate is left disabled; the tables are
+// created by the store migration instead.
+func NewAgentStore(db *sql.DB, debug bool) (agentstore.StoreInterface, error) {
+	st, err := agentstore.NewStore(agentstore.NewStoreOptions{
+		DB:                   db,
+		PersonaTableName:     "snv_swiftai_persona",
+		ChatTableName:        "snv_swiftai_chat",
+		ChatMessageTableName: "snv_swiftai_chat_message",
+		PromptTableName:      "snv_swiftai_prompt",
+		ProviderTableName:    "snv_swiftai_provider",
+		ModelTableName:       "snv_swiftai_model",
+		McpTableName:         "snv_swiftai_mcp",
+		AutomigrateEnabled:   false,
+	})
+	if err != nil {
+		return nil, err
+	}
+	st.EnableDebug(debug)
+	return st, nil
+}
 
 // NewAuditStore creates an audit store with the configured table name.
 func NewAuditStore(db *sql.DB) (auditstore.StoreInterface, error) {

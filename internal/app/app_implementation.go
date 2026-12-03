@@ -11,6 +11,7 @@ import (
 
 	"project/internal/cache"
 	"project/internal/config"
+	"project/pkg/agentstore"
 
 	"github.com/dracory/auditstore"
 	"github.com/dracory/blindindexstore"
@@ -64,6 +65,7 @@ type appImplementation struct {
 	fileCache   cachego.Cache
 
 	// Database stores
+	agentStore          agentstore.StoreInterface
 	auditStore          auditstore.StoreInterface
 	blogStore           blogstore.StoreInterface
 	blindIndexEmail     blindindexstore.StoreInterface
@@ -332,6 +334,15 @@ func cacheDirectory() string {
 // == Store accessors
 // ============================================================================
 
+// AgentStore
+func (r *appImplementation) GetAgentStore() agentstore.StoreInterface {
+	return r.agentStore
+}
+func (r *appImplementation) SetAgentStore(s agentstore.StoreInterface) {
+	r.agentStore = s
+}
+
+// AuditStore
 func (r *appImplementation) GetAuditStore() auditstore.StoreInterface {
 	return r.auditStore
 }
@@ -516,6 +527,16 @@ func (r *appImplementation) SetBlindIndexStoreLastName(s blindindexstore.StoreIn
 // ============================================================================
 // == Store enabled/disabled accessors
 // ============================================================================
+
+// IsEnabledAgentStore reports whether the agent store is configured.
+func (r *appImplementation) IsEnabledAgentStore() bool {
+	return r != nil && r.agentStore != nil
+}
+
+// IsDisabledAgentStore reports whether the agent store is not configured.
+func (r *appImplementation) IsDisabledAgentStore() bool {
+	return !r.IsEnabledAgentStore()
+}
 
 // IsEnabledAuditStore reports whether the audit store is configured.
 func (r *appImplementation) IsEnabledAuditStore() bool {

@@ -5,6 +5,29 @@ import (
 	"testing"
 )
 
+func TestAgentStoreInitialize_Success(t *testing.T) {
+	cfg := testutils.DefaultConf()
+	cfg.SetAgentStoreUsed(true)
+	a := testutils.Setup(testutils.WithCfg(cfg))
+
+	if a.IsDisabledAgentStore() {
+		t.Error("expected agent store to be initialized")
+	}
+	if a.GetAgentStore() == nil {
+		t.Error("expected GetAgentStore to return a non-nil store")
+	}
+}
+
+func TestAgentStoreInitialize_NotUsed(t *testing.T) {
+	cfg := testutils.DefaultConf()
+	cfg.SetAgentStoreUsed(false)
+	app := testutils.Setup(testutils.WithCfg(cfg))
+
+	if app.IsEnabledAgentStore() {
+		t.Error("expected agent store to be nil when not used")
+	}
+}
+
 func TestAuditStoreInitialize_Success(t *testing.T) {
 	cfg := testutils.DefaultConf()
 	cfg.SetAuditStoreUsed(true)

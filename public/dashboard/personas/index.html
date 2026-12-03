@@ -1,0 +1,1028 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Personas</title>
+
+  <link rel="icon" href="/shared/favicon.svg" type="image/svg+xml" />
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.4.10/dist/sweetalert2.min.css">
+  <link rel="stylesheet" href="../shared/styles/theme.css">
+
+  <style>
+    body {
+      background: radial-gradient(1200px 600px at 30% 0%, rgba(109, 94, 252, 0.22), transparent 50%),
+        radial-gradient(900px 500px at 70% 20%, rgba(124, 58, 237, 0.18), transparent 55%),
+        linear-gradient(180deg, #0f172a, #0b1020);
+    }
+
+    .glass {
+      background: radial-gradient(120% 120% at 10% 0%, rgba(255, 255, 255, 0.06), transparent 40%),
+        rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    .muted {
+      color: rgba(255, 255, 255, 0.68);
+    }
+
+    html[data-theme='light'] .muted {
+      color: var(--clr-text-muted) !important;
+    }
+
+    .table td,
+    .table th {
+      background: transparent;
+    }
+
+    .table thead th {
+      color: rgba(255, 255, 255, 0.72);
+      font-weight: 600;
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    html[data-theme='light'] .table thead th {
+      color: var(--clr-text-muted) !important;
+      border-color: var(--clr-border) !important;
+    }
+
+    .table tbody td {
+      color: rgba(255, 255, 255, 0.9);
+      border-color: rgba(255, 255, 255, 0.06);
+      vertical-align: middle;
+    }
+
+    html[data-theme='light'] .table tbody td {
+      color: var(--clr-text) !important;
+      border-color: var(--clr-border) !important;
+    }
+
+    .table code {
+      color: rgba(255, 255, 255, 0.82);
+    }
+
+    html[data-theme='light'] .table code {
+      color: rgba(2, 6, 23, 0.82) !important;
+    }
+
+    .desc-clamp {
+      display: -webkit-box;
+      line-clamp: 3;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .form-control,
+    .form-select {
+      background-color: rgba(255, 255, 255, 0.04);
+      border-color: rgba(255, 255, 255, 0.10);
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    html[data-theme='light'] .form-control,
+    html[data-theme='light'] .form-select {
+      background-color: rgba(255, 255, 255, 0.85) !important;
+      border-color: var(--clr-border) !important;
+      color: var(--clr-text) !important;
+    }
+
+    .form-control:focus,
+    .form-select:focus {
+      background-color: rgba(255, 255, 255, 0.05);
+      border-color: rgba(109, 94, 252, 0.45);
+      box-shadow: 0 0 0 .25rem rgba(109, 94, 252, 0.15);
+      color: rgba(255, 255, 255, 0.95);
+    }
+
+    html[data-theme='light'] .form-control:focus,
+    html[data-theme='light'] .form-select:focus {
+      background-color: rgba(255, 255, 255, 0.92) !important;
+      border-color: rgba(109, 94, 252, 0.50) !important;
+      box-shadow: 0 0 0 .25rem rgba(109, 94, 252, 0.18) !important;
+      color: var(--clr-text) !important;
+    }
+
+    .form-select option {
+      background-color: #0f172a;
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    .form-select option:checked {
+      background-color: rgba(109, 94, 252, 0.35);
+      color: rgba(255, 255, 255, 0.98);
+    }
+
+    .form-label {
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    html[data-theme='light'] .form-label {
+      color: var(--clr-text-muted) !important;
+    }
+
+    .badge-soft {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(255, 255, 255, 0.86) !important;
+    }
+
+    html[data-theme='light'] .badge-soft {
+      border-color: rgba(2, 6, 23, 0.12) !important;
+      background: rgba(2, 6, 23, 0.06) !important;
+      color: rgba(2, 6, 23, 0.82) !important;
+    }
+
+    .modal-content {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      color: var(--clr-text);
+    }
+
+    .modal-header,
+    .modal-footer {
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    .btn-close {
+      filter: invert(1) grayscale(1);
+    }
+
+    html[data-theme='light'] .modal-content {
+      background: rgba(248, 250, 252, 0.96) !important;
+      border-color: var(--clr-border) !important;
+      color: var(--clr-text) !important;
+    }
+
+    html[data-theme='light'] .modal-header,
+    html[data-theme='light'] .modal-footer {
+      border-color: var(--clr-border) !important;
+    }
+
+    html[data-theme='light'] .btn-close {
+      filter: none !important;
+    }
+  </style>
+</head>
+<body>
+  <dashboard-layout>
+    <div class="container py-5">
+      <div class="glass rounded-4 p-4 p-md-5">
+        <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+          <div>
+            <h1 class="display-6 fw-semibold mb-1">Personas</h1>
+            <div class="muted">Manage personas.</div>
+          </div>
+          <div class="d-flex gap-2">
+            <button id="btnCreate" type="button" class="btn btn-primary rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#createModal">New persona</button>
+          </div>
+        </div>
+
+        <div id="apiError" class="alert alert-danger" style="display:none;"></div>
+
+        <div class="table-responsive">
+          <table class="table table-borderless align-middle mb-0">
+            <thead>
+              <tr>
+                <th style="width: 28%">Name</th>
+                <th style="width: 16%">Status</th>
+                <th style="width: 22%">Model</th>
+                <th>Description</th>
+                <th style="width: 16%" class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="agentsTbody"></tbody>
+          </table>
+        </div>
+
+        <div id="loadingState" class="text-center py-5" style="display: none;">
+          <div class="muted mb-3">Loading persona list...</div>
+        </div>
+
+        <div id="emptyState" class="text-center py-5" style="display: none;">
+          <div class="muted mb-3">No personas yet.</div>
+          <button type="button" class="btn btn-primary rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#createModal">Create your first persona</button>
+        </div>
+      </div>
+    </div>
+  </dashboard-layout>
+
+  <div class="modal fade" id="createModal" tabindex="-1" aria-labelledby="createModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="createModalLabel">New persona</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="createForm">
+          <div class="modal-body">
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="createName">Name</label>
+                <input class="form-control" id="createName" name="name" required maxlength="80" placeholder="e.g. Blog Writer" />
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="createStatus">Status</label>
+                <select class="form-select" id="createStatus" name="status" required>
+                  <option value="draft">Draft</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                  <option value="paused">Paused</option>
+                  <option value="archived">Archived</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="mt-3">
+              <div class="d-flex align-items-center justify-content-between gap-2">
+                <label class="form-label mb-0">Model</label>
+                <button id="btnCreateSelectModel" type="button" class="btn btn-sm btn-outline-light rounded-pill px-3">Select Model</button>
+              </div>
+              <input type="hidden" id="createModelId" name="modelId" />
+              <div id="createModelDisplay" class="mt-2 d-flex flex-wrap gap-2">
+                <div class="muted small">No model selected</div>
+              </div>
+            </div>
+
+            <div class="mt-3">
+              <label class="form-label" for="createDescription">Description</label>
+              <textarea class="form-control" id="createDescription" name="description" rows="3" placeholder="Optional description"></textarea>
+            </div>
+
+            <div class="mt-3">
+              <label class="form-label" for="createPromptId">Prompt</label>
+              <select class="form-select" id="createPromptId" name="promptId">
+                <option value="">Loading prompts...</option>
+              </select>
+              <div class="muted small mt-1">Select an existing prompt to drive this persona.</div>
+            </div>
+
+            <div class="mt-3">
+              <label class="form-label" for="createOpeningMessage">Opening Message</label>
+              <textarea class="form-control" id="createOpeningMessage" name="openingMessage" rows="4" placeholder="Optional"></textarea>
+            </div>
+
+            <div class="mt-3">
+              <div class="d-flex align-items-center justify-content-between gap-2">
+                <label class="form-label mb-0">MCP servers</label>
+                <button id="btnCreateAddMcp" type="button" class="btn btn-sm btn-outline-light rounded-pill px-3">Add MCP</button>
+              </div>
+              <input type="hidden" id="createMcps" name="mcps" value="" />
+              <div id="createMcpsBadges" class="mt-2 d-flex flex-wrap gap-2"></div>
+              <div class="muted small mt-2">Only these MCP servers will be available to this persona.</div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary rounded-pill px-4">Create</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="editModal" tabindex="-1" aria-labelledby="editModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="editModalLabel">Edit persona</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="editForm">
+          <div class="modal-body">
+            <input type="hidden" id="editId" name="id" />
+
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="editName">Name</label>
+                <input class="form-control" id="editName" name="name" required maxlength="80" />
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label" for="editStatus">Status</label>
+                <select class="form-select" id="editStatus" name="status" required>
+                  <option value="draft">Draft</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                  <option value="paused">Paused</option>
+                  <option value="archived">Archived</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="mt-3">
+              <div class="d-flex align-items-center justify-content-between gap-2">
+                <label class="form-label mb-0">Model</label>
+                <button id="btnEditSelectModel" type="button" class="btn btn-sm btn-outline-light rounded-pill px-3">Select Model</button>
+              </div>
+              <input type="hidden" id="editModelId" name="modelId" />
+              <div id="editModelDisplay" class="mt-2 d-flex flex-wrap gap-2">
+                <div class="muted small">No model selected</div>
+              </div>
+            </div>
+
+            <div class="mt-3">
+              <label class="form-label" for="editDescription">Description</label>
+              <textarea class="form-control" id="editDescription" name="description" rows="3"></textarea>
+            </div>
+
+            <div class="mt-3">
+              <label class="form-label" for="editPromptId">Prompt</label>
+              <select class="form-select" id="editPromptId" name="promptId">
+                <option value="">Loading prompts...</option>
+              </select>
+              <div class="muted small mt-1">Select an existing prompt to drive this persona.</div>
+            </div>
+
+            <div class="mt-3">
+              <label class="form-label" for="editOpeningMessage">Opening Message</label>
+              <textarea class="form-control" id="editOpeningMessage" name="openingMessage" rows="4" placeholder="Optional"></textarea>
+            </div>
+
+            <div class="mt-3">
+              <div class="d-flex align-items-center justify-content-between gap-2">
+                <label class="form-label mb-0">MCP servers</label>
+                <button id="btnEditAddMcp" type="button" class="btn btn-sm btn-outline-light rounded-pill px-3">Add MCP</button>
+              </div>
+              <input type="hidden" id="editMcps" name="mcps" value="" />
+              <div id="editMcpsBadges" class="mt-2 d-flex flex-wrap gap-2"></div>
+              <div class="muted small mt-2">Only these MCP servers will be available to this persona.</div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary rounded-pill px-4">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="deleteModalLabel">Delete persona</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="deleteId" />
+          <div class="mb-2">Are you sure you want to delete:</div>
+          <div class="fw-semibold" id="deleteName"></div>
+          <div class="muted small mt-2">This action cannot be undone.</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+          <button id="btnConfirmDelete" type="button" class="btn btn-danger rounded-pill px-4">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modelPickerModal" tabindex="-1" aria-labelledby="modelPickerModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="modelPickerModalLabel">Select Model</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="sticky-top bg-dark">
+                <tr>
+                  <th class="ps-4">Model Name</th>
+                  <th>Provider</th>
+                  <th>Input Price ($/1M)</th>
+                  <th>Output Price ($/1M)</th>
+                  <th class="text-end pe-4">Action</th>
+                </tr>
+              </thead>
+              <tbody id="modelPickerTbody"></tbody>
+            </table>
+          </div>
+          <div id="modelPickerLoading" class="text-center py-5">
+            <div class="muted mb-3">Loading models...</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="mcpPickerModal" tabindex="-1" aria-labelledby="mcpPickerModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="mcpPickerModalLabel">Add MCP</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <label class="form-label" for="mcpPickerSelect">Select MCP server</label>
+          <select class="form-select" id="mcpPickerSelect">
+            <option value="">Loading MCP servers...</option>
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+          <button id="btnMcpPickerAdd" type="button" class="btn btn-primary rounded-pill px-4">Add</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <script type="module">
+    import '/dashboard/shared/components/dashboard-layout.js';
+    import { apiPost } from '/dashboard/shared/api.js';
+    import { createApiErrorHandlers } from '/dashboard/shared/alerts.js';
+
+    (function () {
+      const { showApiError, clearApiError } = createApiErrorHandlers(document.getElementById('apiError'));
+
+      function escapeHtml(str) {
+        return String(str)
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#039;');
+      }
+
+      function escapeAttr(str) {
+        return escapeHtml(str).replaceAll('`', '');
+      }
+
+      function mapApiAgentToUi(a) {
+        if (!a || typeof a !== 'object') return null;
+        return {
+          id: String(a.id || ''),
+          name: String(a.name || ''),
+          status: String(a.status || ''),
+          description: String(a.description || ''),
+          openingMessage: String(a.opening_message || ''),
+          modelId: String(a.model_id || ''),
+          promptId: String(a.prompt_id || ''),
+          mcps: String(a.mcps || ''),
+          isSoftDeleted: Boolean(a.is_soft_deleted),
+        };
+      }
+
+      function mapApiModelToUi(m) {
+        if (!m || typeof m !== 'object') return null;
+        return {
+          id: String(m.id || ''),
+          name: String(m.name || ''),
+          providerId: String(m.provider_id || ''),
+          providerModelKey: String(m.provider_model_key || ''),
+          status: String(m.status || ''),
+          inputPrice: Number(m.input_price || 0),
+          outputPrice: Number(m.output_price || 0),
+          context: Number(m.context || 0),
+        };
+      }
+
+      let agentsCache = [];
+      let modelsCache = [];
+      let mcpsCache = [];
+      let promptsCache = [];
+
+      let mcpPickerTarget = null;
+      let modelPickerTarget = null;
+
+      function parseMcps(str) {
+        const out = [];
+        for (const id of String(str || '').split(',')) {
+          const v = String(id || '').trim();
+          if (!v) continue;
+          if (!out.includes(v)) out.push(v);
+        }
+        return out;
+      }
+
+      function mcpsToString(ids) {
+        return parseMcps(Array.isArray(ids) ? ids.join(',') : String(ids || '')).join(',');
+      }
+
+      function getMcpLabel(id) {
+        const m = mcpsCache.find((x) => x.id === id);
+        if (!m) return id;
+        return String(m.name || m.id);
+      }
+
+      function fillMcpSelect(selectEl) {
+        if (!selectEl) return;
+        selectEl.innerHTML = '';
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = mcpsCache.length === 0
+          ? 'No MCP servers found. Create one first.'
+          : 'Select MCP server...';
+        placeholder.selected = true;
+        selectEl.appendChild(placeholder);
+
+        if (mcpsCache.length === 0) {
+          selectEl.disabled = true;
+          return;
+        }
+        selectEl.disabled = false;
+        for (const m of mcpsCache) {
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          opt.textContent = m.name || m.id;
+          selectEl.appendChild(opt);
+        }
+      }
+
+      async function loadMcps() {
+        try {
+          const json = await apiPost('/api/mcp-list', {}, { clearError: clearApiError });
+          const items = Array.isArray(json?.data?.items) ? json.data.items : [];
+          mcpsCache = items
+            .map((m) => ({
+              id: String(m?.id || ''),
+              name: String(m?.name || m?.title || m?.id || ''),
+              enabled: Boolean(m?.enabled),
+              isSoftDeleted: Boolean(m?.is_soft_deleted),
+            }))
+            .filter((m) => m.id && !m.isSoftDeleted);
+        } catch (_) {
+          mcpsCache = [];
+        }
+
+        fillMcpSelect(document.getElementById('mcpPickerSelect'));
+      }
+
+      function renderMcpsBadges(ids, containerEl) {
+        if (!containerEl) return;
+        const list = parseMcps(ids);
+        containerEl.innerHTML = '';
+        if (list.length === 0) return;
+        for (const id of list) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-sm badge-soft rounded-pill d-inline-flex align-items-center gap-2';
+          btn.setAttribute('data-action', 'remove-mcp');
+          btn.setAttribute('data-mcp-id', id);
+          btn.innerHTML = '<span>' + escapeHtml(getMcpLabel(id)) + '</span><span aria-hidden="true">&times;</span>';
+          containerEl.appendChild(btn);
+        }
+      }
+
+      function setFormMcps(prefix, ids) {
+        const input = document.getElementById(prefix + 'Mcps');
+        const badges = document.getElementById(prefix + 'McpsBadges');
+        if (!input) return;
+        const out = mcpsToString(ids);
+        input.value = out;
+        renderMcpsBadges(out, badges);
+      }
+
+      function updateModelDisplay(prefix, modelId) {
+        const displayEl = document.getElementById(prefix + 'ModelDisplay');
+        const inputEl = document.getElementById(prefix + 'ModelId');
+        if (!displayEl || !inputEl) return;
+
+        inputEl.value = modelId;
+        displayEl.innerHTML = '';
+
+        if (!modelId) {
+          displayEl.innerHTML = '<div class="muted small">No model selected</div>';
+          return;
+        }
+
+        const m = modelsCache.find(x => x.id === modelId);
+        if (!m) {
+          displayEl.innerHTML = `<span class="badge rounded-pill badge-soft">${escapeHtml(modelId)}</span>`;
+          return;
+        }
+
+        const badge = document.createElement('div');
+        badge.className = 'badge-soft rounded-3 p-2 w-100';
+        badge.innerHTML = `
+          <div class="d-flex justify-content-between align-items-center">
+            <div class="fw-semibold">${escapeHtml(m.name)}</div>
+            <div class="small muted">${escapeHtml(m.providerId)}</div>
+          </div>
+          <div class="small muted mt-1">
+            In: $${m.inputPrice}/1M • Out: $${m.outputPrice}/1M
+          </div>
+        `;
+        displayEl.appendChild(badge);
+      }
+
+      function renderModelPicker() {
+        const tbody = document.getElementById('modelPickerTbody');
+        const loading = document.getElementById('modelPickerLoading');
+        tbody.innerHTML = '';
+        
+        if (modelsCache.length === 0) {
+          loading.style.display = 'block';
+          loading.innerHTML = '<div class="muted mb-3">No models available.</div>';
+          return;
+        }
+        
+        loading.style.display = 'none';
+        
+        for (const m of modelsCache) {
+          const tr = document.createElement('tr');
+          tr.style.cursor = 'pointer';
+          tr.innerHTML = `
+            <td class="ps-4">
+              <div class="fw-semibold">${escapeHtml(m.name)}</div>
+              <div class="muted small">${escapeHtml(m.providerModelKey)}</div>
+            </td>
+            <td><span class="badge badge-soft rounded-pill">${escapeHtml(m.providerId)}</span></td>
+            <td>$${m.inputPrice}</td>
+            <td>$${m.outputPrice}</td>
+            <td class="text-end pe-4">
+              <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" data-action="select-model" data-id="${escapeAttr(m.id)}">Select</button>
+            </td>
+          `;
+          tr.addEventListener('click', () => selectModelForTarget(m.id));
+          tbody.appendChild(tr);
+        }
+      }
+
+      function selectModelForTarget(modelId) {
+        if (!modelPickerTarget) return;
+        updateModelDisplay(modelPickerTarget, modelId);
+        bootstrap.Modal.getInstance(document.getElementById('modelPickerModal')).hide();
+      }
+
+      function getFormMcps(prefix) {
+        const input = document.getElementById(prefix + 'Mcps');
+        return input ? mcpsToString(input.value) : '';
+      }
+
+      function getModelLabel(modelID) {
+        if (!modelID) return '';
+        const m = modelsCache.find((x) => x.id === modelID);
+        if (!m) return modelID;
+        const name = m.name || m.id;
+        const providerModelKey = (m.providerModelKey || '').trim();
+        if (providerModelKey === '' || providerModelKey === name) return name;
+        return name + ' (' + providerModelKey + ')';
+      }
+
+      function fillPromptSelect(selectEl, selectedValue) {
+        if (!selectEl) return;
+
+        const selected = String(selectedValue || '');
+        selectEl.innerHTML = '';
+
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent =
+          promptsCache.length === 0 ? 'No prompts found. Create one first.' : 'Select prompt...';
+        placeholder.selected = selected === '';
+        selectEl.appendChild(placeholder);
+
+        if (promptsCache.length === 0) {
+          selectEl.disabled = true;
+          return;
+        }
+
+        selectEl.disabled = false;
+        for (const prompt of promptsCache) {
+          const opt = document.createElement('option');
+          opt.value = prompt.id;
+          opt.textContent = prompt.name || prompt.id;
+          if (prompt.id === selected) {
+            opt.selected = true;
+          }
+          selectEl.appendChild(opt);
+        }
+      }
+
+      function fillModelSelect(selectEl, selectedValue) {
+        if (!selectEl) return;
+
+        const selected = String(selectedValue || '');
+        selectEl.innerHTML = '';
+
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = modelsCache.length === 0
+          ? 'No models found. Create a model first.'
+          : 'Select model (optional)...';
+        placeholder.selected = selected === '';
+        selectEl.appendChild(placeholder);
+
+        if (modelsCache.length === 0) {
+          selectEl.disabled = true;
+          return;
+        }
+
+        selectEl.disabled = false;
+        for (const m of modelsCache) {
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          opt.textContent = getModelLabel(m.id);
+          if (m.id === selected) {
+            opt.selected = true;
+          }
+          selectEl.appendChild(opt);
+        }
+
+        if (selected !== '' && !modelsCache.some((m) => m.id === selected)) {
+          const opt = document.createElement('option');
+          opt.value = selected;
+          opt.textContent = selected;
+          opt.selected = true;
+          selectEl.appendChild(opt);
+        }
+      }
+
+      async function loadModels() {
+        try {
+          const json = await apiPost('/api/model-list', {}, { clearError: clearApiError });
+          const items = Array.isArray(json?.data?.items) ? json.data.items : [];
+          modelsCache = items.map(mapApiModelToUi).filter(Boolean);
+        } catch (_) {
+          modelsCache = [];
+        }
+
+        renderModelPicker();
+        updateModelDisplay('create', document.getElementById('createModelId')?.value);
+        updateModelDisplay('edit', document.getElementById('editModelId')?.value);
+        fillPromptSelect(document.getElementById('createPromptId'), document.getElementById('createPromptId')?.value);
+        fillPromptSelect(document.getElementById('editPromptId'), document.getElementById('editPromptId')?.value);
+      }
+
+      async function loadPrompts() {
+        try {
+          const json = await apiPost('/api/prompt-list', {}, { clearError: clearApiError });
+          const items = Array.isArray(json?.data?.items) ? json.data.items : [];
+          promptsCache = items
+            .map((p) => ({
+              id: String(p?.id || ''),
+              name: String(p?.name || p?.id || ''),
+            }))
+            .filter((p) => p.id);
+        } catch (_) {
+          promptsCache = [];
+        }
+
+        fillPromptSelect(document.getElementById('createPromptId'), document.getElementById('createPromptId')?.value);
+        fillPromptSelect(document.getElementById('editPromptId'), document.getElementById('editPromptId')?.value);
+      }
+
+      async function refresh() {
+        const tbody = document.getElementById('agentsTbody');
+        const emptyState = document.getElementById('emptyState');
+        const loadingState = document.getElementById('loadingState');
+        tbody.innerHTML = '';
+        emptyState.style.display = 'none';
+        loadingState.style.display = 'block';
+
+        try {
+          const json = await apiPost('/api/persona-list', {}, { clearError: clearApiError });
+          const items = Array.isArray(json?.data?.items) ? json.data.items : [];
+          agentsCache = items.map(mapApiAgentToUi).filter(Boolean);
+        } catch (err) {
+          showApiError(err instanceof Error ? err.message : String(err));
+          agentsCache = [];
+        }
+
+        loadingState.style.display = 'none';
+        render();
+      }
+
+      function render() {
+        const tbody = document.getElementById('agentsTbody');
+        const emptyState = document.getElementById('emptyState');
+
+        tbody.innerHTML = '';
+
+        if (agentsCache.length === 0) {
+          emptyState.style.display = 'block';
+          return;
+        }
+
+        emptyState.style.display = 'none';
+
+        for (const a of agentsCache) {
+          const tr = document.createElement('tr');
+          const soft = a.isSoftDeleted ? '<span class="badge rounded-pill badge-soft">Deleted</span>' : '';
+          tr.innerHTML = `
+            <td>
+              <div class="fw-semibold">${escapeHtml(a.name || '')}</div>
+              <div class="muted small">${soft}</div>
+            </td>
+            <td><span class="badge rounded-pill badge-soft">${escapeHtml(a.status || '')}</span></td>
+            <td><code>${escapeHtml(getModelLabel(a.modelId || ''))}</code></td>
+            <td>
+              <div class="muted small desc-clamp" title="${escapeAttr(a.description || '')}">${escapeHtml(a.description || '')}</div>
+            </td>
+            <td class="text-end">
+              <div class="d-inline-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" data-action="edit" data-id="${escapeAttr(a.id)}">Edit</button>
+                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" data-action="delete" data-id="${escapeAttr(a.id)}">Delete</button>
+              </div>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        }
+      }
+
+      function findById(agents, id) {
+        return agents.find((a) => a.id === id) || null;
+      }
+
+      const createForm = document.getElementById('createForm');
+      const editForm = document.getElementById('editForm');
+      const tbody = document.getElementById('agentsTbody');
+      const btnConfirmDelete = document.getElementById('btnConfirmDelete');
+      const mcpPickerModalEl = document.getElementById('mcpPickerModal');
+      const mcpPickerSelect = document.getElementById('mcpPickerSelect');
+      const btnMcpPickerAdd = document.getElementById('btnMcpPickerAdd');
+      const modelPickerModalEl = document.getElementById('modelPickerModal');
+
+      document.getElementById('btnCreateSelectModel').addEventListener('click', function () {
+        modelPickerTarget = 'create';
+        renderModelPicker();
+        new bootstrap.Modal(modelPickerModalEl).show();
+      });
+
+      document.getElementById('btnEditSelectModel').addEventListener('click', function () {
+        modelPickerTarget = 'edit';
+        renderModelPicker();
+        new bootstrap.Modal(modelPickerModalEl).show();
+      });
+
+      createForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const fd = new FormData(createForm);
+
+        const payload = {
+          name: String(fd.get('name') || '').trim(),
+          status: String(fd.get('status') || '').trim(),
+          model_id: String(fd.get('modelId') || '').trim(),
+          description: String(fd.get('description') || '').trim(),
+          prompt_id: String(fd.get('promptId') || '').trim(),
+          opening_message: String(fd.get('openingMessage') || '').trim(),
+          mcps: getFormMcps('create'),
+        };
+
+        try {
+          await apiPost('/api/persona-create', payload, { clearError: clearApiError });
+        } catch (err) {
+          showApiError(err instanceof Error ? err.message : String(err));
+          return;
+        }
+
+        createForm.reset();
+        updateModelDisplay('create', '');
+        setFormMcps('create', '');
+        bootstrap.Modal.getInstance(document.getElementById('createModal')).hide();
+        await refresh();
+      });
+
+      document.getElementById('btnCreateAddMcp').addEventListener('click', function () {
+        mcpPickerTarget = 'create';
+        fillMcpSelect(mcpPickerSelect);
+        new bootstrap.Modal(mcpPickerModalEl).show();
+      });
+
+      tbody.addEventListener('click', async function (e) {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        if (!action || !id) return;
+
+        if (action === 'edit') {
+          let agent = findById(agentsCache, id);
+          try {
+            const json = await apiPost('/api/persona-find-by-id', { id }, { clearError: clearApiError });
+            agent = mapApiAgentToUi(json?.data?.agent) || agent;
+          } catch (err) {
+            showApiError(err instanceof Error ? err.message : String(err));
+            return;
+          }
+
+          if (!agent) return;
+
+          document.getElementById('editId').value = agent.id;
+          document.getElementById('editName').value = agent.name || '';
+          document.getElementById('editStatus').value = agent.status || 'draft';
+          updateModelDisplay('edit', agent.modelId || '');
+          document.getElementById('editDescription').value = agent.description || '';
+          await loadPrompts();
+          fillPromptSelect(document.getElementById('editPromptId'), agent.promptId || '');
+          document.getElementById('editOpeningMessage').value = agent.openingMessage || '';
+          setFormMcps('edit', agent.mcps || '');
+          new bootstrap.Modal(document.getElementById('editModal')).show();
+          return;
+        }
+
+        if (action === 'delete') {
+          const agent = findById(agentsCache, id);
+          if (!agent) return;
+          document.getElementById('deleteId').value = agent.id;
+          document.getElementById('deleteName').textContent = agent.name || '';
+          new bootstrap.Modal(document.getElementById('deleteModal')).show();
+        }
+      });
+
+      editForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+
+        const id = document.getElementById('editId').value;
+        if (!id) return;
+
+        const fd = new FormData(editForm);
+
+        const payload = {
+          id,
+          name: String(fd.get('name') || '').trim(),
+          status: String(fd.get('status') || '').trim(),
+          model_id: String(fd.get('modelId') || '').trim(),
+          description: String(fd.get('description') || '').trim(),
+          prompt_id: String(fd.get('promptId') || '').trim(),
+          opening_message: String(fd.get('openingMessage') || '').trim(),
+          mcps: getFormMcps('edit'),
+        };
+
+        try {
+          await apiPost('/api/persona-update', payload, { clearError: clearApiError });
+        } catch (err) {
+          showApiError(err instanceof Error ? err.message : String(err));
+          return;
+        }
+
+        bootstrap.Modal.getInstance(document.getElementById('editModal')).hide();
+        await refresh();
+      });
+
+      document.getElementById('btnEditAddMcp').addEventListener('click', function () {
+        mcpPickerTarget = 'edit';
+        fillMcpSelect(mcpPickerSelect);
+        new bootstrap.Modal(mcpPickerModalEl).show();
+      });
+
+      btnMcpPickerAdd.addEventListener('click', function () {
+        const id = String(mcpPickerSelect?.value || '').trim();
+        if (!id || !mcpPickerTarget) return;
+        const current = parseMcps(getFormMcps(mcpPickerTarget));
+        if (!current.includes(id)) current.push(id);
+        setFormMcps(mcpPickerTarget, current);
+        bootstrap.Modal.getInstance(mcpPickerModalEl)?.hide();
+      });
+
+      document.getElementById('createMcpsBadges').addEventListener('click', function (e) {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        if (btn.getAttribute('data-action') !== 'remove-mcp') return;
+        const id = String(btn.getAttribute('data-mcp-id') || '').trim();
+        const current = parseMcps(getFormMcps('create')).filter((x) => x !== id);
+        setFormMcps('create', current);
+      });
+
+      document.getElementById('editMcpsBadges').addEventListener('click', function (e) {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        if (btn.getAttribute('data-action') !== 'remove-mcp') return;
+        const id = String(btn.getAttribute('data-mcp-id') || '').trim();
+        const current = parseMcps(getFormMcps('edit')).filter((x) => x !== id);
+        setFormMcps('edit', current);
+      });
+
+      btnConfirmDelete.addEventListener('click', async function () {
+        const id = document.getElementById('deleteId').value;
+        try {
+          await apiPost('/api/persona-soft-delete', { id }, { clearError: clearApiError });
+        } catch (err) {
+          showApiError(err instanceof Error ? err.message : String(err));
+          return;
+        }
+        bootstrap.Modal.getInstance(document.getElementById('deleteModal')).hide();
+        await refresh();
+      });
+
+      document.getElementById('createModal').addEventListener('shown.bs.modal', function () {
+        fillModelSelect(document.getElementById('createModelId'), document.getElementById('createModelId')?.value);
+        loadPrompts().finally(() => {
+          fillPromptSelect(document.getElementById('createPromptId'), document.getElementById('createPromptId')?.value);
+          document.getElementById('createName').focus();
+        });
+      });
+
+      (async function init() {
+        await loadMcps();
+        await loadModels();
+        await loadPrompts();
+        await refresh();
+      })();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task: T02 Wire Agentstore into Blueprint</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Task: T02 Wire Agentstore into Blueprint</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_t02_wire_agentstore_blueprint</dd>
+  <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">DEV</dd>
+  <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">Critical</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Completed</span></dd>
+  <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-03</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-06</dd>
+</dl>
+
+<h2>Description</h2>
+<p>Wire the ported agentstore into main using the Blueprint configuration, application, migration, and testing patterns. This task makes the store available to controllers, tasks, seeders, and tests without copying v1's misleading <code>PersonaStore</code> application terminology.</p>
+
+<h2>Requirements</h2>
+<ol>
+  <li>Add <code>agentStoreUsed</code> to <code>internal/config/stores_config.go</code> and enable it for the SwiftAI product configuration.</li>
+  <li>Add getter/setter methods through the appropriate config interface in <code>internal/config/config_interfaces.go</code> and implement them on <code>configImplementation</code>, following existing store-flag patterns.</li>
+  <li>Add <code>NewAgentStore(db *sql.DB, debug bool)</code> or the closest existing builder signature to <code>internal/config/store_builders.go</code>, using the exact production <code>snv_swiftai_*</code> table names.</li>
+  <li>Extend the app interface/implementation with <code>GetAgentStore</code>, <code>SetAgentStore</code>, and <code>IsDisabledAgentStore</code> using the same nil/disabled semantics as other stores.</li>
+  <li>Add <code>setupAgentStore</code> to <code>internal/app/datastores.go</code> and invoke it in the correct store initialization order.</li>
+  <li>Create a store migration type, preferably <code>StoreAgentMigrate</code>, but keep the deployed signature exactly <code>2026_03_21_0023_store_persona_migrate</code>.</li>
+  <li>Register the migration conditionally in <code>getStoreMigrations</code> when <code>GetAgentStoreUsed()</code> is true.</li>
+  <li>Port <code>SwiftaiLegacyTablesMigrate</code> with its exact deployed signature <code>2026_09_18_0001_swiftai_legacy_tables_migrate</code>, idempotent copy behavior, legacy-table preservation, and no-op down migration.</li>
+  <li>Adapt custom migration registration to main cleanly. If <code>getSQLMigrations()</code> must accept the app for database access, make that explicit and update all callers/tests consistently.</li>
+  <li>Add or update testutils helpers such as <code>WithAgentStore</code> so controller/service tests can enable the store consistently.</li>
+  <li>Do not enable the generic dracory chatstore as a substitute for SwiftAI chat.</li>
+</ol>
+
+<h2>Acceptance Criteria</h2>
+<ul class="list-unstyled">
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>go test ./internal/config ./internal/app ./database/...</code> passes.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>go test ./internal/testutils/...</code> passes.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">A test application built with the agent store enabled returns a non-nil store from <code>GetAgentStore()</code>.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">A test application built with the agent store disabled reports it disabled and does not initialize it.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Migration tests prove the exact legacy signatures are unchanged.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">A fixture containing legacy-shaped <code>snv_agents_*</code>/<code>snv_chat_*</code> tables is copied into SwiftAI tables without duplicating existing IDs on a second run.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>go test ./...</code> has no new failures caused by this task.</label></li>
+</ul>
+
+<h2>Dependencies</h2>
+<ul>
+  <li><a href="2026_12_03_t01_port_agentstore_core.html">T01 Port Agentstore Core</a></li>
+  <li>Decision: <a href="../../decisions/2026_12_03_port_swiftai_v1_to_main.html">Port SwiftAI v1 Product Code to Main</a></li>
+</ul>
+
+<h2>Notes</h2>
+<p>Pay close attention to <code>database/AGENTS.md</code> and <code>internal/config/AGENTS.md</code>. Migration signatures are deployed compatibility identifiers, not cosmetic names. The migration struct/file may use agent terminology, but the signature string must not be modernized.</p>
+
+<h2>Evidence</h2>
+<p>Implemented by DEV on 2026-12-03. All acceptance criteria verified locally; nothing committed.</p>
+<ul>
+  <li><strong>Config wiring:</strong> <code>agentStoreUsed = true</code> constant added to <code>internal/config/stores_config.go</code>; <code>AgentStoreConfigInterface</code> (<code>GetAgentStoreUsed</code>/<code>SetAgentStoreUsed</code>) added to <code>config_interfaces.go</code> and implemented on <code>configImplementation</code> (field, <code>setStoresConfig</code>, getter/setter). <code>NewAgentStore(db, debug)</code> added to <code>store_builders.go</code> with production <code>snv_swiftai_*</code> table names and <code>AutomigrateEnabled: false</code> (tables created via store migration).</li>
+  <li><strong>App wiring:</strong> <code>GetAgentStore</code>/<code>SetAgentStore</code>/<code>IsEnabledAgentStore</code>/<code>IsDisabledAgentStore</code> on <code>AppInterface</code> + <code>appImplementation</code> with standard nil/disabled semantics; <code>setupAgentStore</code> added to <code>internal/app/datastores.go</code> and invoked first in store initialization order (alphabetical, no dependencies).</li>
+  <li><strong>Store migration:</strong> <code>database/migrations/2026_03_21_0023_store_agent_migrate.go</code> — type <code>StoreAgentMigrate</code>, signature exactly <code>2026_03_21_0023_store_persona_migrate</code>; registered conditionally in <code>getStoreMigrations</code> when <code>GetAgentStoreUsed()</code> is true.</li>
+  <li><strong>Legacy migration:</strong> <code>database/migrations/2026_09_18_0001_swiftai_legacy_tables_migrate.go</code> ported — signature exactly <code>2026_09_18_0001_swiftai_legacy_tables_migrate</code>, idempotent skip-existing-IDs copy, legacy tables preserved, no-op <code>Down</code>. Copied rows are filtered to columns existing in the target table (main's schema has <code>metadata</code>/<code>input_modalities</code>/etc., so unlike v1 no data is dropped, and unknown legacy columns cannot fail the insert). <code>getSQLMigrations(reg app.AppInterface)</code> now takes the app explicitly, mirroring v1; sole caller <code>MigrateAll</code> updated.</li>
+  <li><strong>testutils:</strong> <code>WithAgentStore(bool)</code> option added and applied in both the default-config and provided-config paths.</li>
+  <li><strong>Trivial T01 note fixed:</strong> <code>NewStoreOptions</code> doc comment no longer says "bookstore_v2 store".</li>
+</ul>
+<p>Test results (2026-12-03):</p>
+<ul>
+  <li><code>go test ./internal/config ./internal/app ./database/...</code> — all ok.</li>
+  <li><code>go test ./internal/testutils/...</code> — ok.</li>
+  <li><code>TestAgentStoreInitialize_Success</code> — enabled app returns non-nil <code>GetAgentStore()</code>: PASS. <code>TestAgentStoreInitialize_NotUsed</code> + <code>TestSetup_WithoutAgentStore_DisablesStore</code> — disabled app reports disabled, store not initialized: PASS. <code>TestSetup_WithAgentStore_EnablesStore</code>: PASS.</li>
+  <li><code>TestStoreAgentMigrate_InterfaceMethods</code> / <code>TestSwiftaiLegacyTablesMigrate_InterfaceMethods</code> pin the exact deployed signatures: PASS.</li>
+  <li><code>TestSwiftaiLegacyTablesMigrate_CopiesAndIsIdempotent</code> — fixture with legacy-shaped <code>snv_agents_*</code>/<code>snv_chat_*</code> tables copied into <code>snv_swiftai_*</code> (incl. agent→prompt+persona mapping verification: system_prompt→content, user_prompt→history, model_id/prompt_id); second <code>Up()</code> run does not duplicate IDs; legacy tables preserved: PASS. <code>TestSwiftaiLegacyTablesMigrate_NoLegacyTablesIsNoOp</code> — fresh install no-op: PASS.</li>
+  <li><code>TestAppNew_InitializesStoresAndCreatesTables</code> extended with the agent store flag and all seven <code>snv_swiftai_*</code> tables — proves end-to-end <code>MigrateAll</code> integration: PASS.</li>
+  <li><code>go build ./...</code> clean; <code>go vet</code> clean on touched packages; <code>go test ./...</code> — exit 0, zero failures across the whole repo, so no new breakage.</li>
+</ul>
+<p>Notes: generic dracory chatstore remains disabled (<code>chatStoreUsed = false</code>) — not used as a substitute. Repo-wide CRLF line endings make <code>gofmt -l</code> flag every file including untouched ones; pre-existing condition, not introduced here. No commits made, per workflow.</p>
+
+<h2>Review Feedback</h2>
+<p><strong>Verdict: PASS</strong> — reviewed independently by REV on 2026-12-03. MD may complete T02.</p>
+
+<h3>Independent verification performed</h3>
+<ul>
+  <li>Read all claimed changes directly: <code>internal/config/stores_config.go</code> (line 17: <code>agentStoreUsed = true</code>), <code>config_interfaces.go</code> (lines 29, 371-375), <code>config_implementation.go</code> (lines 116, 1035, 1062-1068), <code>store_builders.go</code> (lines 44-66), <code>internal/app/app_interface.go</code> (73-76), <code>app_implementation.go</code> (337-343, 531-539), <code>datastores.go</code> (39, 101-108), <code>database/migrations/migrate.go</code>, both new migration files, <code>internal/testutils/setup.go</code> and all related tests.</li>
+  <li>Diffed the legacy migration against branch <code>v1-static-frontend-cleanlit</code>: copy logic, table pairs (<code>snv_agents_provider/model/agent</code>, <code>snv_chat_chats/messages</code>), agent→prompt+persona mapping (system_prompt→content, user_prompt→history, prompt_id = agent id), skip-existing-IDs idempotency, legacy-table preservation, and no-op <code>Down</code> are all semantically identical to v1.</li>
+  <li>Deployed signatures verified byte-for-byte in source and pinned by tests: <code>2026_03_21_0023_store_persona_migrate</code> (struct <code>StoreAgentMigrate</code>) and <code>2026_09_18_0001_swiftai_legacy_tables_migrate</code>.</li>
+  <li>Migration ordering verified against the actual neat migrator source (<code>neat@v0.27.0/database/migrator/migrator.go</code>): migrations are sorted lexicographically by signature before execution, so <code>2026_03_21_*</code> (table creation) is guaranteed to run before <code>2026_09_18_*</code> (legacy copy) in a single <code>MigrateAll</code> run. No ordering hazard.</li>
+  <li>Store semantics verified: enabled app → non-nil store; disabled app → <code>IsDisabledAgentStore()</code> true and store never constructed. Setup order in <code>datastores.go</code> is first/alphabetical with no dependencies — correct. Table names are exactly the seven production <code>snv_swiftai_*</code> names; <code>AutomigrateEnabled: false</code> so tables come only from the tracked migration — matches Blueprint pattern.</li>
+  <li><code>getSQLMigrations(reg app.AppInterface)</code> is unexported with exactly one caller (<code>MigrateAll</code>), updated consistently — zero interface breakage risk. The unconditional registration of <code>SwiftaiLegacyTablesMigrate</code> is safe: <code>hasBothTables</code> makes it a no-op when target tables are absent.</li>
+  <li>Legacy-copy improvement over v1 confirmed correct, not a regression: v1 hard-deleted <code>metadata</code>/<code>input_modalities</code>/<code>output_modalities</code>/<code>source</code> keys; main's <code>filterToTargetColumns</code> keeps them because main's agentstore schema (<code>pkg/agentstore/store.go</code> lines 207, 225, 231) genuinely has those columns. Verified the chat schema still uses <code>agent_id</code> (not renamed), so no legacy column is silently dropped by the filter. No data loss.</li>
+  <li>No generic chatstore substitution: <code>chatStoreUsed = false</code> confirmed in <code>stores_config.go</code>.</li>
+  <li>No secret/debug regressions: no credentials defaulted anywhere; <code>EnableDebug(debug)</code> follows the identical pattern of sibling builders (blogstore etc.); provider <code>api_key</code> column is inherited v1 design, not introduced here.</li>
+  <li>Tests genuinely prove the acceptance criteria rather than restating them: the legacy fixture test creates real legacy-shaped tables with inserts, verifies column-level mapping values (content/history/model_id/prompt_id), runs <code>Up()</code> twice and re-counts every target table, and checks legacy-table preservation. Signature tests pin exact strings. <code>testutils</code> tests cover both enable and disable paths.</li>
+</ul>
+
+<h3>Commands run by REV (all pass, fresh <code>-count=1</code> where applicable)</h3>
+<ul>
+  <li><code>go test -count=1 ./internal/config ./internal/app ./database/...</code> — all ok</li>
+  <li><code>go test -count=1 ./internal/testutils/...</code> — ok</li>
+  <li><code>go vet ./internal/config ./internal/app ./database/migrations ./internal/testutils</code> — clean</li>
+  <li><code>go build ./...</code> — clean</li>
+  <li><code>go test ./...</code> — zero failures repo-wide (no non-ok packages)</li>
+</ul>
+
+<h3>Nonblocking notes (no action required for completion)</h3>
+<ul>
+  <li><code>StoreAgentMigrate.Down()</code> dereferences <code>m.app</code> without the nil check that <code>Up()</code> has; the test literally asserts the panic. Cosmetic inconsistency, same shape as v1, and <code>Down</code> is never run in production paths — not worth a re-spin.</li>
+  <li>Duplicated <code>Stores Config Implementation</code> comment banner in <code>config_implementation.go</code> (~lines 1026-1032). Cosmetic only.</li>
+  <li><code>filterToTargetColumns</code> silently drops any legacy column unknown to the target schema. This is documented in the migration header and is strictly safer than v1's hard deletes, but if future legacy columns matter (none do today — verified against both schemas), they would vanish quietly. Acceptable as designed.</li>
+</ul>
+
+<p>No blockers. No commits made. T04 work by the other DEV subagent was not touched.</p>
+</main>
+</body>
+</html>

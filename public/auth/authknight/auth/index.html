@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Authenticating...</title>
+
+  <link rel="icon" href="/shared/favicon.svg" type="image/svg+xml" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link rel="stylesheet" href="../../../shared/styles/theme.css">
+  <style>
+    .muted {
+      color: var(--clr-text-muted);
+    }
+  </style>
+</head>
+<body>
+  <auth-layout>
+    <div id="loading" class="d-flex align-items-center gap-3">
+      <div class="spinner-border text-light" role="status" aria-label="Loading"></div>
+      <div>
+        <div class="fw-semibold">Signing you in...</div>
+        <div class="small muted">Please wait.</div>
+      </div>
+    </div>
+    <div id="error" class="alert alert-danger mt-4" style="display:none;"></div>
+  </auth-layout>
+
+  <script type="module">
+    import '../../shared/auth-layout.js';
+    import { initTheme } from '../../../shared/theme.js';
+    import { Session, setSession, redirectTo } from '../../shared/auth.js';
+
+    initTheme();
+
+    // Displays an authentication error message to the user.
+    // Hides the loading indicator, updates the document title, and redirects to
+    // the homepage after a short delay.
+    function showError(message) {
+      const loading = document.getElementById('loading');
+      if (loading) {
+        loading.classList.add('d-none');
+      }
+
+      const el = document.getElementById('error');
+      el.textContent = message;
+      el.style.display = 'block';
+
+      document.title = 'Authentication Error';
+
+      setTimeout(function () {
+        location.href = '/';
+      }, 5000);
+    }
+
+    // Attempts to read an error message from a failed API response.
+    // Returns a best-effort message extracted from JSON or plain text; returns
+    // an empty string if the body cannot be read.
+    async function getApiErrorMessage(res) {
+      try {
+        const text = await res.text();
+        if (!text) {
+          return '';
+        }
+
+        try {
+          const json = JSON.parse(text);
+          return (
+            json?.message ||
+            json?.error ||
+            json?.data?.message ||
+            json?.data?.error ||
+            ''
+          );
+        } catch (_) {
+          return text;
+        }
+      } catch (_) {
+        return '';
+      }
+    }
+
+    const url = new URL(window.location.href);
+    const once = url.searchParams.get('once');
+
+    if (!once) {
+      showError('Missing AuthKnight once token.');
+      throw new Error('Missing once');
+    }
+
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ once }),
+      });
+
+      if (!res.ok) {
+        const apiMessage = await getApiErrorMessage(res);
+        throw new Error(apiMessage || ('Login API failed with status ' + res.status));
+      }
+
+      const json = await res.json();
+      if (json?.status && json.status !== 'success') {
+        const msg = json?.message || json?.error || json?.data?.message || json?.data?.error;
+        throw new Error(msg || 'Login failed');
+      }
+
+      const token = json?.data?.token;
+      const email = json?.data?.email;
+      if (!token || !email) {
+        const msg = json?.message || json?.error || json?.data?.message || json?.data?.error;
+        throw new Error(msg || 'Login API response missing token/email');
+      }
+
+      setSession(new Session().setAuthToken(token).setEmail(email).setCreatedAt(new Date().toISOString()));
+      redirectTo('/dashboard/home');
+    } catch (err) {
+      showError(err instanceof Error ? err.message : String(err));
+    }
+  </script>
+  <noscript>
+    <p>JavaScript is required for login.</p>
+  </noscript>
+</body>
+</html>

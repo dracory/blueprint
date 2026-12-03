@@ -23,6 +23,7 @@ var testDBCounter atomic.Int64
 
 // setupOptions holds configuration flags for Setup
 type setupOptions struct {
+	WithAgentStore        bool
 	WithAuditStore        bool
 	WithBlogStore         bool
 	WithCacheStore        bool
@@ -53,6 +54,13 @@ type SetupOption func(*setupOptions)
 func WithCfg(cfg config.ConfigInterface) SetupOption {
 	return func(opts *setupOptions) {
 		opts.cfg = cfg
+	}
+}
+
+// WithAgentStore enables the agent store during test setup
+func WithAgentStore(enable bool) SetupOption {
+	return func(opts *setupOptions) {
+		opts.WithAgentStore = enable
 	}
 }
 
@@ -216,6 +224,9 @@ func Setup(options ...SetupOption) app.AppInterface {
 		opts.cfg = DefaultConf()
 
 		// Only set stores if explicitly set when using default config
+		if opts.WithAgentStore {
+			opts.cfg.SetAgentStoreUsed(true)
+		}
 		if opts.WithAuditStore {
 			opts.cfg.SetAuditStoreUsed(true)
 		}
@@ -279,6 +290,9 @@ func Setup(options ...SetupOption) app.AppInterface {
 
 	// Apply optional toggles to provided configs
 	if opts.cfg != nil {
+		if opts.WithAgentStore {
+			opts.cfg.SetAgentStoreUsed(true)
+		}
 		if opts.WithAuditStore {
 			opts.cfg.SetAuditStoreUsed(true)
 		}

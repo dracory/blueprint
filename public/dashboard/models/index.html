@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Models</title>
+
+  <link rel="icon" href="/shared/favicon.svg" type="image/svg+xml" />
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.4.10/dist/sweetalert2.min.css">
+  <link rel="stylesheet" href="../shared/styles/theme.css">
+
+  <style>
+    body {
+      background: radial-gradient(1200px 600px at 30% 0%, rgba(109, 94, 252, 0.22), transparent 50%),
+        radial-gradient(900px 500px at 70% 20%, rgba(124, 58, 237, 0.18), transparent 55%),
+        linear-gradient(180deg, #0f172a, #0b1020);
+    }
+
+    .glass {
+      background: radial-gradient(120% 120% at 10% 0%, rgba(255, 255, 255, 0.06), transparent 40%),
+        rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    .muted {
+      color: rgba(255, 255, 255, 0.68);
+    }
+
+    html[data-theme='light'] .muted {
+      color: var(--clr-text-muted) !important;
+    }
+
+    .table td,
+    .table th {
+      background: transparent;
+    }
+
+    .table thead th {
+      color: rgba(255, 255, 255, 0.72);
+      font-weight: 600;
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    html[data-theme='light'] .table thead th {
+      color: var(--clr-text-muted) !important;
+      border-color: var(--clr-border) !important;
+    }
+
+    .table tbody td {
+      color: rgba(255, 255, 255, 0.9);
+      border-color: rgba(255, 255, 255, 0.06);
+      vertical-align: middle;
+    }
+
+    html[data-theme='light'] .table tbody td {
+      color: var(--clr-text) !important;
+      border-color: var(--clr-border) !important;
+    }
+
+    .table code {
+      color: rgba(255, 255, 255, 0.82);
+    }
+
+    html[data-theme='light'] .table code {
+      color: rgba(2, 6, 23, 0.82) !important;
+    }
+
+    .desc-clamp {
+      display: -webkit-box;
+      line-clamp: 4;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .form-control,
+    .form-select {
+      background-color: rgba(255, 255, 255, 0.04);
+      border-color: rgba(255, 255, 255, 0.10);
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    html[data-theme='light'] .form-control,
+    html[data-theme='light'] .form-select {
+      background-color: rgba(255, 255, 255, 0.85) !important;
+      border-color: var(--clr-border) !important;
+      color: var(--clr-text) !important;
+    }
+
+    .form-control:focus,
+    .form-select:focus {
+      background-color: rgba(255, 255, 255, 0.05);
+      border-color: rgba(109, 94, 252, 0.45);
+      box-shadow: 0 0 0 .25rem rgba(109, 94, 252, 0.15);
+      color: rgba(255, 255, 255, 0.95);
+    }
+
+    html[data-theme='light'] .form-control:focus,
+    html[data-theme='light'] .form-select:focus {
+      background-color: rgba(255, 255, 255, 0.92) !important;
+      border-color: rgba(109, 94, 252, 0.50) !important;
+      box-shadow: 0 0 0 .25rem rgba(109, 94, 252, 0.18) !important;
+      color: var(--clr-text) !important;
+    }
+
+    .form-select option {
+      background-color: #0f172a;
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    html[data-theme='light'] .form-select option {
+      background-color: #ffffff !important;
+      color: rgba(2, 6, 23, 0.92) !important;
+    }
+
+    .form-select option:checked {
+      background-color: rgba(109, 94, 252, 0.35);
+      color: rgba(255, 255, 255, 0.98);
+    }
+
+    .form-label {
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    .req-asterisk {
+      color: #ef4444;
+      font-weight: 700;
+    }
+
+    html[data-theme='light'] .form-label {
+      color: var(--clr-text-muted) !important;
+    }
+
+    .badge-soft {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(255, 255, 255, 0.86) !important;
+    }
+
+    html[data-theme='light'] .badge-soft {
+      border-color: rgba(2, 6, 23, 0.12) !important;
+      background: rgba(2, 6, 23, 0.06) !important;
+      color: rgba(2, 6, 23, 0.82) !important;
+    }
+
+    .modal-content {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      color: var(--clr-text);
+    }
+
+    .modal-header,
+    .modal-footer {
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    .btn-close {
+      filter: invert(1) grayscale(1);
+    }
+
+    html[data-theme='light'] .modal-content {
+      background: rgba(248, 250, 252, 0.96) !important;
+      border-color: var(--clr-border) !important;
+      color: var(--clr-text) !important;
+    }
+
+    html[data-theme='light'] .modal-header,
+    html[data-theme='light'] .modal-footer {
+      border-color: var(--clr-border) !important;
+    }
+
+    html[data-theme='light'] .btn-close {
+      filter: none !important;
+    }
+
+    .sortable {
+      cursor: pointer;
+      user-select: none;
+      transition: color 0.2s;
+    }
+
+    .sortable:hover {
+      color: rgba(255, 255, 255, 0.9) !important;
+    }
+
+    html[data-theme='light'] .sortable:hover {
+      color: var(--clr-text) !important;
+    }
+
+    .sort-indicator {
+      font-size: 0.8em;
+      margin-left: 4px;
+      opacity: 0.5;
+    }
+
+    .sort-indicator.asc::after {
+      content: '▲';
+      opacity: 1;
+    }
+
+    .sort-indicator.desc::after {
+      content: '▼';
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <dashboard-layout>
+    <div class="container py-5">
+      <div class="glass rounded-4 p-4 p-md-5">
+        <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+          <div>
+            <h1 class="display-6 fw-semibold mb-1">Models</h1>
+            <div class="muted">Manage provider models.</div>
+          </div>
+          <div class="d-flex gap-2">
+            <button id="btnCreate" type="button" class="btn btn-primary rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#createModal">New model</button>
+          </div>
+        </div>
+
+        <div id="apiError" class="alert alert-danger" style="display:none;"></div>
+
+        <div class="row g-3 mb-4">
+          <div class="col-12">
+            <label class="form-label" for="searchInput">Search models <span id="modelCount" class="muted">(0)</span></label>
+            <input class="form-control" id="searchInput" placeholder="Search by name, description, or provider key..." />
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-borderless align-middle mb-0">
+            <thead>
+              <tr>
+                <th style="width: 30%">Name</th>
+                <th style="width: 18%">Provider</th>
+                <th style="width: 22%">Key</th>
+                <th style="width: 10%" class="sortable" data-sort="inputPrice">Input <span class="sort-indicator"></span></th>
+                <th style="width: 10%" class="sortable" data-sort="outputPrice">Output <span class="sort-indicator"></span></th>
+                <th style="width: 10%">Context</th>
+                <th style="width: 14%">Status</th>
+                <th style="width: 16%" class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="modelsTbody"></tbody>
+          </table>
+        </div>
+
+        <div id="loadingState" class="text-center py-5" style="display: none;">
+          <div class="muted mb-3">Loading model list...</div>
+        </div>
+
+        <div id="emptyState" class="text-center py-5" style="display: none;">
+          <div class="muted mb-3">No models yet.</div>
+          <button type="button" class="btn btn-primary rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#createModal">Create your first model</button>
+        </div>
+      </div>
+    </div>
+  </dashboard-layout>
+
+  <div class="modal fade" id="createModal" tabindex="-1" aria-labelledby="createModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="createModalLabel">New model</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="createForm">
+          <div class="modal-body">
+            <div class="mb-3">
+              <label class="form-label" for="createName">Name <span class="req-asterisk">*</span></label>
+              <input class="form-control" id="createName" name="name" required placeholder="e.g. GPT-4o mini" />
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="createDescription">Description</label>
+              <textarea class="form-control" id="createDescription" name="description" rows="6" placeholder="Optional description"></textarea>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="createProviderId">Provider <span class="req-asterisk">*</span></label>
+              <select class="form-select" id="createProviderId" name="providerId" required>
+                <option value="">Loading providers...</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="createProviderModelKey">Provider model key <span class="req-asterisk">*</span></label>
+              <input class="form-control" id="createProviderModelKey" name="providerModelKey" required placeholder="e.g. gpt-4o-mini" />
+            </div>
+
+            <div class="row g-3">
+              <div class="col-12 col-md-4">
+                <label class="form-label" for="createInputPrice">Input price</label>
+                <input class="form-control" id="createInputPrice" name="inputPrice" type="number" step="0.00000001" min="0" placeholder="e.g. 0.000001" />
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label" for="createOutputPrice">Output price</label>
+                <input class="form-control" id="createOutputPrice" name="outputPrice" type="number" step="0.00000001" min="0" placeholder="e.g. 0.000002" />
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label" for="createContext">Context</label>
+                <input class="form-control" id="createContext" name="context" type="number" step="1" min="0" placeholder="e.g. 8192" />
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="createStatus">Status <span class="req-asterisk">*</span></label>
+              <select class="form-select" id="createStatus" name="status" required>
+                <option value="draft">Draft</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="paused">Paused</option>
+                <option value="archived">Archived</option>
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary rounded-pill px-4">Create</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="editModal" tabindex="-1" aria-labelledby="editModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="editModalLabel">Edit model</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="editForm">
+          <div class="modal-body">
+            <input type="hidden" id="editId" name="id" />
+            <div class="mb-3">
+              <label class="form-label" for="editName">Name <span class="req-asterisk">*</span></label>
+              <input class="form-control" id="editName" name="name" required />
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="editDescription">Description</label>
+              <textarea class="form-control" id="editDescription" name="description" rows="6" placeholder="Optional description"></textarea>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="editProviderId">Provider <span class="req-asterisk">*</span></label>
+              <select class="form-select" id="editProviderId" name="providerId" required>
+                <option value="">Loading providers...</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="editProviderModelKey">Provider model key <span class="req-asterisk">*</span></label>
+              <input class="form-control" id="editProviderModelKey" name="providerModelKey" required />
+            </div>
+
+            <div class="row g-3">
+              <div class="col-12 col-md-4">
+                <label class="form-label" for="editInputPrice">Input price</label>
+                <input class="form-control" id="editInputPrice" name="inputPrice" type="number" step="0.00000001" min="0" />
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label" for="editOutputPrice">Output price</label>
+                <input class="form-control" id="editOutputPrice" name="outputPrice" type="number" step="0.00000001" min="0" />
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label" for="editContext">Context</label>
+                <input class="form-control" id="editContext" name="context" type="number" step="1" min="0" />
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="editStatus">Status <span class="req-asterisk">*</span></label>
+              <select class="form-select" id="editStatus" name="status" required>
+                <option value="draft">Draft</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="paused">Paused</option>
+                <option value="archived">Archived</option>
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary rounded-pill px-4">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="deleteModalLabel">Delete model</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="deleteId" />
+          <div class="mb-2">Are you sure you want to delete:</div>
+          <div class="fw-semibold" id="deleteName"></div>
+          <div class="muted small mt-2">This action cannot be undone.</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+          <button id="btnConfirmDelete" type="button" class="btn btn-danger rounded-pill px-4">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <script type="module">
+    import '/dashboard/shared/components/dashboard-layout.js';
+    import { apiPost } from '/dashboard/shared/api.js';
+    import { createApiErrorHandlers } from '/dashboard/shared/alerts.js';
+
+    (function () {
+      const { showApiError, clearApiError } = createApiErrorHandlers(document.getElementById('apiError'));
+
+      function escapeHtml(str) {
+        return String(str)
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#039;');
+      }
+
+      function escapeAttr(str) {
+        return escapeHtml(str).replaceAll('`', '');
+      }
+
+      function mapApiModelToUi(m) {
+        if (!m || typeof m !== 'object') return null;
+        return {
+          id: String(m.id || ''),
+          name: String(m.name || ''),
+          description: String(m.description || ''),
+          providerId: String(m.provider_id || ''),
+          providerModelKey: String(m.provider_model_key || ''),
+          inputPrice: String(m.input_price ?? ''),
+          outputPrice: String(m.output_price ?? ''),
+          context: String(m.context ?? ''),
+          status: String(m.status || ''),
+        };
+      }
+
+      function mapApiProviderToUi(p) {
+        if (!p || typeof p !== 'object') return null;
+        return {
+          id: String(p.id || ''),
+          name: String(p.name || ''),
+        };
+      }
+
+      let modelsCache = [];
+      let providersCache = [];
+      let filteredModels = [];
+      let currentSort = { field: null, direction: 'asc' };
+
+      function getProviderName(providerID) {
+        if (!providerID) return '';
+        const p = providersCache.find((x) => x.id === providerID);
+        if (p && p.name) return p.name;
+        return providerID;
+      }
+
+      function fillProviderSelect(selectEl, selectedValue) {
+        if (!selectEl) return;
+        const selected = String(selectedValue || '');
+
+        selectEl.innerHTML = '';
+
+        if (!providersCache || providersCache.length === 0) {
+          const opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'No providers found. Create a provider first.';
+          selectEl.appendChild(opt);
+          selectEl.disabled = true;
+          return;
+        }
+
+        selectEl.disabled = false;
+
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = 'Select provider...';
+        placeholder.disabled = true;
+        placeholder.selected = selected === '';
+        selectEl.appendChild(placeholder);
+
+        for (const p of providersCache) {
+          const opt = document.createElement('option');
+          opt.value = p.id;
+          opt.textContent = p.name || p.id;
+          if (p.id === selected) {
+            opt.selected = true;
+          }
+          selectEl.appendChild(opt);
+        }
+
+        if (selected !== '' && !providersCache.some((p) => p.id === selected)) {
+          const opt = document.createElement('option');
+          opt.value = selected;
+          opt.textContent = selected;
+          opt.selected = true;
+          selectEl.appendChild(opt);
+        }
+      }
+
+      async function loadProviders() {
+        try {
+          const json = await apiPost('/api/provider-list', {}, { clearError: clearApiError });
+          const items = Array.isArray(json?.data?.items) ? json.data.items : [];
+          providersCache = items.map(mapApiProviderToUi).filter(Boolean);
+        } catch (err) {
+          providersCache = [];
+        }
+
+        fillProviderSelect(document.getElementById('createProviderId'), document.getElementById('createProviderId')?.value);
+        fillProviderSelect(document.getElementById('editProviderId'), document.getElementById('editProviderId')?.value);
+      }
+
+      function applyFiltersAndSort() {
+        const searchFilter = document.getElementById('searchInput').value.toLowerCase().trim();
+        
+        // Apply filters
+        filteredModels = modelsCache.filter(model => {
+          if (!searchFilter) return true;
+          
+          const nameMatch = model.name.toLowerCase().includes(searchFilter);
+          const descriptionMatch = model.description.toLowerCase().includes(searchFilter);
+          const keyMatch = model.providerModelKey.toLowerCase().includes(searchFilter);
+          return nameMatch || descriptionMatch || keyMatch;
+        });
+        
+        // Update count display
+        const countElement = document.getElementById('modelCount');
+        if (countElement) {
+          const totalCount = modelsCache.length;
+          const filteredCount = filteredModels.length;
+          if (searchFilter) {
+            countElement.textContent = `(${filteredCount} of ${totalCount})`;
+          } else {
+            countElement.textContent = `(${totalCount})`;
+          }
+        }
+        
+        // Apply sorting
+        if (currentSort.field) {
+          filteredModels.sort((a, b) => {
+            let aVal = a[currentSort.field];
+            let bVal = b[currentSort.field];
+            
+            // Convert to numbers for price fields
+            if (currentSort.field === 'inputPrice' || currentSort.field === 'outputPrice') {
+              aVal = parseFloat(aVal) || 0;
+              bVal = parseFloat(bVal) || 0;
+            } else {
+              aVal = String(aVal || '').toLowerCase();
+              bVal = String(bVal || '').toLowerCase();
+            }
+            
+            if (aVal < bVal) return currentSort.direction === 'asc' ? -1 : 1;
+            if (aVal > bVal) return currentSort.direction === 'asc' ? 1 : -1;
+            return 0;
+          });
+        }
+      }
+      
+      function updateSortIndicators() {
+        // Clear all indicators
+        document.querySelectorAll('.sort-indicator').forEach(indicator => {
+          indicator.className = 'sort-indicator';
+        });
+        
+        // Set current sort indicator
+        if (currentSort.field) {
+          const currentHeader = document.querySelector(`[data-sort="${currentSort.field}"] .sort-indicator`);
+          if (currentHeader) {
+            currentHeader.className = `sort-indicator ${currentSort.direction}`;
+          }
+        }
+      }
+      
+      function handleSort(field) {
+        if (currentSort.field === field) {
+          // Toggle direction if same field
+          currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
+        } else {
+          // New field, default to asc
+          currentSort.field = field;
+          currentSort.direction = 'asc';
+        }
+        
+        updateSortIndicators();
+        applyFiltersAndSort();
+        render();
+      }
+      
+      async function refresh() {
+        const tbody = document.getElementById('modelsTbody');
+        const emptyState = document.getElementById('emptyState');
+        const loadingState = document.getElementById('loadingState');
+        tbody.innerHTML = '';
+        emptyState.style.display = 'none';
+        loadingState.style.display = 'block';
+
+        try {
+          const json = await apiPost('/api/model-list', {}, { clearError: clearApiError });
+          const items = Array.isArray(json?.data?.items) ? json.data.items : [];
+          modelsCache = items.map(mapApiModelToUi).filter(Boolean);
+        } catch (err) {
+          showApiError(err instanceof Error ? err.message : String(err));
+          modelsCache = [];
+        }
+
+        loadingState.style.display = 'none';
+        applyFiltersAndSort();
+        render();
+      }
+
+      function render() {
+        const tbody = document.getElementById('modelsTbody');
+        const emptyState = document.getElementById('emptyState');
+
+        tbody.innerHTML = '';
+
+        if (filteredModels.length === 0) {
+          emptyState.style.display = 'block';
+          return;
+        }
+
+        emptyState.style.display = 'none';
+
+        for (const m of filteredModels) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>
+              <div class="fw-semibold">${escapeHtml(m.name || '')}</div>
+              <div class="muted small desc-clamp" title="${escapeAttr(m.description || '')}">${escapeHtml(m.description || '')}</div>
+            </td>
+            <td><code>${escapeHtml(getProviderName(m.providerId || ''))}</code></td>
+            <td><code>${escapeHtml(m.providerModelKey || '')}</code></td>
+            <td class="text-end"><code>${escapeHtml(formatCurrency(m.inputPrice))}</code></td>
+            <td class="text-end"><code>${escapeHtml(formatCurrency(m.outputPrice))}</code></td>
+            <td class="text-end"><code>${escapeHtml(formatNumeric(m.context, { maximumFractionDigits: 0 }))}</code></td>
+            <td><span class="badge rounded-pill badge-soft">${escapeHtml(m.status || '')}</span></td>
+            <td class="text-end">
+              <div class="d-inline-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" data-action="edit" data-id="${escapeAttr(m.id)}">Edit</button>
+                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" data-action="delete" data-id="${escapeAttr(m.id)}">Delete</button>
+              </div>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        }
+      }
+
+      function formatNumeric(value, options) {
+        const s = String(value ?? '').trim();
+        if (s === '') return '';
+
+        const n = Number(s);
+        if (!Number.isFinite(n)) return s;
+
+        const opts = options || {};
+        return n.toLocaleString('en-US', opts);
+      }
+
+      function formatCurrency(value) {
+        const s = String(value ?? '').trim();
+        if (s === '') return '';
+
+        const n = Number(s);
+        if (!Number.isFinite(n)) return s;
+
+        return n.toLocaleString('en-US', {
+          style: 'currency',
+          currency: 'USD',
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
+      }
+
+      function toNullableNumber(str) {
+        const s = String(str || '').trim();
+        if (s === '') return null;
+        const n = Number(s);
+        return Number.isFinite(n) ? n : null;
+      }
+
+      function toNullableInt(str) {
+        const s = String(str || '').trim();
+        if (s === '') return null;
+        const n = Number.parseInt(s, 10);
+        return Number.isFinite(n) ? n : null;
+      }
+
+      function findById(models, id) {
+        return models.find((m) => m.id === id) || null;
+      }
+
+      const createForm = document.getElementById('createForm');
+      const editForm = document.getElementById('editForm');
+      const tbody = document.getElementById('modelsTbody');
+      const btnConfirmDelete = document.getElementById('btnConfirmDelete');
+
+      createForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const fd = new FormData(createForm);
+
+        const payload = {
+          name: String(fd.get('name') || '').trim(),
+          description: String(fd.get('description') || '').trim(),
+          provider_id: String(fd.get('providerId') || '').trim(),
+          provider_model_key: String(fd.get('providerModelKey') || '').trim(),
+          input_price: toNullableNumber(fd.get('inputPrice')),
+          output_price: toNullableNumber(fd.get('outputPrice')),
+          context: toNullableInt(fd.get('context')),
+          status: String(fd.get('status') || '').trim(),
+        };
+
+        try {
+          await apiPost('/api/model-create', payload, { clearError: clearApiError });
+        } catch (err) {
+          showApiError(err instanceof Error ? err.message : String(err));
+          return;
+        }
+
+        createForm.reset();
+        bootstrap.Modal.getInstance(document.getElementById('createModal')).hide();
+        await refresh();
+      });
+
+      tbody.addEventListener('click', function (e) {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        if (!action || !id) return;
+
+        const m = findById(modelsCache, id);
+        if (!m) return;
+
+        if (action === 'edit') {
+          document.getElementById('editId').value = m.id;
+          document.getElementById('editName').value = m.name || '';
+          document.getElementById('editDescription').value = m.description || '';
+          fillProviderSelect(document.getElementById('editProviderId'), m.providerId || '');
+          document.getElementById('editProviderModelKey').value = m.providerModelKey || '';
+          document.getElementById('editInputPrice').value = m.inputPrice || '';
+          document.getElementById('editOutputPrice').value = m.outputPrice || '';
+          document.getElementById('editContext').value = m.context || '';
+          document.getElementById('editStatus').value = m.status || 'draft';
+          new bootstrap.Modal(document.getElementById('editModal')).show();
+          return;
+        }
+
+        if (action === 'delete') {
+          document.getElementById('deleteId').value = m.id;
+          document.getElementById('deleteName').textContent = m.name || '';
+          new bootstrap.Modal(document.getElementById('deleteModal')).show();
+        }
+      });
+
+      editForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+
+        const id = document.getElementById('editId').value;
+        const m = findById(modelsCache, id);
+        if (!m) return;
+
+        const fd = new FormData(editForm);
+
+        const payload = {
+          id,
+          name: String(fd.get('name') || '').trim(),
+          description: String(fd.get('description') || '').trim(),
+          provider_id: String(fd.get('providerId') || '').trim(),
+          provider_model_key: String(fd.get('providerModelKey') || '').trim(),
+          input_price: toNullableNumber(fd.get('inputPrice')),
+          output_price: toNullableNumber(fd.get('outputPrice')),
+          context: toNullableInt(fd.get('context')),
+          status: String(fd.get('status') || '').trim(),
+        };
+
+        try {
+          await apiPost('/api/model-update', payload, { clearError: clearApiError });
+        } catch (err) {
+          showApiError(err instanceof Error ? err.message : String(err));
+          return;
+        }
+
+        bootstrap.Modal.getInstance(document.getElementById('editModal')).hide();
+        await refresh();
+      });
+
+      btnConfirmDelete.addEventListener('click', async function () {
+        const id = document.getElementById('deleteId').value;
+        try {
+          await apiPost('/api/model-soft-delete', { id }, { clearError: clearApiError });
+        } catch (err) {
+          showApiError(err instanceof Error ? err.message : String(err));
+          return;
+        }
+        bootstrap.Modal.getInstance(document.getElementById('deleteModal')).hide();
+        await refresh();
+      });
+
+      document.getElementById('createModal').addEventListener('shown.bs.modal', function () {
+        fillProviderSelect(document.getElementById('createProviderId'), document.getElementById('createProviderId')?.value);
+        document.getElementById('createName').focus();
+      });
+
+      // Add event listener for search
+      document.getElementById('searchInput').addEventListener('input', function () {
+        applyFiltersAndSort();
+        render();
+      });
+      
+      // Add event listeners for sorting
+      document.querySelectorAll('.sortable').forEach(header => {
+        header.addEventListener('click', function () {
+          const sortField = this.getAttribute('data-sort');
+          handleSort(sortField);
+        });
+      });
+
+      (async function init() {
+        await loadProviders();
+        await refresh();
+      })();
+    })();
+  </script>
+</body>
+</html>

@@ -75,6 +75,13 @@ Define the standard process for creating, assigning, and tracking tasks for AI e
 - Ensures focus on high-priority work
 - Maintains quality standards
 
+## Subagent Orchestration
+
+When MD uses subagents to execute employee tasks:
+- Treat concurrent subagents as occupying the assigned employee's workload slots; do not exceed 1-2 in-progress tasks per employee.
+- Give each concurrent subagent disjoint file ownership and explicit scope boundaries so parallel work cannot collide.
+- MD centralizes task movement and `ai/tasks/index.html` updates; subagents may fill only their own task Evidence section unless MD explicitly delegates otherwise. This prevents concurrent index corruption.
+
 ## Standing Directives
 
 ### What is a Standing Directive?

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task: T03 Port MCP HTTP Client</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Task: T03 Port MCP HTTP Client</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_t03_port_mcp_http_client</dd>
+  <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">DEV</dd>
+  <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">High</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Completed</span></dd>
+  <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-03</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-05</dd>
+</dl>
+
+<h2>Description</h2>
+<p>Port the v1 JSON-RPC-over-HTTP MCP client into main's empty <code>internal/mcpclient</code> package, preserving behavior while making it testable and safe for use by MCP API endpoints and chat completion.</p>
+
+<h2>Requirements</h2>
+<ol>
+  <li>Port <code>Tool</code>, <code>ListToolsResult</code>, <code>CallToolResult</code>, and <code>HttpClient</code> behavior from v1.</li>
+  <li>Implement JSON-RPC 2.0 <code>tools/list</code> and <code>tools/call</code> over HTTP POST.</li>
+  <li>Support context cancellation, configurable timeout, custom headers, tool input schemas as raw JSON, tool-call arguments as raw JSON, content arrays, and <code>isError</code>.</li>
+  <li>Trim and validate base URLs and tool names. Return clear errors for empty values, malformed responses, JSON-RPC errors, transport errors, and invalid result payloads.</li>
+  <li>Do not log Authorization headers, API keys, or other secret header values.</li>
+  <li>Use <code>httptest.Server</code> based table-driven tests; no external MCP server may be required.</li>
+  <li>Keep the client independent from the app and agentstore so it remains easy to reuse in the future agent harness.</li>
+</ol>
+
+<h2>Acceptance Criteria</h2>
+<ul class="list-unstyled">
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>internal/mcpclient</code> contains the implemented client and tests.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>go test ./internal/mcpclient</code> passes.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Tests verify exact JSON-RPC method names, request IDs, content type, custom headers, and request body shape.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Tests cover successful tool listing, successful tool call, JSON-RPC error response, malformed JSON, empty base URL, empty tool name, and context cancellation/timeout behavior.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">No secret header values are written to logs or test output.</label></li>
+</ul>
+
+<h2>Dependencies</h2>
+<ul>
+  <li>Decision: <a href="../../decisions/2026_12_03_port_swiftai_v1_to_main.html">Port SwiftAI v1 Product Code to Main</a></li>
+  <li>No agentstore dependency.</li>
+</ul>
+
+<h2>Notes</h2>
+<p>This task can run in parallel with T01/T02. The v1 reference is <code>internal/mcpclient/http_client.go</code> and its test.</p>
+
+<h2>Evidence</h2>
+<p>Implemented by DEV on 2026-12-03. Files changed: <code>internal/mcpclient/http_client.go</code> (new), <code>internal/mcpclient/http_client_test.go</code> (new). No other files touched.</p>
+<ul>
+  <li>Ported <code>Tool</code>, <code>ListToolsResult</code>, <code>CallToolResult</code>, <code>HttpClient</code> from v1 branch <code>v1-static-frontend-cleanlit</code>, adapted with: shared <code>do</code> helper, prefixed/wrapped error messages (no secret header values), JSON-RPC error type including code, non-2xx HTTP status check, missing-result check, 16 MiB response size cap. Behavior otherwise preserved: JSON-RPC 2.0, POST, ID "1", methods <code>tools/list</code>/<code>tools/call</code>, raw JSON input schemas and arguments, content arrays, <code>isError</code>, custom headers, context cancellation, configurable timeout with 20s default.</li>
+  <li>Table-driven <code>httptest.Server</code> tests cover: success paths, exact method names / request ID "1" / jsonrpc "2.0" / content type / custom headers / request body shape, JSON-RPC error, malformed JSON, missing result, invalid result payload, HTTP 500, empty base URL, empty tool name, transport error, context cancellation, timeout, nil arguments omitted, isError preserved, and secret header value absence in all error messages.</li>
+  <li><code>go test -count=1 ./internal/mcpclient</code> → <code>ok project/internal/mcpclient 2.691s</code> (all 3 test funcs, 18 subtests PASS; count corrected during REV).</li>
+  <li><code>go vet ./internal/mcpclient</code> → clean; <code>gofmt -l internal/mcpclient</code> → no output.</li>
+  <li>No external MCP server contacted; all tests use <code>httptest.Server</code> or unreachable loopback address.</li>
+  <li>Deviation note: no helpers outside <code>internal/mcpclient</code> were needed; package has zero dependencies beyond the standard library.</li>
+</ul>
+
+<h2>Review Feedback</h2>
+<p><strong>REV verdict: PASS WITH NOTES — approved for completion.</strong> Independently reran tests, race checks, vet, formatting, import review, and v1 behavioral comparison. No blockers.</p>
+<ul>
+  <li><code>go test -count=1 ./internal/mcpclient</code>, coverage, and race-enabled tests passed; coverage 89.8%.</li>
+  <li>JSON-RPC request shape, context/timeout behavior, error propagation, raw JSON handling, custom headers, content arrays, and <code>isError</code> semantics verified.</li>
+  <li>No production logging and no secret header values in error paths.</li>
+  <li>Non-blocking hardening notes for later: strict JSON-RPC response version/ID validation remains lax; a few tests use <code>t.Fatalf</code> inside httptest handler goroutines; fixed loopback port transport test could be more deterministic.</li>
+  <li>Documented safety-positive adaptations are accepted: prefixed errors, non-2xx rejection, and 16 MiB response cap.</li>
+</ul>
+</main>
+</body>
+</html>

@@ -33,7 +33,7 @@ func MigrateAll(app app.AppInterface) error {
 		return fmt.Errorf("failed to add store migrations: %w", err)
 	}
 
-	sqlMigrations, err := getSQLMigrations()
+	sqlMigrations, err := getSQLMigrations(app)
 	if err != nil {
 		return err
 	}
@@ -48,6 +48,9 @@ func MigrateAll(app app.AppInterface) error {
 func getStoreMigrations(cfg config.ConfigInterface, reg app.AppInterface) []migrator.MigrationInterface {
 	migrations := []migrator.MigrationInterface{}
 
+	if cfg.GetAgentStoreUsed() {
+		migrations = append(migrations, &StoreAgentMigrate{app: reg})
+	}
 	if cfg.GetAuditStoreUsed() {
 		migrations = append(migrations, &StoreAuditMigrate{app: reg})
 	}
@@ -114,9 +117,12 @@ func getStoreMigrations(cfg config.ConfigInterface, reg app.AppInterface) []migr
 	return migrations
 }
 
-// getSQLMigrations returns custom SQL migrations.
-func getSQLMigrations() ([]migrator.MigrationInterface, error) {
+// getSQLMigrations returns custom SQL migrations. The app is passed explicitly
+// because migrations such as SwiftaiLegacyTablesMigrate need database access
+// beyond what the migrator injects.
+func getSQLMigrations(reg app.AppInterface) ([]migrator.MigrationInterface, error) {
 	migrations := []migrator.MigrationInterface{
+		&SwiftaiLegacyTablesMigrate{app: reg},
 		// &TableCustomCreate{},
 		// &TableTapMessagesCreate{},
 		// &TablePointersCreate{},

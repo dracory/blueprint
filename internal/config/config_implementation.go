@@ -113,6 +113,7 @@ type configImplementation struct {
 	appMaintenanceFilePath string
 
 	// Store flags
+	agentStoreUsed        bool
 	auditStoreUsed        bool
 	blogStoreUsed         bool
 	chatStoreUsed         bool
@@ -1031,6 +1032,7 @@ func (c *configImplementation) GetIndexNowKey() string {
 // ============================================================================
 
 func (c *configImplementation) setStoresConfig(s storesSettings) {
+	c.agentStoreUsed = agentStoreUsed
 	c.auditStoreUsed = auditStoreUsed
 	c.blogStoreUsed = blogStoreUsed
 	c.cacheStoreUsed = cacheStoreUsed
@@ -1054,6 +1056,15 @@ func (c *configImplementation) setStoresConfig(s storesSettings) {
 	c.userStoreVaultEnabled = userStoreVaultEnabled
 	c.vaultStoreUsed = vaultStoreUsed
 	c.vaultStoreKey = s.vaultStoreKey
+}
+
+// Agent Store
+func (c *configImplementation) SetAgentStoreUsed(v bool) {
+	c.agentStoreUsed = v
+}
+
+func (c *configImplementation) GetAgentStoreUsed() bool {
+	return c.agentStoreUsed
 }
 
 // Audit Store

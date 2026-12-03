@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	apppkg "project/internal/app"
 	"project/internal/config"
 	"project/internal/testutils"
 
@@ -278,5 +279,136 @@ func TestAPIAuthMiddleware_RememberSessionRejected(t *testing.T) {
 	expected := api.Error("Invalid or expired token").ToString()
 	if res.Body.String() != expected {
 		t.Errorf("Expected body '%s', got '%s'", expected, res.Body.String())
+	}
+}
+
+func TestAPIAuthMiddleware_DisabledStoresRejected(t *testing.T) {
+	tests := []struct {
+		name            string
+		configure       func(application apppkg.AppInterface)
+		expectedMessage string
+	}{
+		{
+			name: "session store disabled",
+			configure: func(application apppkg.AppInterface) {
+				application.SetSessionStore(nil)
+			},
+			expectedMessage: "session store is required",
+		},
+		{
+			name: "user store disabled",
+			configure: func(application apppkg.AppInterface) {
+				application.SetUserStore(nil)
+			},
+			expectedMessage: "user store is required",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			app := testutils.Setup(
+				testutils.WithSessionStore(true),
+				testutils.WithUserStore(true),
+			)
+			tc.configure(app)
+
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req.Header.Set("Authorization", "token")
+			res := httptest.NewRecorder()
+			nextCalled := false
+
+			NewAPIAuthMiddleware(app).GetHandler()(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				nextCalled = true
+			})).ServeHTTP(res, req)
+
+			if nextCalled {
+				t.Error("next handler should not be called when a required store is disabled")
+			}
+			expected := api.Error(tc.expectedMessage).ToString()
+			if res.Body.String() != expected {
+				t.Errorf("body = %q, want %q", res.Body.String(), expected)
+			}
+		})
+	}
+}
+
+func TestAPIAuthMiddleware_AuthorizationTokenForms(t *testing.T) {
+	tests := []struct {
+		name          string
+		authorization func(token string) string
+		wantAllowed   bool
+	}{
+		{
+			name: "raw token accepted",
+			authorization: func(token string) string {
+				return token
+			},
+			wantAllowed: true,
+		},
+		{
+			name: "bearer token accepted",
+			authorization: func(token string) string {
+				return "Bearer " + token
+			},
+			wantAllowed: true,
+		},
+		{
+			name: "lowercase bearer scheme accepted",
+			authorization: func(token string) string {
+				return "bearer " + token
+			},
+			wantAllowed: true,
+		},
+		{
+			name: "bearer token with surrounding whitespace accepted",
+			authorization: func(token string) string {
+				return "  Bearer   " + token + "  "
+			},
+			wantAllowed: true,
+		},
+		{
+			name: "empty bearer token rejected",
+			authorization: func(token string) string {
+				return "Bearer "
+			},
+			wantAllowed: false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			app := testutils.Setup(
+				testutils.WithSessionStore(true),
+				testutils.WithUserStore(true),
+			)
+
+			user, err := testutils.SeedUser(app.GetUserStore(), test.USER_01)
+			if err != nil {
+				t.Fatalf("failed to seed user: %v", err)
+			}
+			session, err := testutils.SeedSession(
+				app.GetSessionStore(),
+				httptest.NewRequest(http.MethodGet, "/", nil),
+				user,
+				3600,
+			)
+			if err != nil {
+				t.Fatalf("failed to seed session: %v", err)
+			}
+
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req.Header.Set("Authorization", tc.authorization(session.GetKey()))
+			res := httptest.NewRecorder()
+			nextCalled := false
+
+			NewAPIAuthMiddleware(app).GetHandler()(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				nextCalled = true
+				w.WriteHeader(http.StatusOK)
+			})).ServeHTTP(res, req)
+
+			if nextCalled != tc.wantAllowed {
+				t.Errorf("next called = %v, want %v; body %s", nextCalled, tc.wantAllowed, res.Body.String())
+			}
+		})
 	}
 }

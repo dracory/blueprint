@@ -3,6 +3,7 @@ package routes
 import (
 	"project/internal/app"
 	"project/internal/controllers/admin"
+	"project/internal/controllers/api"
 	"project/internal/controllers/auth"
 	"project/internal/controllers/liveflux"
 	"project/internal/controllers/shared"
@@ -17,6 +18,7 @@ import (
 func routes(app app.AppInterface) []rtr.RouteInterface {
 	routes := []rtr.RouteInterface{}
 
+	routes = append(routes, api.Routes(app)...)
 	routes = append(routes, admin.Routes(app)...)
 	routes = append(routes, auth.Routes(app)...)
 	routes = append(routes, liveflux.Routes(app)...)

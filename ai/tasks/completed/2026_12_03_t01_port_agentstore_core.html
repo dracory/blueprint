@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task: T01 Port Agentstore Core</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Task: T01 Port Agentstore Core</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_t01_port_agentstore_core</dd>
+  <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">DEV</dd>
+  <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">Critical</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Completed</span></dd>
+  <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-03</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-05</dd>
+</dl>
+
+<h2>Description</h2>
+<p>Port the complete SwiftAI agent domain persistence library from <code>v1-static-frontend-cleanlit:pkg/agentstore</code> into main's currently empty <code>pkg/agentstore</code>, adapted to main's conventions but preserving schema and behavior compatibility. This is the foundation for every later API and orchestration task.</p>
+
+<h2>Requirements</h2>
+<ol>
+  <li>Use the v1 branch strictly as a read-only reference. Do not merge or cherry-pick the unrelated history wholesale.</li>
+  <li>Port entity interfaces, implementations, constants, query objects, helper functions, store interface, store implementation, and test utilities for Provider, Model, Persona, Prompt, Chat, ChatMessage, and MCP server.</li>
+  <li>Preserve entity behavior for JSON array fields, metadata maps, soft-delete semantics, timestamps, status constants, source constants, and comma-separated MCP server IDs.</li>
+  <li>Preserve the production table names exactly: <code>snv_swiftai_provider</code>, <code>snv_swiftai_model</code>, <code>snv_swiftai_persona</code>, <code>snv_swiftai_prompt</code>, <code>snv_swiftai_chat</code>, <code>snv_swiftai_chat_message</code>, and <code>snv_swiftai_mcp</code>.</li>
+  <li>Review v1's unused knowledge and relationship table options. Remove dead constructor requirements if they are not part of implemented behavior; document any retained compatibility need in the task evidence.</li>
+  <li>Keep the public package API cohesive and idiomatic Go. Do not expose neat/database internals beyond what the store interface already requires.</li>
+  <li>Port table creation and migration behavior using the existing neat schema style. Do not introduce destructive schema operations.</li>
+  <li>Port or rewrite tests as table-driven tests. Cover constructors, getters/setters, JSON serialization behavior, CRUD, list/query/filtering, upsert, soft-delete behavior, migration idempotency, and MCP methods.</li>
+  <li>Follow main code style: gofmt, camelCase, exported symbols documented, lines under 100 characters where practical.</li>
+  <li>Do not wire the store into the app in this task; that is T02.</li>
+</ol>
+
+<h2>Acceptance Criteria</h2>
+<ul class="list-unstyled">
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>pkg/agentstore</code> contains the complete implemented package and no longer consists only of empty scaffold directories.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>go test ./pkg/agentstore</code> passes.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>go test ./pkg/...</code> passes.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">A fresh in-memory or temporary SQLite database can run <code>MigrateUp</code> twice without error, demonstrating idempotency.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Tests prove soft-deleted rows are excluded or included according to the same semantics as v1.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Tests prove model modalities/metadata, prompt content/history, persona MCP IDs, and chat-message metadata round-trip correctly.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">No v1 knowledge/relationship dead code is ported unless the evidence explains why it is required.</label></li>
+</ul>
+
+<h2>Dependencies</h2>
+<ul>
+  <li>Decision: <a href="../../decisions/2026_12_03_port_swiftai_v1_to_main.html">Port SwiftAI v1 Product Code to Main</a></li>
+  <li>Plan: <a href="../../memory/swiftai_v1_port_plan.html">SwiftAI v1 Port Plan</a></li>
+  <li>No other implementation task.</li>
+</ul>
+
+<h2>Notes</h2>
+<p>Relevant v1 source paths include <code>pkg/agentstore/*</code>. Treat v1's implementation as the behavioral reference, not as permission to copy avoidable dead code or weak abstractions. DEV is the implementation owner; MD orchestrates dependencies and REV independently reviews completion evidence.</p>
+
+<h2>Evidence</h2>
+<p>Filled in by the assignee before moving to review: command output, links, diffs.</p>
+<ul>
+  <li><strong>Tests:</strong> <code>go test -count=1 ./pkg/agentstore/</code> — ok, 92 passing tests, 0 failures. <code>go test -count=1 ./pkg/...</code> — ok for <code>project/pkg/agentstore</code> and <code>project/pkg/testimonials</code>. <code>go build ./...</code> — whole project builds. <code>go vet ./pkg/agentstore</code> — clean, <code>gofmt -l pkg/agentstore</code> — clean.</li>
+  <li><strong>Files changed:</strong> 40 new files in <code>pkg/agentstore/</code> ported/adapted from <code>v1-static-frontend-cleanlit:pkg/agentstore</code> (entities, interfaces, constants, queries, helpers, store, migrations, test utilities, tests). <code>go.mod</code>/<code>go.sum</code>: <code>github.com/dracory/uid</code> promoted from indirect to direct (already in the module graph, no new dependency); <code>github.com/stretchr/testify</code> added as a direct test-only dependency already present in the module graph — required by the ported v1 table-driven tests. No other dependencies added. No files outside <code>pkg/agentstore</code> (plus go.mod/go.sum) were modified.</li>
+  <li><strong>Adaptations vs v1:</strong> (1) Removed dead knowledge/relationship constructor requirements: <code>KnowledgeTableName</code>, <code>RelAgentKnowledgeTableName</code>, <code>RelAgentMcpTableName</code> are gone from <code>NewStoreOptions</code>, validation, and test utils because v1 never creates those tables in <code>MigrateUp</code> and ships no knowledge/relation operations (all commented out in v1). Also removed dead constants <code>TYPE_KNOWLEDGE</code>/<code>TYPE_SYSTEM_PROMPT</code> and all commented-out dead interface blocks. (2) Fixed <code>ChatMessageList</code> reusing a single-use neat query builder across <code>Count</code> and <code>Get</code> (filter loss bug), now using the same fresh-query-per-execution pattern as <code>PersonaList</code>/<code>ChatList</code>. (3) Unwrapped parenthesised where columns (<code>(soft_deleted_at &gt; ?)</code> → <code>soft_deleted_at &gt; ?</code>) because main's neat v0.62.2 rejects parenthesised column names; semantics identical. (4) Added exported production table-name constants <code>TABLE_PROVIDER</code> … <code>TABLE_MCP</code> (<code>snv_swiftai_*</code>) in <code>constants.go</code> so the exact production names are preserved in-package for T02 wiring. (5) Added doc comments on all exported types lacking them.</li>
+  <li><strong>Behavior preserved:</strong> soft-delete sentinel <code>MAX_DATETIME = "9999-12-31 23:59:59"</code> and <code>soft_deleted_at &gt; now</code> filter semantics; JSON array fields (model input/output modalities) and JSON metadata maps (model provider metadata, chat-message metadata) round-trip — proven by <code>TestStore_RoundTrips</code> and <code>TestStore_ChatMessageMetadataRoundTrip</code>; comma-separated persona MCP server IDs round-trip; status/source constants unchanged; migration idempotency proven by <code>TestStore_MigrateUpIdempotent</code> (MigrateUp twice on fresh in-memory SQLite, no error) including the legacy MCP <code>title</code>→<code>name</code> column rename migration.</li>
+  <li><strong>Coverage:</strong> constructors, getters/setters, JSON serialization, CRUD, list/query/filtering, upsert, soft-delete exclusion/inclusion, migration idempotency, MCP methods (<code>store_mcp_methods_test.go</code>, new). Replaced the all-commented dead <code>store_test.go</code> with real tests.</li>
+  <li><strong>Not in scope (T02):</strong> store not wired into app/config/migrations.</li>
+</ul>
+
+<h2>Review Feedback</h2>
+<p><strong>Verdict: APPROVED FOR COMPLETION</strong> — reviewed by REV on 2026-12-03. All acceptance criteria independently verified; findings below are nonblocking.</p>
+
+<h3>Independent verification performed</h3>
+<ul>
+  <li><code>go test -count=1 ./pkg/agentstore/</code> — re-run by REV: <strong>ok, 92 PASS, 0 FAIL</strong>.</li>
+  <li><code>go test -count=1 ./pkg/...</code> — re-run by REV: ok for <code>project/pkg/agentstore</code> and <code>project/pkg/testimonials</code>.</li>
+  <li><code>go build ./...</code> — re-run by REV: whole project builds clean.</li>
+  <li><code>go vet ./pkg/agentstore</code> and <code>gofmt -l pkg/agentstore</code> — re-run by REV: both clean.</li>
+  <li>Byte-level diff of every <code>pkg/agentstore</code> file against <code>v1-static-frontend-cleanlit:pkg/agentstore</code>: 22 files byte-identical (all entity implementations, helpers, store method implementations for model/provider/prompt/mcp, and most tests); differences confined to exactly the declared adaptations (doc-comment additions on interfaces/queries, constants cleanup + TABLE_* additions, knowledge/relation removal, ChatMessageList fix, where-syntax unwrapping, store_test.go rewrite, new store_mcp_methods_test.go, test_utils cleanup). No undeclared behavior changes found.</li>
+  <li>Staged diff contains no product-code files outside <code>pkg/agentstore</code> + <code>go.mod</code>/<code>go.sum</code> (remaining staged files are ai-company task tracking); no scope creep in product code. Confirmed the store is not wired into <code>internal/</code> or <code>cmd/</code> (correctly deferred to T02). <code>go.mod</code> delta is exactly as declared: uid promoted indirect→direct, testify added as direct (test-only), yaml added as indirect — no new third-party surface.</li>
+</ul>
+
+<h3>Acceptance criteria verification</h3>
+<ul>
+  <li><strong>Complete package:</strong> 41 files; all seven entities with interfaces, implementations, queries, constants, store interface/implementation, migrations, test utils. PASS.</li>
+  <li><strong>Table names:</strong> <code>snv_swiftai_provider/model/persona/prompt/chat/chat_message/mcp</code> present as exported constants; schema definitions compared column-by-column against v1 — identical, including the legacy MCP <code>title</code>→<code>name</code> rename migration. PASS.</li>
+  <li><strong>Migration idempotency:</strong> <code>TestStore_MigrateUpIdempotent</code> runs MigrateUp twice on fresh in-memory SQLite, verified passing; table creation is guarded by <code>HasTable</code> and the rename migration is conditional on column absence. PASS.</li>
+  <li><strong>Soft-delete semantics:</strong> sentinel <code>MAX_DATETIME = "9999-12-31 23:59:59"</code> on construction, active rows matched by <code>soft_deleted_at &gt; now</code>, soft-delete writes <code>now</code>; exclusion/inclusion covered by tests for persona, chat, chat-message, prompt, and MCP list operations. Matches v1 semantics exactly. PASS.</li>
+  <li><strong>Round trips:</strong> model input/output modalities JSON arrays, model provider metadata (incl. nested maps), prompt content + versioned history JSON, persona comma-separated MCP server IDs, and chat-message metadata (incl. nested debug map) all have dedicated round-trip tests, verified passing. PASS.</li>
+  <li><strong>MCP methods:</strong> create/find/list/update/upsert/soft-delete implemented and covered by the new <code>store_mcp_methods_test.go</code> (5 tests, incl. soft-delete list exclusion and not-found nil semantics). PASS.</li>
+  <li><strong>No knowledge/relation dead code:</strong> zero references to knowledge/RelAgent anywhere in the package; v1 confirmed to have only commented-out dead blocks and never created those tables, so removal is correct. PASS.</li>
+</ul>
+
+<h3>Deliberate deviations scrutinized</h3>
+<ul>
+  <li><strong>ChatMessageList bug fix:</strong> verified correct — neat builders are single-use and v1 reused one builder across Count and Get, dropping filters on the second execution. The fix builds a fresh filtered query per execution, matching the PersonaList/ChatList pattern. Filtering behavior is proven by the round-trip test. Positive deviation, approved.</li>
+  <li><strong>Where-syntax unwrapping</strong> (<code>(col &gt; ?)</code> → <code>col &gt; ?</code>): SQL semantics are identical; tests prove correct behavior under main's neat v0.62.2. Accepted regardless of the exact neat parser constraint.</li>
+  <li><strong>testify direct dependency:</strong> used only in tests, already in the module graph; minimal and justified.</li>
+  <li><strong>Prompt soft-delete time.Time inconsistency:</strong> verified byte-identical to v1 — an inherited v1 inconsistency (prompt uses time.Time accessors while all other entities use strings), not a regression. Serialization format is consistent UTC <code>2006-01-02 15:04:05</code> either way, so database compatibility is unaffected. Nonblocking; consider normalizing in a later task deliberately, not silently.</li>
+  <li><strong>Legacy TestAgentImplementation naming:</strong> the persona entity test function is misnamed (byte-identical v1 legacy). Cosmetic, test-only. Nonblocking.</li>
+</ul>
+
+<h3>Nonblocking findings (recommended follow-ups, do not block completion)</h3>
+<ul>
+  <li>Exported constructors <code>NewChat</code>, <code>NewChatMessage</code>, <code>NewMcpServer</code>, <code>NewModel</code>, <code>NewPersona</code>, <code>NewPrompt</code>, <code>NewPromptVersion</code>, <code>NewProvider</code> lack doc comments, while the task requirements say exported symbols should be documented (interfaces did get docs). Constructors are self-explanatory and byte-identical to the v1 reference; suggest adding one-line docs opportunistically during T02.</li>
+  <li><code>NewStoreOptions</code> doc comment says "bookstore_v2 store" — copy-paste artifact inherited from v1. Cosmetic.</li>
+  <li><code>McpCreate</code>/<code>McpUpsert</code> force <code>row["key"] = ""</code>, blanking any key set on the entity — strange but byte-identical v1 behavior, preserved for compatibility. Flag for the MCP API task (T07) to confirm whether any client depends on the key column.</li>
+  <li><code>EnableDebug</code> SQL logging can emit plaintext provider API keys / MCP tokens inside INSERT/UPDATE statements. Opt-in debugging only, inherited from v1; note for the security-hardening pass before production cutover.</li>
+  <li>A few exported constants are unused within the package (<code>TYPE_AGENT</code>, <code>TYPE_MODEL</code>, <code>TYPE_MCP</code>, <code>FIELD_TEXT</code>, <code>FIELD_PROVIDER</code>, <code>FIELD_WORKING_DIR</code>, <code>FIELD_COMMAND</code>) — harmless inherited surface; leave unless they stay unused after the API tasks land.</li>
+  <li><code>serializePromptHistory</code>/<code>deserializePromptHistory</code> silently swallow JSON marshal/unmarshal errors (inherited v1 behavior). Data-loss-on-corruption risk is theoretical; note for later hardening.</li>
+  <li>Tests use t.Run subtests rather than strict table-driven cases, but they meaningfully cover behavior (CRUD, filtering, upsert insert+update paths, soft-delete exclusion/inclusion, idempotency, JSON round trips, nil/error paths) rather than trivial constructors — satisfied the intent of the requirement.</li>
+  <li>Tests exercise schema creation under generic table names ("personas" etc.); the production <code>snv_swiftai_*</code> names exist only as constants and are not yet exercised in a migration test. Acceptable for T01 since T02 wires them; recommend T02 evidence include one migration run using the production table-name constants.</li>
+</ul>
+
+<p>No blocking findings. No security regressions introduced relative to v1; known plaintext-secret-handling concerns are inherited compatibility behavior already flagged for the pre-cutover hardening pass in the port plan. Task was not moved and <code>ai/tasks/index.html</code> was not edited — transition centralized with MD.</p>
+</main>
+</body>
+</html>

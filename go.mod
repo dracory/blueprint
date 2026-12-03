@@ -52,6 +52,7 @@ require (
 	github.com/dracory/taskstore v1.36.0
 	github.com/dracory/test v1.0.0
 	github.com/dracory/ui v0.17.0
+	github.com/dracory/uid v1.14.0
 	github.com/dracory/uncdn v0.12.0
 	github.com/dracory/useradmin v0.8.0
 	github.com/dracory/userstore v1.22.2
@@ -68,6 +69,7 @@ require (
 	github.com/samber/lo v1.53.0
 	github.com/sfreiberg/simplessh v0.0.0-20261026194955-45a2c7a7ce3e
 	github.com/spf13/cast v1.10.0
+	github.com/stretchr/testify v1.12.1
 	github.com/tursodatabase/libsql-client-go v0.0.0-20260528064733-9d5d30a29a60
 	github.com/yuin/goldmark v1.8.7
 	modernc.org/sqlite v1.62.0
@@ -120,7 +122,6 @@ require (
 	github.com/dracory/shortcode v0.5.0 // indirect
 	github.com/dracory/social v0.1.0 // indirect
 	github.com/dracory/sqlfilestore v1.11.2 // indirect
-	github.com/dracory/uid v1.14.0 // indirect
 	github.com/dracory/versionstore v1.8.2 // indirect
 	github.com/dracory/wf v0.6.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
@@ -175,6 +176,7 @@ require (
 	go.opentelemetry.io/otel/metric v1.47.0 // indirect
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
+	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/crypto v0.59.0 // indirect
 	golang.org/x/exp v0.0.0-20261113113407-e3970619a1a4 // indirect
 	golang.org/x/image v0.48.0 // indirect

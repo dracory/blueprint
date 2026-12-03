@@ -36,6 +36,28 @@ func TestRoutes_HTTPWorkflows_WebsiteHomeReturnsOk(t *testing.T) {
 	}
 }
 
+func TestRoutes_HTTPWorkflows_APIAuthLoginRegistered(t *testing.T) {
+	t.Parallel()
+
+	app := testutils.Setup(
+		testutils.WithCacheStore(true),
+		testutils.WithSessionStore(true),
+		testutils.WithUserStore(true),
+	)
+	router := routes.Router(app)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(`{"once":"invalid"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rr := httptest.NewRecorder()
+
+	router.ServeHTTP(rr, req)
+
+	if !strings.Contains(rr.Body.String(), `"status":"error"`) ||
+		!strings.Contains(rr.Body.String(), `"message":"once is invalid"`) {
+		t.Fatalf("expected public API login JSON error, got status %d body %q", rr.Code, rr.Body.String())
+	}
+}
+
 func TestRoutes_HTTPWorkflows_UserHomeRedirectsUnauthenticatedUsers(t *testing.T) {
 	t.Parallel()
 

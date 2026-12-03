@@ -31,12 +31,19 @@
   <li><strong>When porting deployed systems, migration signatures, table names, endpoint paths, and payload shapes are compatibility contracts even if internal names are modernized.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>Employee aliases should be short, memorable, and broad enough for the company stage; prefer DEV/REV-style function names and elite full-stack generalists before narrow specialists.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>Infrastructure spikes must end with an adoption verdict, unit economics, hard limits, security traps, poor fits, and a re-evaluation trigger.</strong> <small>(learned 2026-12-03)</small></li>
+  <li><strong>Subagent orchestration must respect employee workload limits, use disjoint file ownership, and centralize task-index transitions in MD.</strong> <small>(learned 2026-12-03)</small></li>
+  <li><strong>Reviewer subagents should be explicitly authorized to write Review Feedback in the task page while MD alone controls moves and index updates.</strong> <small>(learned 2026-12-03)</small></li>
+  <li><strong>When moving a task in the index, verify the entry is removed from the old section and inserted under the correct heading, not merely relabeled in place.</strong> <small>(learned 2026-12-03)</small></li>
 </ul>
 </section>
 
 <section id="entries">
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
+<article class="mb-4">
+  <h3>Subagent orchestration: Parallelize by ownership boundary (2026-12-03)</h3>
+  <p><strong>Subagent orchestration must respect employee workload limits, use disjoint file ownership, and centralize task-index transitions in MD.</strong> When GOD asked to organize the port using subagents, the safe orchestration was not to launch every task at once. DEV still has a 1-2 task workload limit, so only T01 and T04 were started concurrently: both critical-path, independent, and non-overlapping. The rule was added to the task-assignment skill so future orchestration does not create colliding edits or corrupt the shared task index.</p>
+</article>
 <article class="mb-4">
   <h3>Infrastructure spikes: Make the decision boundary explicit (2026-12-03)</h3>
   <p><strong>Infrastructure spikes must end with an adoption verdict, unit economics, hard limits, security traps, poor fits, and a re-evaluation trigger.</strong> During the AWS Lambda MicroVMs spike, the useful output was not a summary of AWS marketing copy but a decision-ready boundary: strong future fit for hosted agent sandboxes, no current adoption because the v1 port is the priority, cost only works with aggressive suspension, and any implementation requires GOD approval because it is a technical architecture change and new cloud dependency.</p>

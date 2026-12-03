@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"project/internal/config"
+	"project/pkg/agentstore"
 
 	"github.com/dracory/auditstore"
 	"github.com/dracory/blindindexstore"
@@ -67,6 +68,12 @@ type AppInterface interface {
 	// ========================================================================
 	// == Stores (all specific data stores)
 	// ========================================================================
+
+	// Agent store
+	GetAgentStore() agentstore.StoreInterface
+	SetAgentStore(s agentstore.StoreInterface)
+	IsEnabledAgentStore() bool
+	IsDisabledAgentStore() bool
 
 	// Audit store
 	GetAuditStore() auditstore.StoreInterface
