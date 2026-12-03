@@ -7,8 +7,8 @@ import (
 	"github.com/dracory/rtr"
 )
 
-// Routes registers the protected model catalog API. OpenRouter synchronization
-// is intentionally not registered here; it belongs to the separate T08 slice.
+// Routes registers the protected model catalog API, including the
+// administrator-only OpenRouter synchronization enqueue endpoint.
 func Routes(application app.AppInterface) []rtr.RouteInterface {
 	middleware := []rtr.MiddlewareInterface{middlewares.NewAPIAuthMiddleware(application)}
 	return []rtr.RouteInterface{
@@ -26,6 +26,9 @@ func Routes(application app.AppInterface) []rtr.RouteInterface {
 			AddBeforeMiddlewares(middleware),
 		rtr.PostJSON("/api/model-soft-delete", NewModelSoftDeleteController(application).Handler).
 			SetName("API > Model Soft Delete").
+			AddBeforeMiddlewares(middleware),
+		rtr.PostJSON("/api/openrouter-sync-models", NewOpenRouterSyncController(application).Handler).
+			SetName("API > OpenRouter Sync Models").
 			AddBeforeMiddlewares(middleware),
 	}
 }

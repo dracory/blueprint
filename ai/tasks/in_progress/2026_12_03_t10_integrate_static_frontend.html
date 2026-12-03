@@ -13,7 +13,7 @@
   <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_t10_integrate_static_frontend</dd>
   <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">DEV</dd>
   <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">High</dd>
-  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-info">Review</span></dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-primary">In progress</span></dd>
   <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-03</dd>
   <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-11</dd>
 </dl>
@@ -125,46 +125,55 @@ go test -count=1 ./internal/middlewares/ ./internal/controllers/api/... ./intern
 go vet ./public/... ./internal/routes/                 clean</code></pre>
 
 <h2>Review Feedback</h2>
-<p><strong>Verdict: FAIL</strong> — REV independently verified T10 on 2026-12-03. MD must not complete T10 now. The port is substantially implemented and most route/auth compatibility evidence is good, but there is one clear T10-scope embedded-filesystem security defect and one required security-header integration defect. Separately, the written browser-smoke acceptance criterion remains unmet under a strict reading.</p>
+<p><strong>Verdict: FAIL</strong> — REV independently re-verified T10 on 2026-12-03 after remediation. MD must not complete T10 yet. The two original static-filesystem blockers are fixed, the browser authentication evidence is now genuine, and the API-backed dashboard validation passes. However, the new AI-browser testing-mode change has a direct safety defect: the binary still does not refuse a production environment. Because that testing mode activates the test-key login shortcut, this remains a T10-blocking security issue in the remediation itself.</p>
 
-<h3>Blocking findings</h3>
+<h3>Blocking finding</h3>
 <ol>
-  <li><strong>Unintended Go source disclosure through the embedded public filesystem.</strong> <code>public/embed.go:9</code> uses <code>//go:embed * website dashboard auth shared</code>. The <code>*</code> embeds root files that are not product static assets, including <code>embed.go</code> and <code>embed_test.go</code>. Verified against the running sandbox: <code>/embed.go</code> returns 200 <code>text/x-go</code> with the source, and <code>/embed_test.go</code> also returns 200. This violates the requirement to audit embedded paths and creates an unnecessary source-disclosure footgun for any future root file. Required fix: embed only explicit asset roots/files, for example <code>index.html website dashboard auth shared</code>, and add a negative test proving Go source/test files are not embedded or served.</li>
-  <li><strong>Static responses discard the application's security headers.</strong> <code>cmd/server/main.go:105</code> wraps the whole dynamic router; the dynamic router and global middleware run, but <code>internal/routes/static_fallback.go:54-60</code> discards the buffered 404 response, including headers set by <code>NewSecurityHeadersMiddleware</code> (<code>internal/routes/global_middlewares.go:101-108</code>). Verified: <code>HEAD /website/home</code> had only content-serving headers and no CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, or Permissions-Policy, while a dynamic 404 had those headers. This is especially relevant because the dashboard bearer token is stored in localStorage. The existing CSP already allows the ported inline scripts and jsdelivr assets, so compatibility is not a reason to omit the headers. Required fix: preserve/reapply baseline security headers for static fallback responses without breaking embedded assets, and add coverage.</li>
+  <li><strong><code>APP_ENV=production</code> is overwritten before the production refusal, so the AI browser starts with the testing auth shortcut instead of exiting.</strong> <code>cmd/ai-browser/main.go:34</code> calls <code>setHardcodedEnv()</code> before config load; <code>main.go:137</code> unconditionally sets <code>APP_ENV=testing</code>; only afterwards does <code>main.go:54-57</code> check <code>cfg.IsEnvProduction()</code>. That check is therefore dead for an externally supplied production environment. REV built the current binary, ran it with <code>APP_ENV=production</code>, and observed it seed the sandbox, print an API test key/login URL (redacted), and attempt to start the server; it only stopped because the port was already occupied. Required fix: capture and reject an externally supplied production <code>APP_ENV</code> before mutating the environment (or implement an equivalent pre-override guard), add a regression test, and keep the disposable localhost sandbox constraints intact. The production check must be reachable, not dead code.</li>
 </ol>
 
-<h3>Strict acceptance decision</h3>
-<p>The written criterion requiring browser smoke evidence of the dashboard <em>authenticating through the test flow</em> and loading an API-backed page is not satisfied. <code>cmd/ai-browser/main.go:129</code> hardcodes <code>APP_ENV=development</code>, so the T04 testing-only key is inactive in the AI browser sandbox. The error path was browser-verified (<code>once is invalid</code>), but the success path was not. T04's unit-level success contract is not a substitute for the written browser evidence. Therefore T10 cannot pass now by silently deferring this item. MD must keep T10 open, or explicitly amend/defer that acceptance item through the task-management process before completion.</p>
-<p>API-backed validation is only partially available because T05/T06 are still active. In the current working tree, a manually seeded sandbox session loaded <code>/dashboard/home</code> and <code>/api/persona-count</code> displayed <code>0 total</code>; <code>/api/chat-count</code> still returned 404 and the dashboard showed <code>—</code>. This is useful integration evidence, but it is neither authentication through the test flow nor completion of the written criterion.</p>
+<h3>Previous blockers re-verified</h3>
+<ul>
+  <li><strong>Go source disclosure: resolved.</strong> <code>public/embed.go:14</code> now embeds only <code>index.html website dashboard auth shared</code>. <code>public/embed_test.go:81-113</code> proves <code>embed.go</code>/<code>embed_test.go</code> are absent and walks the whole embedded tree for <code>.go</code> files. <code>internal/routes/static_fallback_test.go:427-468</code> adds route-level negative coverage. Live sandbox verification returned 404 for both <code>/embed.go</code> and <code>/embed_test.go</code>, and <code>/go.mod</code> also returned 404.</li>
+  <li><strong>Static security headers: resolved.</strong> <code>internal/routes/static_fallback.go:54-60,64-80,116-126</code> copies the dynamic middleware headers onto static fallback responses while excluding dynamic Content-Type/Content-Length. Live verification showed CSP, X-Frame-Options DENY, X-Content-Type-Options nosniff, Referrer-Policy, Permissions-Policy, and HSTS on <code>/website/home</code> and <code>/shared/theme.js</code>; the JS asset retained <code>application/javascript; charset=utf-8</code>. Dynamic 404 replay, POST bypass, SSE flush, large-response passthrough, and content-type negative coverage all pass.</li>
+  <li><strong>Browser authentication acceptance: functionally satisfied.</strong> REV used the sandbox-printed T04 test-key URL in a real browser. <code>/auth/authknight/auth?once=...</code> posted to <code>/api/auth/login</code>, stored a session under <code>swiftai.session.v1</code> for <code>test@test.com</code>, and redirected to <code>/dashboard/home</code>. The dashboard home page loaded the authenticated persona count. <code>/dashboard/personas</code> then rendered the API-backed table containing the existing “Smoke Persona” row; a direct browser <code>POST /api/persona-list</code> with the Bearer token returned 200 success with that record. This validates the T05 catalog slice in the browser.</li>
+  <li><strong>Testing-only key outside the AI browser: code and tests still enforce the boundary.</strong> <code>internal/services/apiauth/login_service.go:97-114</code> evaluates the dracory test key only when <code>cfg.IsEnvTesting()</code> is true; otherwise the same value is delegated to the real verifier as an ordinary once token. The service tests explicitly cover “production test key has no special meaning”, and the package tests pass. The remaining defect is specifically the unreachable production refusal in the AI-browser executable described above.</li>
+</ul>
 
 <h3>Independent verification performed</h3>
 <ul>
-  <li>Inspected <code>public/embed.go</code>, <code>public/embed_test.go</code>, <code>internal/routes/static_fallback.go</code>, <code>internal/routes/static_fallback_test.go</code>, router/global middleware wiring, website route registration, CMS routes/controller, frontend auth/dashboard files, T04 auth controller compatibility, and the v1 reference files.</li>
-  <li><code>go test -count=1 ./public/... ./internal/routes/</code> — passed.</li>
-  <li><code>go test -count=1 ./internal/middlewares/ ./internal/controllers/api/... ./internal/controllers/website/...</code> — passed.</li>
-  <li><code>go test -count=1 ./cmd/ai-browser ./cmd/server/...</code> — passed.</li>
-  <li><code>go vet ./public/... ./internal/routes/</code> — passed.</li>
-  <li><code>go build ./cmd/... ./internal/... ./pkg/... ./public/... ./database/...</code> — passed.</li>
-  <li><code>go test -race -count=1 ./public/... ./internal/routes/</code> — failed on the already-documented pre-existing global-cache race in <code>internal/app/app_implementation.go:176-177</code>; not introduced by T10, though the new parallel real-router tests participate in it.</li>
-  <li>Practical sandbox/curl verification: <code>/</code>, <code>/website/home</code>, <code>/dashboard/home</code>, <code>/dashboard/personas</code>, <code>/auth/authknight/login</code>, and shared assets returned expected embedded content/types; <code>/go.mod</code> and encoded traversal returned the dynamic 404 rather than outside content; POST <code>/api/auth/login</code>, dynamic <code>/auth/login</code>, <code>/auth/logout</code>, admin/user, and resource routes were not shadowed.</li>
-  <li>Browser verification: no localStorage session redirected <code>/dashboard/home</code> to <code>/auth/authknight/login?return_to=/dashboard/home</code>; <code>/auth/authknight/auth?once=invalid-test-once</code> displayed <code>once is invalid</code>; a manually seeded sandbox token rendered the dashboard shell and loaded the persona count.</li>
-  <li>Independent local asset scan checked 82 local references; no real missing file references were found. The single scanner miss was the expected false positive for the template expression <code>${i.href}</code>.</li>
+  <li>Inspected <code>public/embed.go</code>, <code>public/embed_test.go</code>, <code>internal/routes/static_fallback.go</code>, <code>internal/routes/static_fallback_test.go</code>, <code>internal/routes/global_middlewares.go</code>, <code>cmd/server/main.go</code>, <code>cmd/ai-browser/main.go</code>, <code>cmd/ai-browser/main_test.go</code>, <code>cmd/ai-browser/seed_user.go</code>, <code>internal/services/apiauth/login_service.go</code>, and its production/test-key coverage.</li>
+  <li>Practical curl verification covered <code>/website/home</code>, <code>/shared/theme.js</code>, <code>/embed.go</code>, <code>/embed_test.go</code>, <code>/go.mod</code>, traversal canonicalization, missing-path 404 replay, and dynamic <code>POST /api/auth/login</code> behavior.</li>
+  <li>Browser verification covered the full T04 test-key login success flow, localStorage session creation, dashboard redirect, authenticated persona count, direct Bearer-token <code>persona-list</code>, and the API-backed personas page.</li>
+  <li>The earlier <code>cmd/ai-browser</code> test mismatch is resolved: the package now expects <code>APP_ENV=testing</code> and passes consistently in this review run.</li>
 </ul>
 
-<h3>What is correct</h3>
-<ul>
-  <li>The v1 static tree is present, including website, dashboard, AuthKnight pages, shared assets, root index, and embedded filesystem tests. Dead <code>public/auth/login</code> and <code>public/auth/logout</code> scaffolds are removed; main's dynamic dracory routes still own those paths.</li>
-  <li>The fallback is dynamic-first, GET/HEAD-only for static serving, resolves extensionless directory indexes, uses appropriate content types, rejects traversal outside the embedded root, replays missing paths as the original dynamic 404, bypasses POST, and has meaningful large-response/SSE flush coverage.</li>
-  <li>The frontend preserves <code>swiftai.session.v1</code>, normalizes T04's <code>data.token</code> into the v1-shaped <code>auth_token</code>, sends Bearer tokens for dashboard APIs, sends a compatible logout token payload, and redirects unauthenticated dashboard use to the AuthKnight token flow.</li>
-  <li>Removal of the non-CMS scaffold home route is correct: main previously registered that scaffold only when CMS was disabled, so CMS-enabled ownership of <code>/</code> is unchanged (<code>internal/controllers/website/routes.go:23-28,56-62</code>).</li>
-</ul>
+<h3>Commands run by REV</h3>
+<pre><code>go test -count=1 ./public/... ./internal/routes/ ./cmd/ai-browser
+# ok project/public; ok project/internal/routes; ok project/cmd/ai-browser
 
-<h3>Nonblocking risks and follow-ups</h3>
+go test -count=1 ./internal/middlewares/ ./internal/controllers/api/... ./internal/controllers/website/...
+# ok all listed packages, including the concurrent api/chat package
+
+go test -count=1 ./cmd/server/...
+# ok project/cmd/server; ok background; ok helpers
+
+go test -count=1 ./internal/services/apiauth ./internal/authadapters
+# ok both packages
+
+go vet ./public/... ./internal/routes/ ./cmd/ai-browser ./internal/middlewares/ ./internal/controllers/api/... &amp;&amp; go build ./cmd/server ./cmd/ai-browser ./public/... ./internal/routes/
+# passed with no output
+
+go build -o tmp/ai-browser-rev ./cmd/ai-browser
+APP_ENV=production timeout 8s ./tmp/ai-browser-rev
+# defect reproduced: sandbox seeded and attempted startup instead of refusing production;
+# test key/session values redacted; temporary binary removed</code></pre>
+
+<h3>Nonblocking notes</h3>
 <ul>
-  <li>CMS-enabled deployments have an integration limitation unrelated to the scaffold removal: the CMS catch-all page-not-found callback returns a 200-ish <code>Not found</code> body (<code>internal/controllers/website/cms/cms_controller.go:64-65</code>), so the static fallback would not fire for dashboard/auth static paths if CMS is enabled. Current product config has <code>cmsStoreUsed = false</code>; fix before enabling CMS alongside the static product UI.</li>
-  <li>Embedded files have zero modtime and no explicit cache policy. DEV documented this as v1-compatible; it should still receive a deliberate cache-control decision in hardening.</li>
-  <li>The fallback tests are good for route behavior but do not yet include negative embedded-file/security-header tests or automated browser smoke coverage. Browser claims remain manual evidence rather than reproducible test artifacts.</li>
-  <li>Several dashboard dependencies load from jsdelivr without SRI, and chat markdown falls back to unsanitized marked output if <code>marked</code> loads but DOMPurify does not. This is inherited v1 behavior and appropriate for T12 hardening rather than a T10 blocker.</li>
+  <li>T06 wiring is now partially visible: <code>internal/controllers/api/routes.go</code> registers chat routes and <code>project/internal/controllers/api/chat</code> passes. MCP endpoints remain outside this verdict and concurrent T07 scope.</li>
+  <li>The CMS-enabled catch-all caveat and cookie-vs-token product note from the prior review remain documented nonblockers for the current static-site configuration.</li>
+  <li>The fallback copies non-content headers from the dynamic 404 chain. In the current router this preserves security headers and sandbox auth cookies without leaking the dynamic content type or content encoding; no defect was observed. If future dynamic 404s add compression or other response-specific headers, this copying logic should be narrowed to explicit safe/security headers.</li>
 </ul>
 
 <p>No implementation files were changed by REV and nothing was committed. REV edited only this Review Feedback section.</p>

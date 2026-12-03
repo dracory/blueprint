@@ -103,8 +103,8 @@ func modelFromResponse(t *testing.T, response modelAPIResponse) map[string]any {
 func TestRoutes(t *testing.T) {
 	application := setupModelTestApp()
 	routes := Routes(application)
-	if len(routes) != 5 {
-		t.Fatalf("len(Routes) = %d, want 5", len(routes))
+	if len(routes) != 6 {
+		t.Fatalf("len(Routes) = %d, want 6", len(routes))
 	}
 
 	tests := []struct {
@@ -116,6 +116,7 @@ func TestRoutes(t *testing.T) {
 		{name: "API > Model Create", path: "/api/model-create"},
 		{name: "API > Model Update", path: "/api/model-update"},
 		{name: "API > Model Soft Delete", path: "/api/model-soft-delete"},
+		{name: "API > OpenRouter Sync Models", path: "/api/openrouter-sync-models"},
 	}
 	for i, tc := range tests {
 		t.Run(tc.path, func(t *testing.T) {

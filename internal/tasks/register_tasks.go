@@ -11,6 +11,7 @@ import (
 	"project/internal/tasks/email_delivery"
 	"project/internal/tasks/email_test"
 	"project/internal/tasks/hello_world"
+	"project/internal/tasks/openrouter_sync_models"
 	"project/internal/tasks/stats"
 
 	"github.com/dracory/taskstore"
@@ -62,6 +63,13 @@ func RegisterTasks(app app.AppInterface) {
 	// Only register stats task if stats store is enabled
 	if app.IsEnabledStatsStore() {
 		tasks = append(tasks, stats.NewStatsVisitorEnhanceTask(app))
+	}
+
+	// Only register the OpenRouter sync task if the agent store is enabled;
+	// the task upserts providers and models into it. The task store itself is
+	// already guaranteed enabled by the early return above.
+	if app.IsEnabledAgentStore() {
+		tasks = append(tasks, openrouter_sync_models.NewOpenRouterSyncModelsTask(app))
 	}
 
 	// Register all tasks

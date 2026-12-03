@@ -36,4 +36,8 @@ const (
 	// StatsVisitorEnhanceTaskAlias is the alias for the stats visitor
 	// enhancement task.
 	StatsVisitorEnhanceTaskAlias = "StatsVisitorEnhanceTask"
+
+	// OpenRouterSyncModelsTaskAlias is the alias for the OpenRouter model
+	// catalog synchronization task.
+	OpenRouterSyncModelsTaskAlias = "OpenRouterSyncModelsTask"
 )

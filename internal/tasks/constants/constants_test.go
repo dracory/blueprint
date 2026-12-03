@@ -13,6 +13,7 @@ func TestTaskAliasesAreUniqueAndNonEmpty(t *testing.T) {
 		"EmailToAdminOnNewUserRegisteredTaskAlias":       EmailToAdminOnNewUserRegisteredTaskAlias,
 		"HelloWorldTaskAlias":                            HelloWorldTaskAlias,
 		"StatsVisitorEnhanceTaskAlias":                   StatsVisitorEnhanceTaskAlias,
+		"OpenRouterSyncModelsTaskAlias":                  OpenRouterSyncModelsTaskAlias,
 	}
 
 	seen := map[string]string{}
