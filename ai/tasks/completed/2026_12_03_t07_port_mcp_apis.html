@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task: T07 Port MCP APIs</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Task: T07 Port MCP APIs</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_t07_port_mcp_apis</dd>
+  <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">DEV</dd>
+  <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">High</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Completed</span></dd>
+  <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-03</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-09</dd>
+</dl>
+
+<h2>Description</h2>
+<p>Port MCP server management and MCP tool discovery/invocation endpoints from v1, using the ported MCP HTTP client and agentstore persistence.</p>
+
+<h2>Requirements</h2>
+<ol>
+  <li>Implement folder-per-controller endpoints under <code>internal/controllers/api/mcp</code>.</li>
+  <li>Implement exact v1 endpoint paths: <code>/api/mcp-create</code>, <code>/api/mcp-list</code>, <code>/api/mcp-update</code>, <code>/api/mcp-soft-delete</code>, <code>/api/mcp-tool-list</code>, and <code>/api/mcp-tool-call</code>.</li>
+  <li>Preserve MCP server fields and validation from v1, including name/title compatibility, description, URL/base URL, enabled/status fields, headers, timeouts, and timestamps as applicable.</li>
+  <li>Parse and serialize custom headers without exposing secret values in list/find responses. Document the exact redaction/compatibility behavior chosen.</li>
+  <li>Use <code>internal/mcpclient</code> for JSON-RPC discovery and invocation; do not duplicate HTTP logic in controllers.</li>
+  <li>Validate tool names and arguments. Propagate MCP JSON-RPC/tool errors as safe JSON API errors without leaking secrets or internal URLs beyond what v1 exposed.</li>
+  <li>Respect context cancellation and configure bounded timeouts for external calls.</li>
+  <li>Register routes centrally behind API auth middleware.</li>
+  <li>Use <code>httptest.Server</code> fake MCP servers in tests; no real network calls.</li>
+</ol>
+
+<h2>Acceptance Criteria</h2>
+<ul class="list-unstyled">
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>go test ./internal/controllers/api/mcp</code> passes.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">CRUD endpoints have success, validation, not-found, auth, and soft-delete tests.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>mcp-tool-list</code> test proves tools and input schemas are returned from a fake JSON-RPC server.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>mcp-tool-call</code> test proves tool name/arguments are forwarded and content/isError are returned compatibly.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Tests cover malformed MCP response, JSON-RPC error, unreachable server, and timeout behavior.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Authorization/custom header secrets are not exposed in responses, logs, or test output.</label></li>
+</ul>
+
+<h2>Dependencies</h2>
+<ul>
+  <li><a href="2026_12_03_t02_wire_agentstore_blueprint.html">T02 Wire Agentstore into Blueprint</a></li>
+  <li><a href="2026_12_03_t03_port_mcp_http_client.html">T03 Port MCP HTTP Client</a></li>
+  <li><a href="2026_12_03_t04_reconcile_api_auth.html">T04 Reconcile API Authentication</a></li>
+</ul>
+
+<h2>Notes</h2>
+<p>MCP endpoints must remain usable both from the dashboard and from the chat completion service. If controllers need shared invocation logic, put it in a small internal service/helper rather than copying code into T09.</p>
+
+<h2>Evidence</h2>
+<p>Implemented by DEV on 2026-12-03. Nothing was committed by this worker. Central API wiring was completed after T08 ownership was released; no chat completion or regeneration routes were wired because T09 owns those endpoints.</p>
+
+<h3>Files implemented</h3>
+<ul>
+  <li><code>internal/controllers/api/mcp/routes.go</code> — package-level registration for all six protected POST routes using <code>middlewares.NewAPIAuthMiddleware</code>.</li>
+  <li><code>internal/controllers/api/mcp/mcp_create_controller.go</code>, <code>mcp_list_controller.go</code>, <code>mcp_update_controller.go</code>, <code>mcp_soft_delete_controller.go</code> — v1-compatible MCP server CRUD/soft-delete endpoints.</li>
+  <li><code>internal/controllers/api/mcp/mcp_tool_list_controller.go</code>, <code>mcp_tool_call_controller.go</code> — tool discovery/invocation endpoints using the shared service and <code>internal/mcpclient</code>.</li>
+  <li><code>internal/controllers/api/mcp/helpers.go</code>, <code>mcp_mapper.go</code> — lenient JSON decoding, yes/no enabled compatibility, admin check, vault storage helper, normalized soft-delete sentinel handling, and response serialization.</li>
+  <li><code>internal/services/mcptools/invoker.go</code> — reusable credential resolution and invocation helper for these controllers and later T09 chat completion; it delegates all JSON-RPC HTTP behavior to <code>internal/mcpclient</code>.</li>
+  <li><code>internal/controllers/api/routes.go</code>, <code>internal/controllers/api/routes_test.go</code> — final central aggregation wiring and route-count/path coverage.</li>
+  <li>Tests: <code>internal/controllers/api/mcp/mcp_controller_test.go</code>, <code>internal/services/mcptools/invoker_test.go</code>.</li>
+</ul>
+
+<h3>Compatibility and redaction behavior</h3>
+<ul>
+  <li>Paths and response envelope follow v1 exactly: <code>/api/mcp-create</code>, <code>/api/mcp-list</code>, <code>/api/mcp-update</code>, <code>/api/mcp-soft-delete</code>, <code>/api/mcp-tool-list</code>, <code>/api/mcp-tool-call</code>, all POST and protected by API auth.</li>
+  <li>Server response fields are the v1 fields: <code>id</code>, <code>name</code>, <code>description</code>, <code>transport</code>, <code>base_url</code>, <code>headers_token</code>, <code>api_key_set</code>, <code>enabled</code>, <code>created_at</code>, <code>updated_at</code>, <code>soft_deleted_at</code>, and <code>is_soft_deleted</code>. The canonical output remains <code>name</code>. As an additive compatibility concession, create/update also accept legacy input alias <code>title</code> when <code>name</code> is empty.</li>
+  <li><code>enabled</code> remains the v1 yes/no string. Boolean input is additionally normalized to yes/no for legacy clients; omitted enabled values default to <code>no</code> on create and mean unchanged on update. A missing create name falls back to the generated ID exactly as v1.</li>
+  <li>Custom headers are accepted only as a JSON object on input. Create stores a non-empty object encrypted in the vault. Update semantics are exact: absent <code>headers</code> means unchanged, <code>{}</code> clears, and a non-empty object replaces/upserts the vault token. API-key update semantics are also exact: absent means unchanged, empty string clears, non-empty stores in vault.</li>
+  <li>List/create/update responses never serialize plaintext headers or the API key. They expose only the vault token reference in <code>headers_token</code> and the boolean <code>api_key_set</code>. A token reference is not decryptable without the server-side vault key.</li>
+  <li>At invocation time the stored header object is decrypted and passed to <code>internal/mcpclient</code>. The optional API key becomes <code>Authorization: Bearer ...</code> only when custom headers do not already contain Authorization in any letter case. Malformed stored header JSON resolves to no custom headers, matching v1.</li>
+  <li>Tool invocation validates non-empty <code>serverId</code>/<code>toolName</code>, active/non-deleted/enabled server state, and requires arguments (when present and non-null) to be a JSON object. Successful <code>content</code> and <code>isError</code> fields pass through under <code>data.result</code>.</li>
+  <li>MCP transport/JSON-RPC/tool errors are returned as JSON API errors, but known header/API-key secret values are replaced with <code>[redacted]</code> first. Redacted errors preserve the original cause for errors.Is/errors.As inspection. No additional URL exposure was introduced beyond the configured-base-URL transport errors already produced by the v1-compatible client.</li>
+  <li>Tool discovery keeps v1 behavior: disabled/deleted/empty-URL servers are skipped, one failing server does not block the others, results are prefixed as <code>serverID.toolName</code>, optional <code>agentId</code> filters by persona MCP IDs, and results are cached for one minute. External calls use the v1-bounded 20-second HTTP client inside a 25-second request context and respect request cancellation.</li>
+  <li>Soft delete retains the v1 admin/superuser check. The immediate post-delete checks use normalized datetime sentinel comparison rather than carbon second-precision behavior.</li>
+</ul>
+
+<h3>Verification</h3>
+<pre><code>go test -count=1 ./internal/controllers/api/...
+ok  project/internal/controllers/api           0.061s
+ok  project/internal/controllers/api/auth      0.325s
+ok  project/internal/controllers/api/chat      0.403s
+ok  project/internal/controllers/api/mcp       21.769s
+ok  project/internal/controllers/api/model     0.467s
+ok  project/internal/controllers/api/persona   0.305s
+ok  project/internal/controllers/api/prompt    0.215s
+ok  project/internal/controllers/api/provider  0.232s
+
+go test -count=1 ./internal/controllers/api/mcp ./internal/services/mcptools ./internal/mcpclient
+ok  project/internal/controllers/api/mcp       21.527s
+ok  project/internal/services/mcptools         0.400s
+ok  project/internal/mcpclient                 2.704s
+
+go vet ./internal/controllers/api/... ./internal/services/mcptools
+# clean, no output
+
+go test -count=1 ./internal/routes
+ok  project/internal/routes                    0.153s
+
+go build ./internal/controllers/api/... ./internal/services/mcptools ./internal/mcpclient
+# clean, no output</code></pre>
+<p>A repository-wide <code>go build ./...</code> was also attempted but is blocked by unrelated ignored scratch files <code>tmp/apicheck.go</code> and <code>tmp/exitcheck.go</code>, both declaring <code>main</code> in package <code>project/tmp</code>. Those files predate this wiring and were not modified or deleted.</p>
+<p><code>gofmt</code> was run on all implementation/test files. Tests use only <code>httptest.Server</code> fake MCP servers or unreachable loopback addresses; no real external network service is required. Coverage includes route registration/auth, validation, create/list/update/soft-delete lifecycle, not-found/deleted/disabled behavior, default name/enabled behavior, header/API-key clearing, tool-list schemas, tool-call argument forwarding/content/isError, malformed responses, JSON-RPC errors, unreachable servers, bounded timeout behavior, cache-compatible failure skipping, and response secret non-exposure.</p>
+
+<h3>Central wiring completion</h3>
+<p><strong>Central wiring is complete.</strong> <code>internal/controllers/api/routes.go</code> now imports <code>project/internal/controllers/api/mcp</code> and appends <code>mcp.Routes(application)...</code> between chat and prompt, preserving the v1 aggregation order and all existing auth/provider/model/chat/persona/prompt registrations.</p>
+<p><code>internal/controllers/api/routes_test.go</code> now expects 39 routes and asserts all six MCP paths: <code>/api/mcp-create</code>, <code>/api/mcp-list</code>, <code>/api/mcp-update</code>, <code>/api/mcp-soft-delete</code>, <code>/api/mcp-tool-list</code>, and <code>/api/mcp-tool-call</code>. The negative assertions proving <code>/api/chat-completion</code> and <code>/api/chat-message-regenerate</code> remain unregistered were preserved for T09.</p>
+<p>Ready for REV: <strong>yes</strong>.</p>
+
+<h2>Review Feedback</h2>
+<p><strong>Verdict: PASS WITH NOTES</strong> — REV, 2026-12-03. MD may complete T07.</p>
+
+<h3>Independent verification performed</h3>
+<p>Every acceptance criterion was verified against the actual code and by re-running tests on branch <code>feature/swiftai-v1-port</code>. v1 reference controllers were extracted from <code>v1-static-frontend-cleanlit</code> and diffed behaviorally against the port.</p>
+<pre><code>go test -count=1 ./internal/controllers/api/...
+ok  project/internal/controllers/api           0.068s
+ok  project/internal/controllers/api/auth      0.389s
+ok  project/internal/controllers/api/chat      0.523s
+ok  project/internal/controllers/api/mcp       21.633s
+ok  project/internal/controllers/api/model     0.567s
+ok  project/internal/controllers/api/persona   0.395s
+ok  project/internal/controllers/api/prompt    0.281s
+ok  project/internal/controllers/api/provider  0.317s
+
+go test -count=1 ./internal/controllers/api/mcp ./internal/services/mcptools ./internal/mcpclient
+ok  project/internal/controllers/api/mcp       21.375s
+ok  project/internal/services/mcptools         0.337s
+ok  project/internal/mcpclient                 2.698s
+
+go vet ./internal/controllers/api/... ./internal/services/mcptools ./internal/mcpclient  — clean
+go build ./...                                             — clean, exit 0 (whole repository)
+go test -count=1 ./internal/routes                         — ok 0.159s
+go test -count=1 ./pkg/agentstore ./internal/testutils     — ok
+gofmt -l on all implementation/test files                  — no output</code></pre>
+
+<h3>Confirmed strengths</h3>
+<ul>
+  <li>All six endpoints exist with exact v1 paths, POST method, and a single API-auth before-middleware each; <code>internal/controllers/api/routes.go</code> registers them centrally in the v1 aggregation order, and <code>routes_test.go</code> asserts all six paths plus the negative assertions that <code>/api/chat-completion</code> and <code>/api/chat-message-regenerate</code> remain absent. <code>internal/routes/router.go</code> includes <code>api.Routes</code>. No regression to T05/T06/T08 surface: all sibling API package tests pass.</li>
+  <li>CRUD behavior matches v1 exactly, verified line-by-line against the v1 controllers: lenient JSON decode, same public error strings, same update semantics (empty scalar means unchanged, absent headers/api_key means unchanged, <code>{}</code>/<code>""</code> clears, non-empty upserts the vault token), name fallback to generated ID, enabled yes/no strings, soft-delete admin/superuser gate, and v1 response envelope/field set. The <code>title</code> input alias and boolean-enabled normalization are strictly additive and documented.</li>
+  <li>Secret handling is correct and verified: responses expose only <code>headers_token</code>/<code>api_key_set</code>, never plaintext; the lifecycle test asserts secret absence in create/list responses; error-path tests assert a deliberately-leaking upstream JSON-RPC error has the secret replaced with <code>[redacted]</code>; test failure output uses boolean comparisons rather than echoing secrets. The Authorization-wins case-insensitively rule is correctly implemented in <code>mcptools.LoadServerCredentials</code> and unit-tested.</li>
+  <li>No HTTP logic is duplicated: <code>mcptools.Invoker</code> does credential resolution and redaction only and delegates all JSON-RPC transport to <code>internal/mcpclient</code>, which is exactly the right seam for T09 reuse. <code>RedactedError</code> correctly preserves the cause chain for <code>errors.Is(context.DeadlineExceeded)</code>, proven by test.</li>
+  <li>Tool list matches v1: skip disabled/deleted/empty-URL servers, skip-failing-per-server, <code>serverID.toolName</code> namespacing, agentId persona filtering, 1-minute memory cache keyed per agentId, 20s client inside 25s request context. Bounded-timeout behavior is proven by a test using a 30ms/60ms override against a 200ms-sleeping fake server.</li>
+  <li>All tests use <code>httptest.Server</code> fakes or unreachable loopback; no external network. Malformed response, JSON-RPC error, unreachable server, timeout, not-found/deleted/disabled, validation, auth, and admin-gate failure modes are all genuinely covered.</li>
+  <li>The soft-delete sentinel normalization (<code>isSoftDeletedRecord</code>) is a correct, documented improvement over carbon second-precision comparison; the list-after-delete test proves it end to end.</li>
+</ul>
+
+<h3>Notes (non-blocking; no fix required to complete T07)</h3>
+<ol>
+  <li><strong>Stale comment:</strong> <code>internal/controllers/api/mcp/routes.go</code> line 10-12 still says the central aggregator "intentionally does not import this package yet because T08 owns the concurrently edited central route file". That was true mid-task but is now false and contradicts the completed wiring. Cosmetic; suggest DEV/MD clean it up in a future touch.</li>
+  <li><strong>Stale evidence claim:</strong> the evidence states a repo-wide <code>go build ./...</code> is blocked by <code>tmp/apicheck.go</code>/<code>tmp/exitcheck.go</code>. Those files no longer exist (tmp/ contains only database files) and the full repo build passes cleanly with exit 0. The build is fine; only the evidence note is outdated.</li>
+  <li><strong>Coverage gaps below the acceptance bar but worth knowing for T09:</strong> there is no positive test of agentId-scoped tool filtering (only "agent not found") and no test of cache hit/miss behavior. The implementations match v1 line-for-line, so this is acceptable for T07, but T09/T12 should add contract tests around these because the completion service will depend on the same filtering/caching semantics.</li>
+  <li><strong>Behavioral tightening vs v1:</strong> <code>mcp-tool-call</code> now rejects non-object <code>arguments</code> ("arguments must be a JSON object") where v1 forwarded anything raw. This is MCP-spec-compliant hardening and was documented in the evidence; flagged here only so the compatibility concession is a conscious acceptance, not an oversight. No deployed client impact is expected because the MCP spec defines arguments as an object.</li>
+  <li><strong>Low residual risk accepted:</strong> upstream transport errors can include the configured server base URL (same as v1, documented). <code>logStoreError</code> logs internal store error strings server-side only; since secrets live exclusively in the vault and never in agentstore rows, no secret echo vector was identified in logs, responses, or test output.</li>
+</ol>
+
+<h3>Acceptance criteria checklist</h3>
+<ul>
+  <li><code>go test ./internal/controllers/api/mcp</code> passes — VERIFIED (21.4s, ok).</li>
+  <li>CRUD success/validation/not-found/auth/soft-delete tests — VERIFIED present and passing.</li>
+  <li>mcp-tool-list returns tools and input schemas from a fake JSON-RPC server — VERIFIED.</li>
+  <li>mcp-tool-call forwards name/arguments and returns content/isError compatibly — VERIFIED.</li>
+  <li>Malformed response, JSON-RPC error, unreachable server, timeout tests — VERIFIED.</li>
+  <li>No secret exposure in responses, logs, or test output — VERIFIED by test assertions and code inspection.</li>
+</ul>
+<p><strong>MD may move T07 to completed.</strong> Nothing here blocks T09; the mcptools invoker seam is correct for reuse.</p>
+</main>
+</body>
+</html>

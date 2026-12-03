@@ -310,7 +310,7 @@ func TestMcpLifecycleRoundTripSoftDeleteAndSecretRedaction(t *testing.T) {
 	}`
 	createRes := callMcpEndpoint(application, "/api/mcp-create", token, createBody)
 	if strings.Contains(createRes.Body.String(), headerSecret) || strings.Contains(createRes.Body.String(), apiSecret) {
-		t.Fatalf("create response leaked secrets: %s", createRes.Body.String())
+		t.Fatal("create response leaked secrets")
 	}
 	createResponse := decodeMcpResponse(t, createRes.Body.String())
 	if createResponse.Status != "success" {
@@ -331,7 +331,7 @@ func TestMcpLifecycleRoundTripSoftDeleteAndSecretRedaction(t *testing.T) {
 
 	listRes := callMcpEndpoint(application, "/api/mcp-list", token, `{}`)
 	if strings.Contains(listRes.Body.String(), headerSecret) || strings.Contains(listRes.Body.String(), apiSecret) {
-		t.Fatalf("list response leaked secrets: %s", listRes.Body.String())
+		t.Fatal("list response leaked secrets")
 	}
 	listResponse := decodeMcpResponse(t, listRes.Body.String())
 	items, ok := listResponse.Data["items"].([]any)
@@ -472,14 +472,14 @@ func TestMcpToolListSuccessReturnsSchemasAndUsesSecretHeaders(t *testing.T) {
 
 	res := callMcpEndpoint(application, "/api/mcp-tool-list", token, `{}`)
 	if strings.Contains(res.Body.String(), secret) {
-		t.Fatalf("tool list response leaked secret: %s", res.Body.String())
+		t.Fatal("tool list response leaked secret")
 	}
 	response := decodeMcpResponse(t, res.Body.String())
 	if response.Status != "success" {
 		t.Fatalf("tool list failed: %s", res.Body.String())
 	}
 	if sawAuthorization != "Bearer "+secret {
-		t.Errorf("Authorization header = %q, want Bearer secret", sawAuthorization)
+		t.Error("Authorization header did not contain the expected Bearer credential")
 	}
 	tools, ok := response.Data["tools"].([]any)
 	if !ok || len(tools) != 1 {
@@ -537,7 +537,7 @@ func TestMcpToolCallSuccessForwardsArgumentsAndReturnsContent(t *testing.T) {
 	})
 	res := callMcpEndpoint(application, "/api/mcp-tool-call", token, string(body))
 	if strings.Contains(res.Body.String(), secret) || strings.Contains(res.Body.String(), headerSecret) {
-		t.Fatalf("tool call response leaked secret: %s", res.Body.String())
+		t.Fatal("tool call response leaked secret")
 	}
 	response := decodeMcpResponse(t, res.Body.String())
 	if response.Status != "success" {
@@ -545,8 +545,8 @@ func TestMcpToolCallSuccessForwardsArgumentsAndReturnsContent(t *testing.T) {
 	}
 	if sawAuthorization != "Bearer "+secret || sawCustomHeader != headerSecret ||
 		sawName != "echo" || sawArguments != `{"text":"hello"}` {
-		t.Errorf("forwarding mismatch: auth=%q custom=%q name=%q arguments=%q",
-			sawAuthorization, sawCustomHeader, sawName, sawArguments)
+		t.Errorf("forwarding mismatch: authMatch=%t customMatch=%t name=%q arguments=%q",
+			sawAuthorization == "Bearer "+secret, sawCustomHeader == headerSecret, sawName, sawArguments)
 	}
 	result, ok := response.Data["result"].(map[string]any)
 	if !ok || result["isError"] != false {
@@ -616,7 +616,7 @@ func TestMcpToolCallErrorBehaviors(t *testing.T) {
 				httptest.NewRequest(http.MethodPost, "/", strings.NewReader(string(body))),
 			)
 			if strings.Contains(out, secret) {
-				t.Fatalf("error response leaked secret: %s", out)
+				t.Fatal("error response leaked secret")
 			}
 			response := decodeMcpResponse(t, out)
 			if response.Status != "error" || !strings.Contains(response.Message, tc.wantContains) {

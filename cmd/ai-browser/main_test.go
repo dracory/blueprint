@@ -227,3 +227,70 @@ func TestSeedUserAndSessionFailsWithoutStores(t *testing.T) {
 		t.Fatal("expected error when user store is disabled")
 	}
 }
+
+// TestPrepareEnvironment_RefusesExternallySuppliedProduction proves the
+// production refusal is reachable: when the operator supplies
+// APP_ENV=production, prepareEnvironment must refuse BEFORE mutating the
+// process environment. If the guard regresses, the hardcoded testing
+// override would erase the production marker and the sandbox would start
+// with the testing-only auth shortcut active.
+func TestPrepareEnvironment_RefusesExternallySuppliedProduction(t *testing.T) {
+	t.Setenv("APP_ENV", "production")
+
+	err := prepareEnvironment()
+	if err == nil {
+		t.Fatal("expected prepareEnvironment to refuse externally supplied APP_ENV=production")
+	}
+
+	if !strings.Contains(err.Error(), "production") {
+		t.Fatalf("expected refusal error to mention production, got %q", err.Error())
+	}
+
+	// The environment must NOT have been mutated: the production marker must
+	// survive, proving the refusal happened before setHardcodedEnv ran.
+	if got := os.Getenv("APP_ENV"); got != "production" {
+		t.Fatalf("expected APP_ENV to remain %q after refusal, got %q — environment was mutated before the guard", "production", got)
+	}
+}
+
+// TestPrepareEnvironment_AllowsNonProduction proves the intentional sandbox
+// testing mode is preserved for non-production environments.
+func TestPrepareEnvironment_AllowsNonProduction(t *testing.T) {
+	cases := []string{"", "development", "local", "testing", "staging"}
+
+	for _, value := range cases {
+		t.Setenv("APP_ENV", value)
+
+		if err := prepareEnvironment(); err != nil {
+			t.Errorf("APP_ENV=%q: expected sandbox preparation to proceed, got refusal %v", value, err)
+			continue
+		}
+
+		if got := os.Getenv("APP_ENV"); got != "testing" {
+			t.Errorf("APP_ENV=%q: expected hardcoded testing mode after preparation, got %q", value, got)
+		}
+	}
+}
+
+// TestExternalProductionEnv verifies the guard's input detection.
+func TestExternalProductionEnv(t *testing.T) {
+	cases := []struct {
+		value    string
+		expected bool
+	}{
+		{"production", true},
+		{"Production", true},
+		{"PRODUCTION", true},
+		{" production ", true},
+		{"development", false},
+		{"testing", false},
+		{"", false},
+	}
+
+	for _, tc := range cases {
+		t.Setenv("APP_ENV", tc.value)
+		if got := externalProductionEnv(); got != tc.expected {
+			t.Errorf("APP_ENV=%q: expected %v, got %v", tc.value, tc.expected, got)
+		}
+	}
+}

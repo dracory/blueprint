@@ -13,7 +13,7 @@
   <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_t10_integrate_static_frontend</dd>
   <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">DEV</dd>
   <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">High</dd>
-  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-primary">In progress</span></dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Completed</span></dd>
   <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-03</dd>
   <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-11</dd>
 </dl>
@@ -37,12 +37,12 @@
 
 <h2>Acceptance Criteria</h2>
 <ul class="list-unstyled">
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>go test ./internal/routes ./public/...</code> passes if packages contain tests; otherwise evidence explains package coverage.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">The home page, auth page, dashboard shell, chat page, and management pages return expected content from the embedded filesystem.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Extensionless static paths resolve correctly and directory traversal attempts do not serve files outside <code>public/</code>.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Dynamic API and auth routes still behave correctly with the fallback wrapper enabled.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Browser smoke evidence shows the dashboard authenticating through the test flow and loading at least one API-backed page in the AI browser sandbox.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">No broken local asset references are found in the ported static files.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>go test ./internal/routes ./public/...</code> passes if packages contain tests; otherwise evidence explains package coverage.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">The home page, auth page, dashboard shell, chat page, and management pages return expected content from the embedded filesystem.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Extensionless static paths resolve correctly and directory traversal attempts do not serve files outside <code>public/</code>.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Dynamic API and auth routes still behave correctly with the fallback wrapper enabled.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Browser smoke evidence shows the dashboard authenticating through the test flow and loading at least one API-backed page in the AI browser sandbox.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">No broken local asset references are found in the ported static files.</label></li>
 </ul>
 
 <h2>Dependencies</h2>
@@ -124,7 +124,65 @@ go test -count=1 ./cmd/ai-browser ./cmd/server/...     ok (incl. updated sandbox
 go test -count=1 ./internal/middlewares/ ./internal/controllers/api/... ./internal/controllers/website/...  ok all packages
 go vet ./public/... ./internal/routes/                 clean</code></pre>
 
+<h3>Final remediation 2026-12-03 (production refusal reachability, nothing committed by DEV)</h3>
+<ul>
+  <li><strong>Fix:</strong> <code>cmd/ai-browser/main.go</code> now calls <code>prepareEnvironment()</code> at the top of <code>main()</code>, before any environment mutation. <code>prepareEnvironment()</code> first evaluates <code>externalProductionEnv()</code> — the externally supplied <code>APP_ENV</code> captured before the hardcoded override — and refuses with a non-zero exit when it is <code>production</code> (case-insensitive, trimmed). Only then does <code>setHardcodedEnv()</code> apply the sandbox testing environment. The post-config <code>IsEnvProduction()</code> check remains as defense in depth. Scope limited to <code>cmd/ai-browser</code> (main.go, main_test.go); no auth/API/T07/T08 files touched.</li>
+  <li><strong>Regression tests</strong> (<code>cmd/ai-browser/main_test.go</code>): <code>TestPrepareEnvironment_RefusesExternallySuppliedProduction</code> proves refusal with externally supplied <code>APP_ENV=production</code> AND that the process environment was not mutated before the guard (production marker survives — the exact regression being guarded); <code>TestPrepareEnvironment_AllowsNonProduction</code> proves empty/development/local/testing/staging all proceed into the intentional testing sandbox mode; <code>TestExternalProductionEnv</code> covers case/whitespace detection variants.</li>
+  <li><strong>Binary verification:</strong> <code>APP_ENV=production go run ./cmd/ai-browser</code> printed only <code>ERROR: AI browser must not run in production environment. Exiting.</code> and exited with status 1 — no seeding, no server start, zero occurrences of the test key or login URL in output (verified by grep). Normal invocation still prints the API test key banner and starts the server in the intentional sandbox testing mode.</li>
+  <li><strong>Commands:</strong> <code>go test -count=1 ./cmd/ai-browser ./public/... ./internal/routes/</code> — all ok; <code>go vet ./cmd/ai-browser</code> — clean; <code>go build ./cmd/ai-browser ./cmd/server</code> — clean.</li>
+</ul>
+
 <h2>Review Feedback</h2>
+<p><strong>Verdict: PASS</strong> — REV independently re-verified T10 on 2026-12-03 after the production-guard fix. MD may complete T10. The final blocker is resolved: an externally supplied <code>APP_ENV=production</code> is now rejected before any environment mutation, seeding, server startup, or test-key output. All prior fixed blockers remain fixed, the sandbox still operates in the intentional testing mode with the T04 browser auth flow working end to end, and the browser/API-backed dashboard acceptance evidence remains valid.</p>
+
+<h3>Final blocker re-verification: production refusal — resolved</h3>
+<ul>
+  <li><strong>Implementation inspected.</strong> <code>cmd/ai-browser/main.go:35-38</code> calls <code>prepareEnvironment()</code> at the top of <code>main()</code>, before any other work. <code>prepareEnvironment()</code> (lines 147-154) evaluates <code>externalProductionEnv()</code> — the externally supplied <code>APP_ENV</code> captured before the hardcoded override — and returns an error when it is <code>production</code>; <code>main()</code> prints the error and calls <code>os.Exit(1)</code>. Only on success does <code>setHardcodedEnv()</code> (line 152) apply the testing sandbox environment. The post-config <code>IsEnvProduction()</code> check (lines 58-61) remains as defense in depth. <code>externalProductionEnv()</code> (lines 158-160) is case-insensitive and trims whitespace.</li>
+  <li><strong>Binary behavioral verification (REV, independent).</strong> REV built the binary fresh and executed it with externally supplied <code>APP_ENV=production</code> under three variants (<code>production</code>, <code>PRODUCTION</code>, <code>" production "</code>). Output contained exactly one line — <code>ERROR: AI browser must not run in production environment. Exiting.</code> — with zero occurrences of the test key, login URL, seeded credentials, or server-startup output (verified by grep). Exit code verified as <strong>1</strong> via a Go <code>os/exec</code> harness. This exit code is itself proof the pre-mutation guard fired: the <code>os.Exit(1)</code> call exists only in the <code>prepareEnvironment</code> error branch, whereas the defense-in-depth branch uses plain <code>return</code> (exit 0). (Note: Git Bash <code>$?</code> misreported the exit code as 0 for this Windows binary — a shell artifact; the Go exec verification is authoritative.) No database seeding or port binding occurred.</li>
+  <li><strong>Regression tests pass.</strong> <code>TestPrepareEnvironment_RefusesExternallySuppliedProduction</code> proves refusal AND that the process environment was not mutated before the guard (production marker survives). <code>TestPrepareEnvironment_AllowsNonProduction</code> covers empty/development/local/testing/staging proceeding into the intentional testing mode. <code>TestExternalProductionEnv</code> covers case/whitespace variants. All pass in REV's run.</li>
+</ul>
+
+<h3>Regression checks — prior blockers remain fixed</h3>
+<ul>
+  <li><strong>Go source disclosure: still resolved.</strong> Live sandbox verification: <code>/embed.go</code> → 404, <code>/embed_test.go</code> → 404, <code>/go.mod</code> → 404. Package tests including the negative walk pass.</li>
+  <li><strong>Security headers on static responses: still resolved.</strong> Live verification of <code>/website/home</code> showed Content-Security-Policy, X-Frame-Options: DENY, X-Content-Type-Options: nosniff, Referrer-Policy: strict-origin-when-cross-origin, Permissions-Policy, Strict-Transport-Security, and X-Xss-Protection; <code>/shared/theme.js</code> → 200 with correct <code>application/javascript; charset=utf-8</code> content type (no dynamic content-type leak).</li>
+  <li><strong>Dynamic-first fallback: intact.</strong> Traversal attempt → 307 canonicalization then no static service; unknown path → 404 replay; <code>POST /api/auth/login</code> passes through to the dynamic API (both success and error responses observed). The full <code>internal/routes</code> test suite (dynamic-404 replay, POST bypass, SSE flush, large-response passthrough, non-shadowing) passes.</li>
+  <li><strong>Normal sandbox operation: preserved.</strong> Normal invocation seeds the sandbox, prints the API test key and ready-made <code>/auth/authknight/auth?once=...</code> login URL, and starts the server on 127.0.0.1:34756 in the intentional testing mode.</li>
+</ul>
+
+<h3>Browser/API-backed dashboard acceptance re-verified live</h3>
+<ul>
+  <li>REV started the sandbox binary and navigated a real browser to the printed <code>/auth/authknight/auth?once=&lt;test-key&gt;</code> URL: the page POSTed <code>/api/auth/login</code>, stored the session under <code>swiftai.session.v1</code> (<code>test@test.com</code>), and redirected to <code>/dashboard/home</code> — the T04 browser auth flow end to end.</li>
+  <li><code>/dashboard/home</code> rendered the API-backed persona count "1 total" (the persisted Smoke Persona). Direct Bearer-token API verification: <code>POST /api/auth/login</code> with the test key → 200 success with token; <code>/api/persona-count</code> → 200 <code>{"total":1}</code>; <code>/api/persona-list</code> → 200 success containing the Smoke Persona record; the same call without a token → error "Authorization token required" (auth boundary intact).</li>
+  <li>Extensionless pages <code>/auth/authknight/login</code> and <code>/dashboard/home</code> → 200 embedded content.</li>
+</ul>
+
+<h3>Commands run by REV (this round)</h3>
+<pre><code>go test -count=1 ./cmd/ai-browser ./public/... ./internal/routes/
+# ok project/cmd/ai-browser; ok project/public; ok project/internal/routes
+
+go vet ./cmd/ai-browser ./public/... ./internal/routes/        # clean
+go build ./cmd/ai-browser ./cmd/server ./public/... ./internal/routes/  # clean
+
+go build -o tmp/ai-browser-rev.exe ./cmd/ai-browser
+APP_ENV=production ./tmp/ai-browser-rev.exe   # plus PRODUCTION and " production " variants
+# single-line refusal, no seeding/startup/test-key output; exit code 1 (Go os/exec harness)
+
+# live sandbox curl + real-browser verification as described above;
+# temporary binary and scratch scripts removed afterwards</code></pre>
+
+<h3>Nonblocking notes</h3>
+<ul>
+  <li>Git Bash on Windows misreports this binary's exit code as 0 in interactive shells; the genuine exit code is 1 as proven through Go's <code>os/exec</code>. Operators relying on shell exit-code checks on Windows should be aware; this is a platform shell artifact, not a defect in the guard.</li>
+  <li>Dashboard home now shows "0 total" for chats rather than "—", indicating concurrent T06 chat-route wiring has landed since the last review; outside T10 scope, no regression observed.</li>
+  <li>The CMS-enabled catch-all caveat and cookie-vs-token product note remain documented nonblockers for the static-site configuration.</li>
+  <li>Concurrent T07/T08 work was not touched; REV modified no implementation files and committed nothing.</li>
+</ul>
+
+<p>No implementation files were changed by REV and nothing was committed. REV edited only this Review Feedback section.</p>
+
+<details>
+<summary>Previous review round (FAIL, 2026-12-03) — superseded, kept for the record</summary>
 <p><strong>Verdict: FAIL</strong> — REV independently re-verified T10 on 2026-12-03 after remediation. MD must not complete T10 yet. The two original static-filesystem blockers are fixed, the browser authentication evidence is now genuine, and the API-backed dashboard validation passes. However, the new AI-browser testing-mode change has a direct safety defect: the binary still does not refuse a production environment. Because that testing mode activates the test-key login shortcut, this remains a T10-blocking security issue in the remediation itself.</p>
 
 <h3>Blocking finding</h3>
@@ -177,6 +235,7 @@ APP_ENV=production timeout 8s ./tmp/ai-browser-rev
 </ul>
 
 <p>No implementation files were changed by REV and nothing was committed. REV edited only this Review Feedback section.</p>
+</details>
 </main>
 </body>
 </html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task: T08 Port OpenRouter Sync</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Task: T08 Port OpenRouter Sync</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_t08_port_openrouter_sync</dd>
+  <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">DEV</dd>
+  <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">High</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Completed</span></dd>
+  <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-03</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-09</dd>
+</dl>
+
+<h2>Description</h2>
+<p>Port the OpenRouter model catalog synchronization task and its administrator-only enqueue endpoint, preserving v1 behavior while adapting registration to main's task system.</p>
+
+<h2>Requirements</h2>
+<ol>
+  <li>Port <code>internal/tasks/openrouter_sync_models</code> from v1 into main with table-driven tests.</li>
+  <li>Preserve deterministic OpenRouter provider ID/model ID generation so repeated syncs update rather than duplicate rows.</li>
+  <li>Fetch the public OpenRouter <code>/models</code> catalog through an injectable base URL and HTTP client for testing.</li>
+  <li>Parse flexible numeric/string pricing, context lengths, input/output modalities, architecture, top-provider moderation, timestamps, Hugging Face IDs, canonical slugs, and raw metadata.</li>
+  <li>Upsert provider and models into agentstore with status/source fields matching v1 constants.</li>
+  <li>Support both direct execution and enqueueing through taskstore, matching v1's <code>enqueue=yes</code> behavior.</li>
+  <li>Register the task conditionally in main's task registration only when taskstore and agentstore are enabled.</li>
+  <li>Implement <code>/api/openrouter-sync-models</code> as a thin controller that enqueues the task.</li>
+  <li>Restrict the endpoint to administrators/superusers exactly as v1 does.</li>
+  <li>Use <code>httptest.Server</code> for OpenRouter responses in tests; no live external API calls in unit tests.</li>
+</ol>
+
+<h2>Acceptance Criteria</h2>
+<ul class="list-unstyled">
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>go test ./internal/tasks/openrouter_sync_models</code> passes.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>go test ./internal/controllers/api/model</code> includes passing coverage for the sync endpoint.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">A fake OpenRouter response creates/updates provider and model rows with expected pricing, context, modalities, source, and metadata.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Running the sync twice against the same fixture does not create duplicate providers or models.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Tests prove non-administrator users cannot enqueue sync and administrator/superuser users can.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Tests prove malformed JSON, HTTP failure, empty model IDs, and partial model failures are handled without panics.</label></li>
+</ul>
+
+<h2>Dependencies</h2>
+<ul>
+  <li><a href="2026_12_03_t02_wire_agentstore_blueprint.html">T02 Wire Agentstore into Blueprint</a></li>
+  <li><a href="2026_12_03_t04_reconcile_api_auth.html">T04 Reconcile API Authentication</a></li>
+  <li>Can run in parallel with T05 once the store is wired.</li>
+</ul>
+
+<h2>Notes</h2>
+<p>Do not schedule automatic recurring synchronization unless GOD separately approves the cadence. This task only ports manual/enqueue behavior present in v1.</p>
+
+<h2>Evidence</h2>
+<p>Implemented on 2026-12-03. Nothing was committed.</p>
+
+<h3>Test commands</h3>
+<pre><code>go test -count=1 ./internal/tasks/openrouter_sync_models ./internal/controllers/api/model ./internal/tasks ./internal/tasks/constants ./internal/controllers/api
+ok  	project/internal/tasks/openrouter_sync_models	0.220s
+ok  	project/internal/controllers/api/model	0.321s
+ok  	project/internal/tasks	0.067s
+ok  	project/internal/tasks/constants	0.007s
+ok  	project/internal/controllers/api	0.036s</code></pre>
+<pre><code>go vet ./internal/tasks/openrouter_sync_models ./internal/controllers/api/model ./internal/tasks ./internal/tasks/constants
+# no findings
+go build ./internal/tasks/... ./internal/controllers/api/model/... ./pkg/agentstore/...
+# builds cleanly</code></pre>
+<p><code>go test ./internal/controllers/api/...</code> (all API packages) also passes.</p>
+
+<h3>Implemented behavior</h3>
+<ul>
+  <li>Ported <code>internal/tasks/openrouter_sync_models</code> from v1 verbatim where possible: deterministic SHA256 provider ID (<code>provider:openrouter</code>) and model IDs (<code>providerID:providerModelKey</code>), flexible string/number pricing parsing, top-provider context length winning over model context length, canonical slug/HuggingFace/modality/moderation description enrichment, created-timestamp application, raw API payload stored under <code>openrouter_api_data</code> in provider metadata, source <code>OpenRouter API</code> and active statuses.</li>
+  <li>Adapted the task to main's renamed agent store (<code>GetAgentStore</code>/<code>IsDisabledAgentStore</code> instead of v1's persona store accessor) and to the shared alias constant <code>constants.OpenRouterSyncModelsTaskAlias</code>.</li>
+  <li>Base URL and HTTP client are injectable per instance via <code>SetBaseURL</code>/<code>SetHTTPClient</code> (defaulting to the public OpenRouter API and <code>http.DefaultClient</code>), so tests use only <code>httptest.Server</code> fakes and never mutate package-level state (parallel-safe, unlike v1's mutable package variable).</li>
+  <li><code>POST /api/openrouter-sync-models</code> is a thin admin/superuser-only enqueue controller inside <code>internal/controllers/api/model</code>, registered in that package's <code>routes.go</code> exactly as v1 did; central <code>internal/controllers/api/routes.go</code> needed no edit because <code>model.Routes</code> is already aggregated there.</li>
+  <li>Task registration is conditional in <code>internal/tasks/register_tasks.go</code>: the handler is registered only when the task store is enabled (early return) and the agent store is enabled.</li>
+  <li>Direct execution and <code>enqueue=yes</code> behavior match v1; no automatic recurring schedule was added.</li>
+</ul>
+
+<h3>Test coverage highlights</h3>
+<ul>
+  <li>Fake OpenRouter fixture proves provider/model creation with string and numeric pricing, context lengths, input/output modalities, moderated flag, HuggingFace ID, canonical slug, created timestamp, source constants, and raw metadata.</li>
+  <li>Running the sync twice against the same fixture yields exactly 1 provider and 2 models (deterministic IDs upsert instead of duplicating).</li>
+  <li>Soft-deleted models remain soft-deleted after a sync (upsert never resurrects them).</li>
+  <li>Malformed JSON, HTTP 500/401, nil HTTP client, empty base URL, and empty/whitespace model IDs are handled without panics; empty-ID models are skipped while valid siblings sync.</li>
+  <li>Enqueue fails without a task store, succeeds with one (once the definition is registered), and <code>enqueue=yes</code> enqueues instead of executing.</li>
+  <li>Endpoint tests prove unauthenticated requests, plain users are rejected (<code>unauthorized</code>), while administrator and superuser tokens succeed and a queued <code>OpenRouterSyncModelsTask</code> row exists afterwards; controller-level tests cover missing user, missing task store, and nil app.</li>
+  <li>Registration tests prove the task is absent without the agent store and present with it.</li>
+</ul>
+
+<h3>Intentional differences from v1</h3>
+<ul>
+  <li>Injected per-instance base URL/HTTP client instead of v1's mutable package-level <code>openRouterBaseURL</code> (removes the parallel-test race).</li>
+  <li>Store accessor renamed to main's agent store terminology; alias routed through <code>internal/tasks/constants</code>.</li>
+</ul>
+
+<h3>Notes for the reviewer</h3>
+<ul>
+  <li><code>internal/controllers/api/routes_test.go</code> route count was updated 32 &rarr; 33 for the new endpoint. T07 runs concurrently in <code>internal/controllers/api/mcp</code> and may need to adjust the same count when it lands; at the time of this writing <code>go build ./...</code> fails only inside T07's in-progress mcp package (<code>helpers.go: undefined: sort</code>), which is outside T08 scope.</li>
+  <li>Some lines exceed 100 characters where v1 struct-field comments and JSON test fixtures were preserved verbatim; this mirrors the ported source and neighboring files.</li>
+</ul>
+
+<h2>Review Feedback</h2>
+<p><strong>Verdict: PASS WITH NOTES</strong> — independently verified by REV on 2026-12-03. MD may complete T08. No T08-blocking correctness, authorization, registration, or test-isolation defect was found.</p>
+
+<h3>Independent verification performed</h3>
+<ul>
+  <li>Read the implementation directly in <code>internal/tasks/openrouter_sync_models/openrouter_sync_models_task.go</code>, <code>internal/controllers/api/model/openrouter_sync_controller.go</code>, <code>internal/controllers/api/model/routes.go</code>, <code>internal/controllers/api/routes.go</code>, <code>internal/tasks/register_tasks.go</code>, related constants/tests, and the corresponding v1 files on <code>v1-static-frontend-cleanlit</code>.</li>
+  <li>Deterministic IDs are correct and v1-compatible: provider ID is SHA256 of <code>provider:openrouter</code> and model IDs are SHA256 of <code>providerID:providerModelKey</code> after trimming whitespace (<code>openrouter_sync_models_task.go</code> lines 404-430). The permanent repeat-sync test proves two runs leave exactly one provider and two models.</li>
+  <li>The sync uses the required v1 status/source constants: provider <code>PROVIDER_STATUS_ACTIVE</code>, model <code>STATUS_ACTIVE</code>, and model source <code>SOURCE_OPENROUTER_API</code> (lines 176-184 and 226-233). Agentstore upsert behavior was inspected; repeated syncs update rather than duplicate.</li>
+  <li>Fixture coverage and implementation verify string and numeric pricing through <code>jsonFloat64</code>, model/top-provider context precedence, input/output modalities, architecture modality, moderation enrichment, created timestamps, Hugging Face IDs, canonical slugs, supported/default parameters, and metadata under <code>openrouter_api_data</code>. I additionally ran a temporary same-package REV test that deserialized the stored metadata and asserted the nested pricing, architecture, top-provider, canonical-slug, Hugging Face, created, and supported-parameters fields; it passed and the temporary file was removed.</li>
+  <li>Direct execution and <code>enqueue=yes</code> match v1: direct calls execute, while <code>enqueue=yes</code> outside queued execution enqueues and does not create provider rows. <code>Enqueue</code> correctly requires a task store and uses <code>TaskDefinitionEnqueueByAlias</code> (lines 130-143 and 154-163).</li>
+  <li>Task registration is conditional as required: <code>RegisterTasks</code> returns when the task store is absent/disabled and appends the OpenRouter handler only when the agent store is enabled (<code>internal/tasks/register_tasks.go</code> lines 27-73). Registration tests cover both presence and absence. No recurring schedule or automatic sync invocation was found; startup registration only registers the definition.</li>
+  <li><code>POST /api/openrouter-sync-models</code> is registered through the model package and central API aggregation, protected by the API auth middleware (<code>model/routes.go</code> lines 30-32). The controller is thin and only validates app/user/role/task store, enqueues, and returns a generic success/error response (<code>openrouter_sync_controller.go</code> lines 26-50).</li>
+  <li>Authorization matches v1 exactly: unauthenticated users are rejected by middleware/context validation, plain users receive the v1 unauthorized message, administrators succeed, and superusers succeed. Tests use real seeded sessions/users and prove a queued <code>OpenRouterSyncModelsTask</code> row exists after an administrator call.</li>
+  <li>Error handling was verified for malformed JSON, HTTP 401/500, nil HTTP client, empty base URL, missing agent store/task store, empty or whitespace model IDs, and soft-deleted models. Empty-ID entries are skipped while valid siblings sync. Upsert errors are logged and the loop continues at lines 261-264.</li>
+  <li>The permanent test suite does not contain a named injected-<code>ModelUpsert</code>-failure test, so I wrote a temporary same-package REV test using a store wrapper that failed one model upsert. The handler still returned success, continued to the valid sibling, and persisted exactly that sibling; the test passed and the temporary file was removed. This independently proves the implementation behavior, but see the coverage note below.</li>
+  <li>No test was found that depends on the live OpenRouter service. Sync tests use <code>httptest.Server</code>; enqueue/auth tests do not perform the external fetch. The injected base URL/client design is per-instance and removes v1's mutable package-level test race.</li>
+  <li>Endpoint/error-response security is acceptable for this compatibility slice. The API response does not expose the underlying enqueue/database error, provider keys are not involved in the endpoint response, and authorization is enforced before enqueueing. Internal store errors are logged rather than returned.</li>
+</ul>
+
+<h3>Commands run by REV</h3>
+<ul>
+  <li><code>go test -count=1 ./internal/tasks/openrouter_sync_models ./internal/controllers/api/model ./internal/tasks ./internal/tasks/constants ./internal/controllers/api</code> — passed.</li>
+  <li><code>go vet ./internal/tasks/openrouter_sync_models ./internal/controllers/api/model ./internal/tasks ./internal/tasks/constants ./internal/controllers/api &amp;&amp; go build ./internal/tasks/... ./internal/controllers/api/model/... ./pkg/agentstore/...</code> — passed with no output.</li>
+  <li><code>go test -count=1 ./internal/controllers/api/...</code> — passed, including the concurrently active MCP API package.</li>
+  <li><code>go test ./...</code> — passed repository-wide in this run. I did not reproduce the currently reported MCP compile errors; concurrent T07/T10 work may have changed since the task evidence was written, but no unrelated failure blocked this review.</li>
+  <li><code>go test -count=1 ./internal/tasks/openrouter_sync_models -run 'TestRevTmp' -v</code> using temporary REV-only tests for nested metadata shape and injected partial upsert failure — passed; the temporary test file was deleted immediately afterwards.</li>
+</ul>
+
+<h3>Nonblocking risks and follow-up notes</h3>
+<ul>
+  <li><strong>Inherited credential overwrite risk:</strong> every sync constructs the provider with <code>SetAPIKey("")</code> and provider upsert updates <code>api_key</code>. This exactly matches v1, but it can wipe the OpenRouter credential needed by later completion flows after an administrator runs a sync. T12/production hardening should decide whether sync must preserve an existing key; do not silently change it in T08 because that would deviate from the requested port behavior.</li>
+  <li><strong>Inherited provider restore inconsistency:</strong> model upsert omits <code>soft_deleted_at</code>, so soft-deleted models remain deleted, but provider upsert includes <code>soft_deleted_at</code> and the fresh provider object carries the max-datetime sentinel. A soft-deleted OpenRouter provider can therefore be resurrected by sync. This comes from the ported v1 agentstore behavior and should be consciously addressed or accepted in hardening, not hidden here.</li>
+  <li><code>openrouter_api_data</code> is not literally the untouched raw JSON object: it is the typed v1 struct re-marshalled after decoding. All v1-modeled fields required by this task round-trip, but unknown/future OpenRouter fields such as unmodeled rate-limit metadata are dropped. This is v1-compatible; if true raw-fidelity is desired, T12 should explicitly change and test it.</li>
+  <li>The production fetch path uses <code>http.DefaultClient</code> and <code>context.Background()</code> without a timeout or cancellation hook. A stuck connection can pin a queue worker. This is inherited v1 behavior and not a T08 compatibility failure, but a bounded timeout should be considered before production cutover.</li>
+  <li>The 10 MiB response cap uses <code>io.LimitReader</code> without detecting truncation. If the catalog grows beyond the cap, the result becomes malformed JSON and the whole sync fails safely but without a specific truncation error. Acceptable for the port; worth hardening later.</li>
+  <li>The permanent tests cover empty-ID partial input and the code visibly continues after per-model upsert errors, but they do not permanently pin the injected-upsert-failure scenario that REV verified ad hoc. Adding that small regression test is recommended, though not a completion blocker because the implementation behavior was independently proven and the other required failure modes are covered.</li>
+  <li>A malformed or nonnumeric pricing string fails JSON decoding for the entire response rather than skipping only that model. This also matches the ported v1 parser; it fails closed without a panic or partial bad write.</li>
+</ul>
+
+<p>No implementation files were changed by REV, nothing was committed, and concurrent T07/T10 work was not modified. REV edited only this Review Feedback section.</p>
+</main>
+</body>
+</html>

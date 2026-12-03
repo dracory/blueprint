@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -31,7 +32,10 @@ func main() {
 	flag.BoolVar(&isAdmin, "admin", false, "Assign administrator role to the auto-seeded user")
 	flag.Parse()
 
-	setHardcodedEnv()
+	if err := prepareEnvironment(); err != nil {
+		fmt.Println("ERROR:", err.Error())
+		os.Exit(1)
+	}
 
 	email := withUser
 	if email == "" {
@@ -122,6 +126,37 @@ func main() {
 			slog.Error("Server shutdown failed", "error", err)
 		}
 	}
+}
+
+// prepareEnvironment guards the sandbox before any environment mutation and
+// only then applies the hardcoded sandbox environment.
+//
+// Business Logic:
+//  1. If the operator externally supplied APP_ENV=production, refuse before
+//     any mutation. Without this ordering the hardcoded testing override
+//     would erase the production marker, the later IsEnvProduction check
+//     would be dead code, and the sandbox would start with the testing-only
+//     auth shortcut active in a production-shaped environment.
+//  2. Otherwise apply the disposable sandbox environment.
+//
+// Parameters:
+//   - none
+//
+// Returns:
+//   - error: non-nil when the sandbox must refuse to start
+func prepareEnvironment() error {
+	if externalProductionEnv() {
+		return fmt.Errorf("AI browser must not run in production environment. Exiting.")
+	}
+
+	setHardcodedEnv()
+	return nil
+}
+
+// externalProductionEnv reports whether APP_ENV=production was supplied
+// externally, before the sandbox overwrites the process environment.
+func externalProductionEnv() bool {
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "production")
 }
 
 func setHardcodedEnv() {

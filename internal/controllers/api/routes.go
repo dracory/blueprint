@@ -5,6 +5,7 @@ import (
 	"project/internal/app"
 	apiauth "project/internal/controllers/api/auth"
 	"project/internal/controllers/api/chat"
+	"project/internal/controllers/api/mcp"
 	"project/internal/controllers/api/model"
 	"project/internal/controllers/api/persona"
 	"project/internal/controllers/api/prompt"
@@ -23,6 +24,7 @@ func Routes(application app.AppInterface) []rtr.RouteInterface {
 	routes = append(routes, provider.Routes(application)...)
 	routes = append(routes, model.Routes(application)...)
 	routes = append(routes, chat.Routes(application)...)
+	routes = append(routes, mcp.Routes(application)...)
 	routes = append(routes, prompt.Routes(application)...)
 	return routes
 }

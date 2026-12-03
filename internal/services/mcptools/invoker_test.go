@@ -3,6 +3,7 @@ package mcptools
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"project/internal/testutils"
@@ -62,5 +63,15 @@ func TestLoadServerCredentialsVaultErrorsAreSafePublicMessages(t *testing.T) {
 	credentialError, ok := err.(*CredentialError)
 	if !ok || credentialError.PublicMessage != "vault store is required" {
 		t.Fatalf("error = %#v, want vault store is required", err)
+	}
+}
+
+func TestRedactedErrorPreservesCancellationCauseWithoutChangingMessage(t *testing.T) {
+	err := &RedactedError{Message: "safe public timeout", Err: context.DeadlineExceeded}
+	if err.Error() != "safe public timeout" {
+		t.Errorf("Error() = %q, want sanitized message", err.Error())
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Error("RedactedError does not preserve context deadline cause")
 	}
 }

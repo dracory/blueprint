@@ -6,7 +6,6 @@ package mcptools
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"sort"
 	"strings"
 	"time"
@@ -43,6 +42,28 @@ func (e *CredentialError) Error() string {
 }
 
 func (e *CredentialError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Err
+}
+
+// RedactedError exposes only the sanitized message while preserving the
+// original cause for errors.Is/errors.As inspection (notably context
+// cancellation and deadline errors).
+type RedactedError struct {
+	Message string
+	Err     error
+}
+
+func (e *RedactedError) Error() string {
+	if e == nil {
+		return ""
+	}
+	return e.Message
+}
+
+func (e *RedactedError) Unwrap() error {
 	if e == nil {
 		return nil
 	}
@@ -172,7 +193,7 @@ func (i *Invoker) ListTools(
 	client := mcpclient.NewHttpClient(i.clientTimeout)
 	tools, err := client.ListTools(ctx, strings.TrimSpace(server.GetBaseURL()), credentials.Headers)
 	if err != nil {
-		return nil, errors.New(RedactSecretValues(err.Error(), credentials))
+		return nil, &RedactedError{Message: RedactSecretValues(err.Error(), credentials), Err: err}
 	}
 	return tools, nil
 }
@@ -199,7 +220,10 @@ func (i *Invoker) CallTool(
 		arguments,
 	)
 	if err != nil {
-		return mcpclient.CallToolResult{}, errors.New(RedactSecretValues(err.Error(), credentials))
+		return mcpclient.CallToolResult{}, &RedactedError{
+			Message: RedactSecretValues(err.Error(), credentials),
+			Err:     err,
+		}
 	}
 	return result, nil
 }
