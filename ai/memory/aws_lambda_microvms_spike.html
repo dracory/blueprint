@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike: AWS Lambda MicroVMs</title>
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Spike: AWS Lambda MicroVMs</h1>
+<p><span class="badge text-bg-success">Completed</span> 2026-12-03</p>
+
+<h2>Spike question</h2>
+<p>What are AWS Lambda MicroVMs, what do they cost and constrain, and are they relevant to SwiftAI?</p>
+
+<h2>Executive summary</h2>
+<p>AWS Lambda MicroVMs are a generally available serverless compute primitive for running user- or AI-generated code inside separate Firecracker virtual machines. They combine VM-level isolation, snapshot-based startup, direct HTTPS connectivity, suspend/resume with memory and disk state preserved, and explicit lifecycle control. AWS launched them on 2026-06-22 and expanded them to 21 regions by 2026-11-20.</p>
+<p>They are not a replacement for the SwiftAI web application, ordinary Lambda functions, containers behind a load balancer, or durable customer storage. They are a primitive for isolated per-user, per-session, or per-job execution environments.</p>
+
+<h2>Verdict</h2>
+<p><strong>Technically strong future fit for hosted agent sandboxes and untrusted code execution; do not adopt now.</strong></p>
+<p>SwiftAI's immediate priority is completing the v1 port. The current product scope is model orchestration, personas, prompt libraries, MCP integration, chat, and CMS functionality; it does not yet need a production primitive for executing arbitrary untrusted customer code. Adopting Lambda MicroVMs would be a technical architecture change and a new AWS dependency, so it requires GOD approval before implementation.</p>
+<p>Re-evaluate after the port is stable if the roadmap adds hosted agent workspaces, customer-controlled code execution, sandboxed MCP tool execution, CI-like test runs, or per-tenant AI coding environments.</p>
+
+<h2>What the service is</h2>
+<ul>
+  <li>A MicroVM is an isolated Amazon Linux 2023 execution environment for one tenant, session, or job. It has its own kernel, memory space, and disk state.</li>
+  <li>A MicroVM image is a versioned snapshot built from a zip artifact in S3 containing a Dockerfile and application files. Lambda builds the image, starts the application, waits for initialization, and snapshots memory and disk.</li>
+  <li>Each running MicroVM gets a dedicated public HTTPS endpoint. There is no load balancing across multiple MicroVMs from one endpoint.</li>
+  <li>Inbound traffic supports HTTP/2, gRPC, and WebSockets. Requests require a JWE token in the <code>X-aws-proxy-auth</code> header, scoped to a MicroVM, expiry, and allowed ports.</li>
+  <li>Lifecycle is explicit: <code>run-microvm</code>, optional suspend/resume, then terminate. Maximum total lifespan is 8 hours, including running and suspended time.</li>
+  <li>Lifecycle hooks are HTTP endpoints inside the image. Runtime hook timeouts are short: the AWS default is 1 second and the documented maximum is 60 seconds, so heavyweight initialization must happen in the image build or asynchronously after acknowledging the hook.</li>
+  <li>Idle policies can automatically suspend after a traffic-free interval and auto-resume when traffic returns. Endpoint traffic is the activity signal, so asynchronous background work needs a deliberately disabled or long idle timeout.</li>
+  <li>Ingress connectors are <code>HTTP_INGRESS</code>, <code>SHELL_INGRESS</code>, and <code>NO_INGRESS</code>. Shell access is intended for development only. Egress defaults to public internet unless configured through a VPC network connector.</li>
+  <li>Go support exists through <code>github.com/aws/aws-sdk-go-v2/service/lambdamicrovms</code>.</li>
+</ul>
+
+<h2>Sizing, performance, and limits</h2>
+<ul>
+  <li>Baseline sizes: 0.5 GB/0.25 vCPU, 1 GB/0.5 vCPU, 2 GB/1 vCPU (default), 4 GB/2 vCPU, and 8 GB/4 vCPU.</li>
+  <li>Each MicroVM can vertically scale to 4x baseline, up to 32 GB/16 vCPU for the largest baseline.</li>
+  <li>Maximum disk scales from 10 GB at the smallest baseline to 128 GB at the largest.</li>
+  <li>ARM64 is the default architecture. x86_64 is supported on newer base images, but not in every MicroVM region.</li>
+  <li>Endpoint bandwidth scales at 2 MB/s per vCPU sustained, with 10 MB per vCPU burst. This is a significant constraint for file-heavy or streaming workloads.</li>
+  <li>Per-MicroVM concurrency is a floor of 150 connections plus 50 per additional vCPU, capped at 600. Requests per second are limited and size-dependent.</li>
+  <li>Default account memory quota is 800 GB per region, or 2,048 GB in several large regions, burstable to 4x. Quotas are adjustable.</li>
+  <li>Lifecycle API rates are low by default: <code>RunMicrovm</code> and <code>ResumeMicrovm</code> are 5 TPS, <code>SuspendMicrovm</code> 2 TPS, and <code>TerminateMicrovm</code> 10 TPS. Burst launch design must account for this.</li>
+</ul>
+
+<h2>Measured behavior reported by early users</h2>
+<p>AWS says "near-instant" but does not publish a latency SLA. Independent hands-on measurements in November 2026 found approximately 1.8 seconds to <code>RUNNING</code> and 2.3 seconds to the first response for a small Python worker in us-east-1; other image shapes measured slower. Suspend commonly took about 1-2 seconds and resume about 1.2-1.5 seconds. A production customer reported fresh sandbox startup around 2-3 seconds at p95 and uses a warm pool when sub-100 ms attachment is required.</p>
+<p>Important default behavior: with only <code>--image-identifier</code>, a run uses an 8-hour maximum duration, HTTP ingress, public internet egress, no execution role, and no idle policy. Without an idle policy it does not suspend on its own. When an idle policy is configured, endpoint traffic is the activity signal; CPU-busy background work without endpoint traffic can still be treated as idle.</p>
+
+<h2>Pricing and unit economics</h2>
+<p>Pricing has four parts: compute per second, snapshot reads and writes, snapshot storage, and standard AWS data transfer. The AWS examples below use US East (N. Virginia) Graviton pricing.</p>
+<ul>
+  <li>Compute: <code>$0.0000276944</code> per vCPU-second plus <code>$0.0000036667</code> per GB-second.</li>
+  <li>Default 2 GB/1 vCPU baseline while running: approximately <strong>$0.1261 per hour</strong>. Full 8 GB/4 vCPU peak: approximately <strong>$0.5044 per hour</strong>.</li>
+  <li>Snapshot write on suspend: about <code>$0.0038</code> per GB. Snapshot read on launch or resume: about <code>$0.00155</code> per GB.</li>
+  <li>Snapshot storage: <code>$0.08</code> per GB-month. Image storage has a one-week minimum retention period.</li>
+  <li>AWS's coding-assistant example: 100 developers, 20 days/month, 2.5 active hours/day, 6 suspend/resume cycles/day, 5 standard images. Total about <strong>$1,241/month</strong>, or <strong>$12.41 per developer/month</strong>, before data transfer and any control-plane costs.</li>
+  <li>AWS's CI/security-scan example: 10,000 jobs/month, 10 minutes/job, 8 GB/4 vCPU baseline with 10% at peak. Total about <strong>$1,124/month</strong>, or <strong>$0.112 per job</strong>, before data transfer and control-plane costs.</li>
+</ul>
+<p>Cost implication: always-on interactive environments are expensive if left running. The economic model only works if suspension is aggressive, lifetime is bounded, and product pricing allocates sandbox cost to the customer or plan that causes it.</p>
+
+<h2>Security model and operational traps</h2>
+<ul>
+  <li>Firecracker gives strong isolation, but application-level isolation is still our responsibility: tenant identity, token scope, egress policy, IAM role scope, logging, and audit trails remain control-plane concerns.</li>
+  <li>All MicroVMs launched from the same image share identical initial memory and disk state. Independent testing reproduced duplicated boot IDs and duplicated PRNG sequences across instances restored from the same snapshot. IDs, secrets, random seeds, machine identity, and similar unique material must be generated after launch from a cryptographic source, not during image build.</li>
+  <li>Credentials and network connections captured in a snapshot may be invalid after launch or resume. Use run/resume lifecycle hooks to refresh credentials and re-establish connections.</li>
+  <li>Lifecycle hooks are HTTP endpoints inside the MicroVM. Because routing is port-based and not path-filtered, production hook handlers should live on a dedicated port excluded from caller tokens.</li>
+  <li>Do not attach <code>SHELL_INGRESS</code> to production MicroVMs.</li>
+  <li>Do not put secrets in the image. Pass references through controlled launch payloads and let a least-privilege execution role retrieve only what that session needs.</li>
+  <li>Default public internet egress is risky for untrusted code. Production use should route through a VPC connector, security groups, and preferably an explicit egress proxy or allowlist.</li>
+  <li>Runtime stdout/stderr reaches CloudWatch only when an execution role with the right log permissions is supplied. CloudTrail records control-plane API calls.</li>
+  <li>Customer-managed KMS keys are supported, but not uniformly across all 21 regions.</li>
+</ul>
+
+<h2>Relevance to SwiftAI</h2>
+<p>Potential future uses:</p>
+<ul>
+  <li>Hosted agent workspaces where each customer session receives an isolated Linux environment.</li>
+  <li>Sandboxed execution of AI-generated scripts, transformations, or test commands.</li>
+  <li>Isolated execution of untrusted or customer-supplied MCP-adjacent tools.</li>
+  <li>Per-tenant security scanning, repository analysis, or CI-like validation jobs.</li>
+  <li>Ephemeral browser or coding-agent workers with no shared state across customers.</li>
+</ul>
+<p>Poor fits:</p>
+<ul>
+  <li>The main SwiftAI web/API server. MicroVM endpoints are per-instance, not load-balanced service endpoints, and each environment has an 8-hour maximum lifetime.</li>
+  <li>Long-lived customer machines or persistent development environments. State survives suspend/resume only within the 8-hour lifecycle unless externalized to S3 Files, EFS, object storage, or a database.</li>
+  <li>High-bandwidth file transfer or media workloads because endpoint bandwidth is limited per vCPU.</li>
+  <li>Simple LLM calls or short deterministic jobs where ordinary Lambda functions, containers, or direct provider APIs are cheaper and simpler.</li>
+  <li>Anything requiring unauthenticated inbound access; endpoint authentication is mandatory.</li>
+</ul>
+
+<h2>Competitive position</h2>
+<p>Lambda MicroVMs overlap with E2B and Modal Sandboxes. E2B is a more productized sandbox API and can be cheaper for simple allocated compute, but adds a vendor layer outside our cloud boundary. Modal emphasizes active-resource bursting and broad compute workloads. Lambda MicroVMs are most attractive when SwiftAI wants isolation inside an AWS account, IAM-scoped access to private resources, VPC egress, CloudTrail audit, CloudWatch logs, KMS control, and direct use of the Go AWS SDK.</p>
+<p>AWS also offers Bedrock AgentCore sandbox capabilities. AgentCore is the more managed agent-centric path; Lambda MicroVMs are the lower-level primitive when SwiftAI needs to own the environment, worker behavior, lifecycle, and network boundary.</p>
+
+<h2>Recommended future architecture if adopted</h2>
+<ol>
+  <li>Create a provider-independent <code>SandboxProvider</code> interface in SwiftAI rather than exposing AWS APIs to product code.</li>
+  <li>Use one MicroVM per customer session or job. Never share a MicroVM across tenants.</li>
+  <li>Build a small worker image that exposes lifecycle hooks and either pulls work from a queue or receives narrowly scoped HTTPS commands.</li>
+  <li>Keep orchestration in SwiftAI: session registry, idempotency keys, token issuance, spend caps, audit events, timeouts, and termination sweeps.</li>
+  <li>Use no shell ingress in production, least-privilege execution roles, explicit egress policy, short-lived port-scoped auth tokens, and lifecycle hooks on dedicated ports.</li>
+  <li>Auto-suspend aggressively, terminate explicitly, and externalize durable files before the 8-hour lifecycle ends.</li>
+  <li>Measure cost per session, per customer, and per feature before exposing the capability broadly.</li>
+</ol>
+
+<h2>Reference implementations</h2>
+<ul>
+  <li>AWS's <code>sample-lambda-microvm-claude-managed-agents</code> demonstrates a webhook-verifying launcher, DynamoDB idempotency, one MicroVM per Claude session, credential separation, and self-termination.</li>
+  <li>AWS's <code>sample-serverless-ai-sandbox</code> demonstrates a broader sandbox control plane with governed egress, MCP tools, multi-tenancy, SDKs, and optional persistent S3-backed workspaces. It is explicitly a non-production sample, but useful as architecture evidence.</li>
+  <li>AWS's durable-functions MicroVM extension is only a developer preview and currently TypeScript/Python-oriented; do not design SwiftAI's Go core around it yet.</li>
+</ul>
+
+<h2>Open questions for a future proof of concept</h2>
+<ol>
+  <li>What are measured cold-start and resume latencies for a Go worker image in our chosen region?</li>
+  <li>Can a single Go worker support the lifecycle hooks, task protocol, streaming output, and graceful termination semantics we need?</li>
+  <li>What is the real cost per completed agent session when idle time, snapshot churn, data transfer, CloudWatch, and control-plane invocations are included?</li>
+  <li>How should tenant files persist beyond the 8-hour maximum lifetime?</li>
+  <li>Can egress be restricted strongly enough for untrusted customer code while still allowing approved model and MCP traffic?</li>
+  <li>Does AWS capacity and the low default lifecycle API rate fit the expected burst shape?</li>
+</ol>
+
+<h2>Sources</h2>
+<ul>
+  <li><a href="https://aws.amazon.com/lambda/lambda-microvms/">AWS Lambda MicroVMs product page</a></li>
+  <li><a href="https://aws.amazon.com/about-aws/whats-new/2026/06/aws-lambda-microvms/">Launch announcement, 2026-06-22</a></li>
+  <li><a href="https://aws.amazon.com/blogs/compute/announcing-lambda-microvms-serverless-compute-environments-with-vm-level-isolation-and-near-instant-startup/">AWS Compute Blog launch deep dive</a></li>
+  <li><a href="https://aws.amazon.com/lambda/pricing/">AWS Lambda pricing</a></li>
+  <li><a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-microvms-guide.html">AWS Lambda MicroVMs developer guide</a></li>
+  <li><a href="https://docs.aws.amazon.com/lambda/latest/dg/microvms-launching.html">Running and using MicroVMs</a></li>
+  <li><a href="https://docs.aws.amazon.com/lambda/latest/dg/microvms-networking.html">MicroVM networking</a></li>
+  <li><a href="https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html">Lambda quotas</a></li>
+  <li><a href="https://aws.amazon.com/blogs/compute/running-self-hosted-ai-agent-sandboxes-with-aws-lambda-microvms/">AWS self-hosted AI agent sandbox architecture</a></li>
+  <li><a href="https://github.com/aws-samples/sample-lambda-microvm-claude-managed-agents">AWS sample: Claude self-hosted sandboxes</a></li>
+  <li><a href="https://github.com/aws-samples/sample-serverless-ai-sandbox">AWS sample: serverless AI sandbox</a></li>
+  <li><a href="https://www.my2cents.ai/deep-dive/lambda-microvms/">Independent hands-on lifecycle measurements</a></li>
+  <li><a href="https://laithalsaadoon.github.io/microvms-agentd/internals/platform/">Independent measured platform behavior</a></li>
+  <li><a href="https://www.tryprofound.com/engineering/scaling-aim-with-aws-lambda-microvms">Production customer experience at Profound</a></li>
+</ul>
+</main>
+</body>
+</html>

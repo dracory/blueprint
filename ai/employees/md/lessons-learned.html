@@ -30,12 +30,17 @@
   <li><strong>Before declaring product code missing, inspect branch topology and deployed behavior; main is not necessarily the live product lineage.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>When porting deployed systems, migration signatures, table names, endpoint paths, and payload shapes are compatibility contracts even if internal names are modernized.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>Employee aliases should be short, memorable, and broad enough for the company stage; prefer DEV/REV-style function names and elite full-stack generalists before narrow specialists.</strong> <small>(learned 2026-12-03)</small></li>
+  <li><strong>Infrastructure spikes must end with an adoption verdict, unit economics, hard limits, security traps, poor fits, and a re-evaluation trigger.</strong> <small>(learned 2026-12-03)</small></li>
 </ul>
 </section>
 
 <section id="entries">
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
+<article class="mb-4">
+  <h3>Infrastructure spikes: Make the decision boundary explicit (2026-12-03)</h3>
+  <p><strong>Infrastructure spikes must end with an adoption verdict, unit economics, hard limits, security traps, poor fits, and a re-evaluation trigger.</strong> During the AWS Lambda MicroVMs spike, the useful output was not a summary of AWS marketing copy but a decision-ready boundary: strong future fit for hosted agent sandboxes, no current adoption because the v1 port is the priority, cost only works with aggressive suspension, and any implementation requires GOD approval because it is a technical architecture change and new cloud dependency.</p>
+</article>
 <article class="mb-4">
   <h3>Hiring: Name roles for use, not technology narrowness (2026-12-03)</h3>
   <p><strong>Employee aliases should be short, memorable, and broad enough for the company stage; prefer DEV/REV-style function names and elite full-stack generalists before narrow specialists.</strong> While hiring for the SwiftAI port, the first role was framed as a Go engineer with alias ENG. GOD corrected the role: the company needs full-stack capability, and DEV is easier to remember. The durable lesson is that employee identity should match how GOD will use the role and the breadth the company stage requires, not just the primary implementation language. This rule was also added to the hiring skill.</p>
