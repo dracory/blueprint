@@ -182,8 +182,8 @@ func seedMessageFixture(
 func TestRoutes(t *testing.T) {
 	application := setupChatTestApp()
 	routes := Routes(application)
-	if len(routes) != 10 {
-		t.Fatalf("len(Routes) = %d, want 10", len(routes))
+	if len(routes) != 12 {
+		t.Fatalf("len(Routes) = %d, want 12", len(routes))
 	}
 
 	tests := []struct {
@@ -200,6 +200,8 @@ func TestRoutes(t *testing.T) {
 		{name: "API > Chat Message Create", path: "/api/chat-message-create"},
 		{name: "API > Chat Message Update", path: "/api/chat-message-update"},
 		{name: "API > Chat Message Soft Delete", path: "/api/chat-message-soft-delete"},
+		{name: "API > Chat Completion", path: "/api/chat-completion"},
+		{name: "API > Chat Message Regenerate", path: "/api/chat-message-regenerate"},
 	}
 	for i, tc := range tests {
 		t.Run(tc.path, func(t *testing.T) {
@@ -211,12 +213,6 @@ func TestRoutes(t *testing.T) {
 					len(route.GetBeforeMiddlewares()), tc.path)
 			}
 		})
-	}
-
-	for _, route := range routes {
-		if route.GetPath() == "/api/chat-completion" || route.GetPath() == "/api/chat-message-regenerate" {
-			t.Errorf("orchestration route %s must not be registered by the CRUD package", route.GetPath())
-		}
 	}
 }
 

@@ -26,23 +26,23 @@ export class DashboardNavigation extends HTMLElement {
     const theme = getTheme();
 
     const items = [
+      { href: '/dashboard/home', label: 'Home' },
       { href: '/dashboard/personas', label: 'Personas' },
       { href: '/dashboard/chats', label: 'Chats' },
       { href: '/dashboard/providers', label: 'Providers' },
       { href: '/dashboard/models', label: 'Models' },
       { href: '/dashboard/mcps', label: 'MCPs' },
       { href: '/dashboard/prompts', label: 'Prompts' },
-      { href: '/dashboard/home', label: 'Settings' },
     ];
 
     const linksHtml = items
       .map((i) => {
-        const isCurrent = path === i.href;
+        const isCurrent = path === i.href || (i.href === '/dashboard/chats' && path === '/dashboard/chat');
         const style = isCurrent
           ? 'border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.05);'
           : 'border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.03);';
-        const ariaCurrent = isCurrent ? 'page' : 'false';
-        return `<a class="nav-link px-3 py-2 rounded-pill" style="${style}" href="${i.href}" aria-current="${ariaCurrent}">${i.label}</a>`;
+        const ariaCurrent = isCurrent ? ' aria-current="page"' : '';
+        return `<a class="nav-link px-3 py-2 rounded-pill" style="${style}" href="${i.href}"${ariaCurrent}>${i.label}</a>`;
       })
       .join('');
 
@@ -53,7 +53,7 @@ export class DashboardNavigation extends HTMLElement {
         : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M21 13.2A8.2 8.2 0 0 1 10.8 3a6.9 6.9 0 1 0 10.2 10.2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /></svg>';
 
     this.innerHTML = `
-      <nav class="navbar navbar-expand-lg navbar-dark py-3" style="background: rgba(11, 16, 32, 0.35); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255, 255, 255, 0.06);">
+      <nav class="navbar navbar-expand-lg navbar-dark py-3" aria-label="Primary navigation" style="background: rgba(11, 16, 32, 0.35); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255, 255, 255, 0.06);">
         <div class="container">
           <a class="navbar-brand fw-semibold" href="/dashboard/home">SwiftAI</a>
 

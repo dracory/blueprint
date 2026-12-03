@@ -403,11 +403,17 @@ return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
 
     setSending(true, 'Thinking...');
 
-    const completionJson = await apiPost('/api/chat-completion', applyModelOverrideToCompletionPayload({
-      chatId: chat.id,
-      agent: { id: chat.agentId },
-      messages: messagesForCompletion(),
-    }), { clearError: clearApiError });
+    let completionJson = null;
+    try {
+      completionJson = await apiPost('/api/chat-completion', applyModelOverrideToCompletionPayload({
+        chatId: chat.id,
+        agent: { id: chat.agentId },
+        messages: messagesForCompletion(),
+      }), { clearError: clearApiError });
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      throw new Error('Your message was saved, but the assistant response could not be generated: ' + detail);
+    }
 
     const assistantContent = String(completionJson?.data?.assistant?.content || '').trim();
     if (assistantContent !== '') {
@@ -486,11 +492,11 @@ return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     const action = btn.getAttribute('data-action');
     if (!action) return;
 
-    const index = btn.getAttribute('data-index');
-    const idx = Number(index);
-    if (!Number.isFinite(idx) || idx < 0 || idx >= messages.length) return;
-
     if (action === 'copy-reply') {
+      const index = btn.getAttribute('data-index');
+      const idx = Number(index);
+      if (!Number.isFinite(idx) || idx < 0 || idx >= messages.length) return;
+
       try {
         await copyToClipboard(messages[idx]?.content || '');
       } catch (err) {

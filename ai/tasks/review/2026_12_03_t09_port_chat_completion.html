@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task: T09 Port Chat Completion</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Task: T09 Port Chat Completion</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_t09_port_chat_completion</dd>
+  <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">DEV</dd>
+  <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">Critical</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-info">Review</span></dd>
+  <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-03</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-11</dd>
+</dl>
+
+<h2>Description</h2>
+<p>Port v1 chat completion and message regeneration behavior into main as a thin API controller plus a properly decomposed internal service. This is the core product workflow and must preserve compatibility while avoiding a direct copy of v1's very large controller.</p>
+
+<h2>Requirements</h2>
+<ol>
+  <li>Create a cohesive internal service package for chat completion, preferably <code>internal/services/chatcompletion</code>, with explicit input/result types and small testable collaborators.</li>
+  <li>Implement and register <code>/api/chat-completion</code> and <code>/api/chat-message-regenerate</code> with the exact v1 API paths and response envelope.</li>
+  <li>Load and validate chat, authenticated owner, persona, prompt, model, provider, prior messages, and MCP server references in the same order and with equivalent errors to v1 unless a documented security fix is required.</li>
+  <li>Preserve prompt construction: persona/prompt system behavior, opening-message behavior where applicable, conversation history ordering, user message persistence, assistant response persistence, and regeneration semantics.</li>
+  <li>Preserve provider configuration behavior for OpenRouter/custom OpenAI-compatible providers, including API URL/key and provider model key. Never log secrets.</li>
+  <li>Isolate LLM construction behind an interface/factory so tests can use fake streaming/non-streaming clients without real provider calls.</li>
+  <li>Preserve v1's bounded tool-call loop (<code>maxToolCalls = 3</code>), tool-call parsing compatibility, MCP invocation, tool result feedback into the conversation, and stopping behavior.</li>
+  <li>Use the shared MCP client/helper from T03/T07 rather than duplicating JSON-RPC logic.</li>
+  <li>Preserve context-length validation behavior initially, but isolate the simple word-based token counter behind a replaceable interface.</li>
+  <li>Persist v1-compatible debug metadata on messages, including request/response/timing/tool-call details where present, without storing secrets.</li>
+  <li>Map internal errors to safe API errors while preserving enough information for users to correct configuration problems.</li>
+  <li>Write unit tests for the service and controller tests for HTTP/API behavior. Use fake LLM and fake MCP servers.</li>
+  <li>Do not implement the full future agent harness in this task; only shape interfaces so that harness migration is not blocked.</li>
+</ol>
+
+<h2>Acceptance Criteria</h2>
+<ul class="list-unstyled">
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>go test ./internal/services/chatcompletion ./internal/controllers/api/chat</code> passes.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">A fake end-to-end completion test creates user and assistant messages in the correct order and returns the assistant content.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">A fake MCP tool-loop test proves tools are invoked, results are fed back, and the loop stops at the v1 maximum.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Regeneration tests cover the v1 regenerate workflow and do not duplicate or corrupt unrelated messages.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Tests cover missing chat/persona/prompt/model/provider, wrong owner, disabled MCP server, context overflow, LLM error, MCP error, malformed tool call, and invalid payload.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Message metadata is valid JSON and excludes provider API keys, MCP authorization headers, and session tokens.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">The HTTP controller is thin; business orchestration is in the service package.</label></li>
+</ul>
+
+<h2>Dependencies</h2>
+<ul>
+  <li><a href="2026_12_03_t05_port_catalog_apis.html">T05 Port Catalog APIs</a></li>
+  <li><a href="2026_12_03_t06_port_chat_apis.html">T06 Port Chat APIs</a></li>
+  <li><a href="2026_12_03_t07_port_mcp_apis.html">T07 Port MCP APIs</a></li>
+</ul>
+
+<h2>Notes</h2>
+<p>The v1 implementation is the behavioral reference, especially edge cases in ordering, metadata, prompt assembly, and regeneration. Review <code>docs/proposals/agent-harness-loop.md</code> before designing interfaces, but do not expand scope into the full harness.</p>
+
+<h2>Evidence</h2>
+<p>Implemented by DEV on 2026-12-03. Nothing was committed or pushed. Work stayed inside the owned scope: internal/services/chatcompletion, the two orchestration controllers in internal/controllers/api/chat, chat package route registration, and central route-test updates.</p>
+<h3>Architecture</h3>
+<ul>
+  <li>internal/services/chatcompletion — cohesive service package with explicit input/result types (CompletionInput/CompletionResult/RegenerateInput) and small replaceable collaborators: LLMFactory/TextGenerator (llm.go, default dracory/llm custom OpenAI-compatible provider construction incl. v1 testing-env mock), ToolInvoker (invoker.go, default delegates entirely to T03/T07 internal/services/mcptools + internal/mcpclient), TokenCounter (tokens.go, v1 word/punctuation counter behind an interface).</li>
+  <li>context.go — reference loading/validation in v1 order with v1-equivalent errors: agent id is required, agent not found, prompt not found, agent model is required, model not found, model provider is required, provider not found, model provider key is required, failed to initialize llm engine, messages are required.</li>
+  <li>completion.go — completion pipeline: chat ownership validation, trailing-user-message persistence with dedupe, single-round and bounded tool-loop execution (maxToolCalls = 3), assistant persistence, best-effort persistence semantics.</li>
+  <li>regenerate.go — v1 regeneration semantics: assistant-only, owner checks, history before target message in created_at asc order, soft-delete original then create replacement with regenerated_from metadata.</li>
+  <li>metadata.go — v1 debug_request/debug_response/debug_model/debug_timestamps/debug_created_at metadata plus secret redaction helper.</li>
+  <li>internal/controllers/api/chat/chat_completion_controller.go and chat_message_regenerate_controller.go — thin adapters only decoding payloads, authenticating the owner, and mapping results to the exact v1 envelope (data.assistant.content + data.debug; data.message for regenerate).</li>
+</ul>
+<h3>Compatibility decisions and documented deviations</h3>
+<ul>
+  <li>Endpoint paths and envelope are exact: POST /api/chat-completion and POST /api/chat-message-regenerate, both behind the API auth middleware, registered in the chat package Routes and aggregated centrally.</li>
+  <li>SECURITY FIX (documented): the inspected v1 completion controller never loaded the chat, so any authenticated user could run completions against another user's chat ID. The port validates chat existence, ownership, and soft-delete state before touching any other reference (errors: failed to find chat / chat not found), ahead of the v1 persona/prompt/model/provider chain.</li>
+  <li>DEVIATION (per task acceptance criteria): the inspected v1 controller never persisted messages (the static dashboard stored them via /api/chat-message-create). The port persists server-side as required: the trailing user message of the payload and the assistant response, in that order. Dedupe rule: if the chat's most recent stored message is already that exact user message (the v1 dashboard flow), it is not duplicated. Direct API consumers therefore always get user+assistant persistence while v1-frontend-style clients do not double-store. The future frontend port must not double-persist user messages before calling completion (assistant content is already stored by the server). Known edge: two identical consecutive user messages from a non-persisting client dedupe the second one; acceptable and documented.</li>
+  <li>COMPATIBILITY FIX: v1 discarded accumulated mcp_calls/mcp_errors when building the final answer metadata. The port merges them into the final debug metadata because the task contract requires tool-call details in persisted metadata.</li>
+  <li>SECURITY HARDENING: provider API keys are redacted from LLM/MCP error strings before they reach debug metadata or logs; MCP secret redaction is inherited from mcptools. v1's raw store errors in regeneration (which could leak internals) are mapped to safe public errors (failed to find message/chat/messages, failed to regenerate message) with internal causes logged.</li>
+  <li>LLM failures, context-length failures, and tool-loop limits keep the v1 contract: success envelope with human-readable failure content ("Failed to generate response", "Failed to generate response (context length exceeded)", "tool call limit reached", "tool call requested but no mcp servers are enabled for this agent") plus debug metadata — never API errors.</li>
+  <li>Opening-message behavior is unchanged: opening messages are created at chat creation time (T06), so completion needs no opening logic.</li>
+  <li>Streaming is out of scope exactly as in v1 (single GenerateText rounds); the TextGenerator interface does not block future harness migration.</li>
+</ul>
+<h3>Tests</h3>
+<ul>
+  <li>Service unit tests (fake scripted LLM, fake tool invoker, real in-memory agentstore): success ordering (user then assistant), dedupe of pre-stored user messages, all validation errors incl. wrong owner, missing prompt/model/provider/provider-key, LLM factory failure, LLM error redaction, context overflow, missing context window configuration error, malformed tool calls pass through as text, tool instruction in system prompt only when MCP servers exist, single-round tool-call rejection without MCP servers, tool loop invocation/feedback/stop-at-max (exactly 3 invocations, 4 LLM rounds), disabled server feedback, MCP error feedback + mcp_errors metadata, unlisted-server rejection, replaceable token counter, v1 mock provider in testing env, factory receives exact provider URL/key/model key, parseToolCall/buildChatPrompt/extractAgentID/countTokens unit compatibility, regeneration replacement/validation/history-ordering/no-duplication, end-to-end tool loop through the production invoker against a real httptest JSON-RPC MCP server.</li>
+  <li>Controller HTTP tests: auth required, invalid/malformed payload, success envelope shape (data.assistant.content + data.debug), user+assistant persistence order, metadata JSON-valid and free of the provider API key, wrong-owner not-found with zero LLM calls, full tool loop through HTTP, regeneration success incl. regenerated_from metadata and original soft-delete, regeneration validation errors, both routes protected by the API auth middleware.</li>
+</ul>
+<h3>Verification</h3>
+<ul>
+  <li>go test -count=1 ./internal/services/chatcompletion ./internal/controllers/api/chat — ok.</li>
+  <li>go test -count=1 ./internal/controllers/api/... — ok (all packages incl. central route aggregation; route count updated 39 to 41, negative T09-absence assertions replaced with positive registration checks).</li>
+  <li>go test -count=1 ./pkg/agentstore ./internal/mcpclient ./internal/services/... — ok.</li>
+  <li>go vet ./internal/services/chatcompletion ./internal/controllers/api/chat ./internal/controllers/api — clean. go build ./... — clean. gofmt — clean.</li>
+  <li>No real provider or MCP calls anywhere in tests: LLM is always fake or the v1 testing mock; MCP is a fake invoker or httptest JSON-RPC server.</li>
+</ul>
+
+<h2>Review Feedback</h2>
+<p>Filled in by the reviewer.</p>
+</main>
+</body>
+</html>

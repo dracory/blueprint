@@ -216,3 +216,68 @@ a {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
 }
+
+/* UX/accessibility polish: keep interactive text legible and keyboard focus obvious. */
+.btn-primary,
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active,
+.btn-primary:disabled {
+  color: #ffffff;
+}
+
+.btn-primary:focus-visible,
+.btn-primary:focus-visible:hover {
+  color: #ffffff;
+}
+
+a:focus-visible,
+button:focus-visible,
+.btn:focus-visible,
+.nav-link:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible {
+  outline: 3px solid rgba(165, 180, 252, 0.95) !important;
+  outline-offset: 2px;
+}
+
+html[data-theme='light'] a:focus-visible,
+html[data-theme='light'] button:focus-visible,
+html[data-theme='light'] .btn:focus-visible,
+html[data-theme='light'] .nav-link:focus-visible,
+html[data-theme='light'] .form-control:focus-visible,
+html[data-theme='light'] .form-select:focus-visible {
+  outline-color: #4f46e5 !important;
+}
+
+.form-control::placeholder,
+textarea.form-control::placeholder {
+  color: rgba(255, 255, 255, 0.68);
+  opacity: 1;
+}
+
+html[data-theme='light'] .form-control::placeholder,
+html[data-theme='light'] textarea.form-control::placeholder {
+  color: rgba(2, 6, 23, 0.58);
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 30000;
+  transform: translateY(-180%);
+  padding: 0.65rem 1rem;
+  border-radius: 999px;
+  background: var(--clr-accent);
+  color: #ffffff !important;
+  font-weight: 600;
+  box-shadow: var(--shadow-md);
+  transition: transform 120ms ease;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+

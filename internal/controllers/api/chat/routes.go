@@ -7,9 +7,8 @@ import (
 	"github.com/dracory/rtr"
 )
 
-// Routes registers the protected chat CRUD API. Completion and regeneration
-// are deliberately absent here; they are orchestration endpoints owned by T09,
-// not CRUD routes.
+// Routes registers the protected chat API: CRUD endpoints plus the T09
+// completion and regeneration orchestration endpoints.
 func Routes(application app.AppInterface) []rtr.RouteInterface {
 	middleware := []rtr.MiddlewareInterface{middlewares.NewAPIAuthMiddleware(application)}
 	return []rtr.RouteInterface{
@@ -42,6 +41,12 @@ func Routes(application app.AppInterface) []rtr.RouteInterface {
 			AddBeforeMiddlewares(middleware),
 		rtr.PostJSON("/api/chat-message-soft-delete", NewChatMessageSoftDeleteController(application).Handler).
 			SetName("API > Chat Message Soft Delete").
+			AddBeforeMiddlewares(middleware),
+		rtr.PostJSON("/api/chat-completion", NewChatCompletionController(application).Handler).
+			SetName("API > Chat Completion").
+			AddBeforeMiddlewares(middleware),
+		rtr.PostJSON("/api/chat-message-regenerate", NewChatMessageRegenerateController(application).Handler).
+			SetName("API > Chat Message Regenerate").
 			AddBeforeMiddlewares(middleware),
 	}
 }

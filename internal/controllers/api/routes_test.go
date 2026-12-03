@@ -14,8 +14,8 @@ func TestRoutesIncludesAuthCatalogAndChatRoutes(t *testing.T) {
 	)
 
 	routes := Routes(application)
-	if len(routes) != 39 {
-		t.Fatalf("len(Routes) = %d, want 39", len(routes))
+	if len(routes) != 41 {
+		t.Fatalf("len(Routes) = %d, want 41", len(routes))
 	}
 	paths := map[string]bool{}
 	for _, route := range routes {
@@ -54,6 +54,8 @@ func TestRoutesIncludesAuthCatalogAndChatRoutes(t *testing.T) {
 		{path: "/api/chat-message-list"},
 		{path: "/api/chat-message-update"},
 		{path: "/api/chat-message-soft-delete"},
+		{path: "/api/chat-completion"},
+		{path: "/api/chat-message-regenerate"},
 		{path: "/api/mcp-create"},
 		{path: "/api/mcp-list"},
 		{path: "/api/mcp-update"},
@@ -71,11 +73,5 @@ func TestRoutesIncludesAuthCatalogAndChatRoutes(t *testing.T) {
 				t.Errorf("route %s is not registered", tc.path)
 			}
 		})
-	}
-
-	for _, path := range []string{"/api/chat-completion", "/api/chat-message-regenerate"} {
-		if paths[path] {
-			t.Errorf("orchestration route %s must remain unregistered until T09", path)
-		}
 	}
 }

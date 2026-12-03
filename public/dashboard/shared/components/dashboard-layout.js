@@ -10,8 +10,9 @@ export class DashboardLayout extends HTMLElement {
 
     this.innerHTML = `
       <div class="d-flex flex-column min-vh-100">
+        <a class="skip-link" href="#dashboardLayoutMain">Skip to main content</a>
         <dashboard-navigation></dashboard-navigation>
-        <main class="flex-grow-1" id="dashboardLayoutMain"></main>
+        <main class="flex-grow-1" id="dashboardLayoutMain" tabindex="-1"></main>
         <dashboard-footer></dashboard-footer>
       </div>
     `;

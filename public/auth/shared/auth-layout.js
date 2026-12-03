@@ -60,7 +60,7 @@ class AuthLayout extends HTMLElement {
         }
       `;
 
-      const container = document.createElement('div');
+      const container = document.createElement('main');
       container.className = 'auth-layout-container';
 
       const card = document.createElement('div');

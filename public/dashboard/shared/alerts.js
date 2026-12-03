@@ -32,16 +32,14 @@ export function createApiErrorHandlers(apiErrorEl, options) {
   function showApiError(message) {
     const msg = String(message || 'Request failed');
 
-    if (showToastError(msg)) {
+    if (apiErrorEl) {
+      apiErrorEl.textContent = msg;
+      apiErrorEl.style.display = 'block';
+      apiErrorEl.setAttribute('role', 'alert');
       return;
     }
 
-    if (!apiErrorEl) {
-      return;
-    }
-
-    apiErrorEl.textContent = msg;
-    apiErrorEl.style.display = 'block';
+    showToastError(msg);
   }
 
   function clearApiError() {

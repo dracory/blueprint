@@ -14,7 +14,7 @@
       crossorigin="anonymous"
     />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.4.10/dist/sweetalert2.min.css" />
-    <link rel="stylesheet" href="../shared/styles/theme.css" />
+    <link rel="stylesheet" href="/dashboard/shared/styles/theme.css" />
 
     <style>
       body {
@@ -159,7 +159,7 @@
           <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
             <div>
               <h1 class="display-6 fw-semibold mb-1">Prompts</h1>
-              <div class="muted">Define system instructions for agents.</div>
+              <div class="muted">Define system instructions for personas.</div>
             </div>
             <div class="d-flex gap-2">
               <button
@@ -213,14 +213,14 @@
       <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title" id="createModalLabel">New prompt</h5>
+            <h2 class="modal-title fs-5" id="createModalLabel">New prompt</h2>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <form id="createForm">
             <div class="modal-body">
               <div class="mb-3">
                 <label class="form-label" for="createName">Name</label>
-                <input class="form-control" id="createName" name="name" maxlength="255" required maxlength="255" />
+                <input class="form-control" id="createName" name="name" maxlength="255" required />
               </div>
               <div class="mb-3">
                 <label class="form-label" for="createContent">System instruction</label>
@@ -242,7 +242,7 @@
       <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title" id="versionsModalLabel">Version history</h5>
+            <h2 class="modal-title fs-5" id="versionsModalLabel">Version history</h2>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body">
@@ -260,7 +260,7 @@
       <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title" id="editModalLabel">Edit prompt</h5>
+            <h2 class="modal-title fs-5" id="editModalLabel">Edit prompt</h2>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <form id="editForm">
@@ -268,7 +268,7 @@
               <input type="hidden" id="editId" name="id" />
               <div class="mb-3">
                 <label class="form-label" for="editName">Name</label>
-                <input class="form-control" id="editName" name="name" maxlength="255" />
+                <input class="form-control" id="editName" name="name" maxlength="255" required />
               </div>
               <div class="mb-3">
                 <label class="form-label" for="editContent">System instruction</label>
@@ -290,13 +290,13 @@
       <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
           <div class="modal-header">
-            <h5 class="modal-title" id="deleteModalLabel">Delete prompt</h5>
+            <h2 class="modal-title fs-5" id="deleteModalLabel">Delete prompt</h2>
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body">
             <input type="hidden" id="deleteId" />
             <div>Delete <span class="fw-semibold" id="deleteName"></span>?</div>
-            <div class="muted small mt-2">This action is reversible until the soft-delete window is cleared.</div>
+            <div class="muted small mt-2">This action cannot be undone from the dashboard.</div>
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-outline-light rounded-pill px-4" data-bs-dismiss="modal">
