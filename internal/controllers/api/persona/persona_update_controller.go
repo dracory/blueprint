@@ -38,6 +38,10 @@ func (c *PersonaUpdateController) Handler(w http.ResponseWriter, r *http.Request
 	if c.app == nil || c.app.IsDisabledAgentStore() {
 		return api.Error("agent store is required").ToString()
 	}
+	user := authenticatedPersonaUser(r)
+	if user == nil {
+		return api.Error("user is required").ToString()
+	}
 
 	payload := personaUpdateRequestPayload{}
 	if r.Body != nil {
@@ -55,8 +59,11 @@ func (c *PersonaUpdateController) Handler(w http.ResponseWriter, r *http.Request
 		c.app.GetLogger().Error(err.Error())
 		return api.Error("failed to find agent").ToString()
 	}
-	if a == nil {
+	if a == nil || !canUsePersona(a, user) {
 		return api.Error("agent not found").ToString()
+	}
+	if !canMutatePersona(a, user) {
+		return api.Unauthorized("admin is required").ToString()
 	}
 
 	if v := strings.TrimSpace(payload.Name); v != "" {
@@ -66,7 +73,7 @@ func (c *PersonaUpdateController) Handler(w http.ResponseWriter, r *http.Request
 		a.SetDescription(v)
 	}
 	if v := strings.TrimSpace(payload.PromptID); v != "" {
-		if err := validatePromptReference(r.Context(), store, v); err != nil {
+		if err := validatePromptReference(r.Context(), store, v, user); err != nil {
 			if errors.Is(err, errPromptReferenceNotFound) {
 				return api.Error("prompt not found").ToString()
 			}
@@ -99,6 +106,6 @@ func (c *PersonaUpdateController) Handler(w http.ResponseWriter, r *http.Request
 	}
 
 	return api.SuccessWithData("success", map[string]any{
-		"agent": personaToMap(a),
+		"agent": personaToMap(a, user),
 	}).ToString()
 }

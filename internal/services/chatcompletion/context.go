@@ -41,7 +41,8 @@ func (s *Service) prepareContext(
 	if err != nil {
 		s.logError("failed to load agent", err)
 	}
-	if err != nil || persona == nil {
+	if err != nil || persona == nil ||
+		!agentstore.OwnedGlobalVisible(persona.GetOwnerID(), persona.IsGlobal(), input.OwnerID) {
 		return nil, publicError("agent not found")
 	}
 
@@ -49,7 +50,8 @@ func (s *Service) prepareContext(
 	if err != nil {
 		s.logError("failed to load prompt", err)
 	}
-	if err != nil || prompt == nil {
+	if err != nil || prompt == nil ||
+		!agentstore.OwnedGlobalVisible(prompt.GetOwnerID(), prompt.IsGlobal(), input.OwnerID) {
 		return nil, publicError("prompt not found")
 	}
 

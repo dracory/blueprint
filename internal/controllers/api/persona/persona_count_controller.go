@@ -38,6 +38,10 @@ func (c *PersonaCountController) Handler(w http.ResponseWriter, r *http.Request)
 	if c.app == nil || c.app.IsDisabledAgentStore() {
 		return api.Error("agent store is required").ToString()
 	}
+	user := authenticatedPersonaUser(r)
+	if user == nil {
+		return api.Error("user is required").ToString()
+	}
 
 	payload := personaCountRequestPayload{}
 	if r.Body != nil {
@@ -54,6 +58,7 @@ func (c *PersonaCountController) Handler(w http.ResponseWriter, r *http.Request)
 		CreatedTo:          strings.TrimSpace(payload.CreatedTo),
 		UpdatedFrom:        strings.TrimSpace(payload.UpdatedFrom),
 		UpdatedTo:          strings.TrimSpace(payload.UpdatedTo),
+		VisibleToUserID:    personaUserID(user),
 	}
 
 	total, err := c.app.GetAgentStore().PersonaCount(r.Context(), q)

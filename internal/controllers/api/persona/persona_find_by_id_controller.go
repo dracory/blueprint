@@ -29,6 +29,10 @@ func (c *PersonaFindByIDController) Handler(w http.ResponseWriter, r *http.Reque
 	if c.app == nil || c.app.IsDisabledAgentStore() {
 		return api.Error("agent store is required").ToString()
 	}
+	user := authenticatedPersonaUser(r)
+	if user == nil {
+		return api.Error("user is required").ToString()
+	}
 
 	payload := personaFindByIDRequestPayload{}
 	if r.Body != nil {
@@ -44,11 +48,11 @@ func (c *PersonaFindByIDController) Handler(w http.ResponseWriter, r *http.Reque
 		c.app.GetLogger().Error(err.Error())
 		return api.Error("failed to find agent").ToString()
 	}
-	if a == nil {
+	if a == nil || !canUsePersona(a, user) {
 		return api.Error("agent not found").ToString()
 	}
 
 	return api.SuccessWithData("success", map[string]any{
-		"agent": personaToMap(a),
+		"agent": personaToMap(a, user),
 	}).ToString()
 }

@@ -41,6 +41,10 @@ func (c *PersonaListController) Handler(w http.ResponseWriter, r *http.Request) 
 	if c.app == nil || c.app.IsDisabledAgentStore() {
 		return api.Error("agent store is required").ToString()
 	}
+	user := authenticatedPersonaUser(r)
+	if user == nil {
+		return api.Error("user is required").ToString()
+	}
 
 	payload := personaListRequestPayload{}
 	if r.Body != nil {
@@ -60,6 +64,7 @@ func (c *PersonaListController) Handler(w http.ResponseWriter, r *http.Request) 
 		CreatedTo:          strings.TrimSpace(payload.CreatedTo),
 		UpdatedFrom:        strings.TrimSpace(payload.UpdatedFrom),
 		UpdatedTo:          strings.TrimSpace(payload.UpdatedTo),
+		VisibleToUserID:    personaUserID(user),
 	}
 
 	personas, total, err := c.app.GetAgentStore().PersonaList(r.Context(), q)
@@ -73,11 +78,12 @@ func (c *PersonaListController) Handler(w http.ResponseWriter, r *http.Request) 
 		if a == nil {
 			continue
 		}
-		items = append(items, personaToMap(a))
+		items = append(items, personaToMap(a, user))
 	}
 
 	return api.SuccessWithData("success", map[string]any{
-		"items": items,
-		"total": total,
+		"items":             items,
+		"total":             total,
+		"can_create_global": canCreateGlobalPersona(user),
 	}).ToString()
 }

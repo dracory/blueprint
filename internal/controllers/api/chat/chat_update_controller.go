@@ -68,6 +68,14 @@ func (c *ChatUpdateController) Handler(w http.ResponseWriter, r *http.Request) s
 		agentID = strings.TrimSpace(payload.AgentID2)
 	}
 	if agentID != "" {
+		agent, err := findUsablePersona(r.Context(), store, userID, agentID)
+		if err != nil {
+			c.app.GetLogger().Error(err.Error())
+			return api.Error("failed to find agent").ToString()
+		}
+		if agent == nil {
+			return api.Error("agent not found").ToString()
+		}
 		ch.SetAgentID(agentID)
 	}
 

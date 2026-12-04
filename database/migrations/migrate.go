@@ -123,6 +123,7 @@ func getStoreMigrations(cfg config.ConfigInterface, reg app.AppInterface) []migr
 func getSQLMigrations(reg app.AppInterface) ([]migrator.MigrationInterface, error) {
 	migrations := []migrator.MigrationInterface{
 		&SwiftaiLegacyTablesMigrate{app: reg},
+		&SwiftaiPromptPersonaVisibilityMigrate{},
 		// &TableCustomCreate{},
 		// &TableTapMessagesCreate{},
 		// &TablePointersCreate{},

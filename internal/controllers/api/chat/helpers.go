@@ -56,6 +56,29 @@ func findOwnedActiveChat(
 	return ch, nil
 }
 
+// findUsablePersona loads a persona only when the authenticated user may use
+// it. Missing rows and inaccessible private rows both remain indistinguishable
+// to the caller. Empty agent IDs preserve the optional-reference behavior.
+func findUsablePersona(
+	ctx context.Context,
+	store agentstore.StoreInterface,
+	userID string,
+	personaID string,
+) (agentstore.PersonaInterface, error) {
+	personaID = strings.TrimSpace(personaID)
+	if personaID == "" {
+		return nil, nil
+	}
+	persona, err := store.PersonaFindByID(ctx, personaID)
+	if err != nil || persona == nil {
+		return persona, err
+	}
+	if !agentstore.OwnedGlobalVisible(persona.GetOwnerID(), persona.IsGlobal(), userID) {
+		return nil, nil
+	}
+	return persona, nil
+}
+
 // normalizeMessageRole validates the roles used by the chat completion
 // contract. Roles are lowercase in the v1 dashboard and in LLM APIs.
 func normalizeMessageRole(role string) (string, bool) {

@@ -48,6 +48,16 @@ func (c *ChatCreateController) Handler(w http.ResponseWriter, r *http.Request) s
 	}
 
 	store := c.app.GetAgentStore()
+	if agentID != "" {
+		agent, err := findUsablePersona(r.Context(), store, userID, agentID)
+		if err != nil {
+			c.app.GetLogger().Error(err.Error())
+			return api.Error("failed to find agent").ToString()
+		}
+		if agent == nil {
+			return api.Error("agent not found").ToString()
+		}
+	}
 	now := carbon.Now(carbon.UTC).ToDateTimeString()
 
 	ch := agentstore.NewChat()

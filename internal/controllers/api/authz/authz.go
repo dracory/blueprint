@@ -11,6 +11,8 @@ import (
 	"github.com/dracory/api"
 	basesession "github.com/dracory/base/session"
 	"github.com/dracory/userstore"
+
+	"project/pkg/agentstore"
 )
 
 // User returns the authenticated API user placed on the request by the API
@@ -48,12 +50,7 @@ func RequireAdministrator(r *http.Request) *api.Response {
 // records are usable by every authenticated user; private records only by
 // their owner.
 func CanUseOwnedGlobal(ownerID string, isGlobal bool, userID string) bool {
-	if isGlobal {
-		return true
-	}
-	ownerID = strings.TrimSpace(ownerID)
-	userID = strings.TrimSpace(userID)
-	return ownerID != "" && ownerID == userID
+	return agentstore.OwnedGlobalVisible(ownerID, isGlobal, userID)
 }
 
 // CanMutateOwnedGlobal implements the prompt/persona mutation rule: owners
