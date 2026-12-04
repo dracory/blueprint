@@ -140,6 +140,9 @@ func (s *store) MigrateUp(ctx context.Context, tx ...*sql.Tx) error {
 	if err := s.migration001McpTableRenameTitleToName(); err != nil {
 		return err
 	}
+	if err := s.migration002PromptPersonaOwnership(); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -165,6 +168,8 @@ func (s *store) personaTableCreate() error {
 		table.String(FIELD_NAME, 255).Nullable()
 		table.String(FIELD_STATUS, 64).Nullable()
 		table.Text(FIELD_DESCRIPTION).Nullable()
+		table.String(FIELD_OWNER_ID, 64).Nullable()
+		table.String(FIELD_IS_GLOBAL, 3).Nullable()
 		table.Text("opening_message").Nullable()
 		table.String("model_id", 64).Nullable()
 		table.String("prompt_id", 64).Nullable()
@@ -263,6 +268,8 @@ func (s *store) promptTableCreate() error {
 		table.Primary(FIELD_ID)
 		table.String(FIELD_NAME, 255).Nullable()
 		table.Text("content").Nullable()
+		table.String(FIELD_OWNER_ID, 64).Nullable()
+		table.String(FIELD_IS_GLOBAL, 3).Nullable()
 		table.Text("history").Nullable()
 		table.DateTime(FIELD_CREATED_AT).Nullable()
 		table.DateTime(FIELD_UPDATED_AT).Nullable()
@@ -300,6 +307,45 @@ func (s *store) migration001McpTableRenameTitleToName() error {
 	if s.db.Schema().HasColumn(s.mcpTableName, "title") &&
 		!s.db.Schema().HasColumn(s.mcpTableName, FIELD_NAME) {
 		return s.db.Schema().RenameColumn(s.mcpTableName, "title", FIELD_NAME)
+	}
+	return nil
+}
+
+// migration002PromptPersonaOwnership adds the additive ownership/global
+// visibility columns to prompt and persona tables. Rows that predate the
+// columns have no owner mapping in the deployed v1/shared data model, so the
+// compatible classification is global; only rows explicitly marked no are
+// private. The migration is idempotent and never reclassifies private rows.
+func (s *store) migration002PromptPersonaOwnership() error {
+	for _, tableName := range []string{s.personaTableName, s.promptTableName} {
+		if !s.db.Schema().HasTable(tableName) {
+			continue
+		}
+		if !s.db.Schema().HasColumn(tableName, FIELD_OWNER_ID) {
+			if err := s.db.Schema().Table(tableName, func(table contractsschema.Blueprint) {
+				table.String(FIELD_OWNER_ID, 64).Nullable()
+			}); err != nil {
+				return err
+			}
+		}
+		if !s.db.Schema().HasColumn(tableName, FIELD_IS_GLOBAL) {
+			if err := s.db.Schema().Table(tableName, func(table contractsschema.Blueprint) {
+				table.String(FIELD_IS_GLOBAL, 3).Nullable()
+			}); err != nil {
+				return err
+			}
+		}
+
+		if _, err := s.db.Query().Table(tableName).
+			WhereNull(FIELD_IS_GLOBAL).
+			Update(FIELD_IS_GLOBAL, YES); err != nil {
+			return err
+		}
+		if _, err := s.db.Query().Table(tableName).
+			Where(FIELD_IS_GLOBAL+" = ?", "").
+			Update(FIELD_IS_GLOBAL, YES); err != nil {
+			return err
+		}
 	}
 	return nil
 }

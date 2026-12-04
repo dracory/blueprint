@@ -26,8 +26,7 @@ func TestHomePageLoads(t *testing.T) {
 	ctx := newTab(t)
 	navigate(t, ctx, baseURL+"/")
 
-	// The home controller renders "Welcome to <appName>"; the sandbox sets
-	// APP_NAME=Blueprint.
+	// The product home page is the embedded static SwiftAI site.
 	var h1 string
 	err := chromedp.Run(ctx,
 		chromedp.Evaluate(`document.querySelector('h1')?.innerText ?? ''`, &h1),
@@ -35,8 +34,8 @@ func TestHomePageLoads(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reading h1 failed: %v", err)
 	}
-	if !strings.Contains(strings.ToLower(h1), "blueprint") {
-		t.Fatalf("expected heading to mention Blueprint, got %q", h1)
+	if !strings.Contains(strings.ToLower(h1), "swiftai") {
+		t.Fatalf("expected heading to mention SwiftAI, got %q", h1)
 	}
 }
 

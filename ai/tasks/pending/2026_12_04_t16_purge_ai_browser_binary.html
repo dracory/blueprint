@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task: T16 Purge Committed AI Browser Binary</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Task: T16 Purge Committed AI Browser Binary</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_04_t16_purge_ai_browser_binary</dd>
+  <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">MD</dd>
+  <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">High</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-warning">Pending</span></dd>
+  <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-04</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-08</dd>
+</dl>
+
+<h2>Description</h2>
+<p>Coordinate the GOD-approved remediation of the tracked root <code>ai-browser</code> binary (~103 MiB). GOD selected history purge plus gitignore hardening. This is repository maintenance outside the product port and must be executed as a dedicated coordinated operation.</p>
+
+<h2>Requirements</h2>
+<ol>
+  <li>Add an explicit ignore rule for the root <code>ai-browser</code> binary and generated sandbox binaries if missing.</li>
+  <li>Prepare exact history-purge instructions using an approved tool such as <code>git filter-repo</code>, including backup/branch coordination and re-clone implications.</li>
+  <li>Do not rewrite history or delete the tracked binary without a dedicated GOD execution instruction in the same maintenance window.</li>
+  <li>Coordinate timing so the purge does not conflict with the active port branch or uncommitted work.</li>
+  <li>Verify after remediation that the binary is absent from the release tree/history as approved and that <code>cmd/ai-browser</code> source remains buildable.</li>
+</ol>
+
+<h2>Acceptance Criteria</h2>
+<ul class="list-unstyled">
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">A documented purge runbook exists and GOD has approved/executed the history rewrite timing.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">The root binary is ignored going forward and no generated binary is accidentally committed again.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Post-remediation evidence shows the binary is removed according to the approved scope.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">The port branch state after rewrite is documented clearly enough for all agents to continue safely.</label></li>
+</ul>
+
+<h2>Dependencies</h2>
+<ul>
+  <li>GOD direction during T12 final verification.</li>
+</ul>
+
+<h2>Notes</h2>
+<p>MD coordinates because only GOD commits/rewrites history in this repository. Do not mix this operation with product-code commits.</p>
+
+<h2>Evidence</h2>
+<p>Filled in by the assignee before moving to review: command output, links, diffs.</p>
+
+<h2>Review Feedback</h2>
+<p>Filled in by the reviewer.</p>
+</main>
+</body>
+</html>

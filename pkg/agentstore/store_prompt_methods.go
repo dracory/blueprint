@@ -97,11 +97,25 @@ func (s *store) PromptUpdate(ctx context.Context, p PromptInterface) error {
 }
 
 func (s *store) PromptList(ctx context.Context) ([]PromptInterface, error) {
-	var rows []map[string]any
-	if err := s.db.Query().
+	return s.promptList(ctx, "")
+}
+
+// PromptListVisible lists active prompts visible to userID: rows they own
+// plus administrator-curated global rows.
+func (s *store) PromptListVisible(ctx context.Context, userID string) ([]PromptInterface, error) {
+	return s.promptList(ctx, userID)
+}
+
+func (s *store) promptList(ctx context.Context, visibleToUserID string) ([]PromptInterface, error) {
+	qb := s.db.Query().
 		Table(s.promptTableName).
-		Where(FIELD_SOFT_DELETED_AT+" > ?", nowDateTime()).
-		Get(&rows); err != nil {
+		Where(FIELD_SOFT_DELETED_AT+" > ?", nowDateTime())
+	if userID := strings.TrimSpace(visibleToUserID); userID != "" {
+		qb = qb.Where("("+FIELD_IS_GLOBAL+" = ? OR "+FIELD_OWNER_ID+" = ?)", YES, userID)
+	}
+
+	var rows []map[string]any
+	if err := qb.Get(&rows); err != nil {
 		return nil, err
 	}
 	result := make([]PromptInterface, 0, len(rows))
@@ -109,6 +123,27 @@ func (s *store) PromptList(ctx context.Context) ([]PromptInterface, error) {
 		result = append(result, promptFromRow(r))
 	}
 	return result, nil
+}
+
+// PromptFindVisibleByID finds one prompt only when it is owned by userID or
+// global. Private rows owned by other users are indistinguishable from
+// missing rows to callers using this method.
+func (s *store) PromptFindVisibleByID(
+	ctx context.Context,
+	id string,
+	userID string,
+) (PromptInterface, error) {
+	prompt, err := s.PromptFindByID(ctx, id)
+	if err != nil || prompt == nil {
+		return prompt, err
+	}
+	if strings.TrimSpace(userID) == "" {
+		return nil, nil
+	}
+	if !prompt.IsGlobal() && prompt.GetOwnerID() != strings.TrimSpace(userID) {
+		return nil, nil
+	}
+	return prompt, nil
 }
 
 func (s *store) PromptDeleteByID(ctx context.Context, id string) error {
@@ -142,7 +177,8 @@ func (s *store) PromptUpsert(ctx context.Context, p PromptInterface) error {
 	}
 	row[FIELD_UPDATED_AT] = nowDateTime()
 	return s.upsertByID(s.promptTableName, row, []string{
-		FIELD_NAME, "content", "history", FIELD_UPDATED_AT, FIELD_SOFT_DELETED_AT,
+		FIELD_NAME, "content", FIELD_OWNER_ID, FIELD_IS_GLOBAL, "history",
+		FIELD_UPDATED_AT, FIELD_SOFT_DELETED_AT,
 	})
 }
 

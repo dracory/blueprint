@@ -40,6 +40,18 @@ func TestSetHardcodedEnv(t *testing.T) {
 		}
 	}
 
+	// The vault store is enabled in the product configuration, so the sandbox
+	// must supply an explicit disposable test-only key. The key is hardcoded
+	// here because the sandbox database is disposable; it must never be a
+	// real credential.
+	vaultKey := os.Getenv("VAULT_STORE_KEY")
+	if vaultKey == "" {
+		t.Error("VAULT_STORE_KEY must be set for the sandbox: the vault store is enabled")
+	}
+	if !strings.HasPrefix(vaultKey, "ai-browser-") {
+		t.Errorf("VAULT_STORE_KEY = %q, want a clearly test-only ai-browser- prefixed key", vaultKey)
+	}
+
 	// All external AI APIs must be disabled in the sandbox.
 	for _, key := range []string{
 		"ANTHROPIC_API_USED",

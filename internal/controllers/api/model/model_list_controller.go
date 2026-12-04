@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"project/internal/app"
+	"project/internal/controllers/api/authz"
 
 	"github.com/dracory/api"
 )
@@ -38,8 +39,10 @@ func (c *ModelListController) Handler(w http.ResponseWriter, r *http.Request) st
 		items = append(items, modelToMap(m))
 	}
 
+	canManage := authz.IsAdministrator(authz.User(r))
 	return api.SuccessWithData("success", map[string]any{
-		"items": items,
-		"total": len(items),
+		"items":      items,
+		"total":      len(items),
+		"can_manage": canManage,
 	}).ToString()
 }

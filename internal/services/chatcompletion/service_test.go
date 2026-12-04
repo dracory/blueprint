@@ -24,6 +24,7 @@ type fakeGenerator struct {
 	calls     int
 	systemLog []string
 	userLog   []string
+	optionLog []llm.LlmOptions
 }
 
 func (f *fakeGenerator) GenerateText(systemPrompt string, userPrompt string, options ...llm.LlmOptions) (string, error) {
@@ -31,6 +32,11 @@ func (f *fakeGenerator) GenerateText(systemPrompt string, userPrompt string, opt
 	f.calls++
 	f.systemLog = append(f.systemLog, systemPrompt)
 	f.userLog = append(f.userLog, userPrompt)
+	if len(options) > 0 {
+		f.optionLog = append(f.optionLog, options[0])
+	} else {
+		f.optionLog = append(f.optionLog, llm.LlmOptions{})
+	}
 
 	if index >= len(f.outputs) && len(f.outputs) > 0 {
 		index = len(f.outputs) - 1
@@ -500,5 +506,26 @@ func TestCompleteMalformedToolCallIsPlainText(t *testing.T) {
 		if generator.calls != 1 {
 			t.Errorf("expected exactly one LLM call for %q, got %d", out, generator.calls)
 		}
+	}
+}
+
+func TestCompletionPassesRequestContextToLLM(t *testing.T) {
+	generator := &fakeGenerator{outputs: []string{"answer"}}
+	service, fixture := newTestService(t, generator, nil)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	_, err := service.Complete(ctx, completionInput(fixture, []Message{
+		{Role: "user", Content: "hello"},
+	}))
+	if err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+	if len(generator.optionLog) != 1 {
+		t.Fatalf("expected one captured LLM option set, got %d", len(generator.optionLog))
+	}
+	if generator.optionLog[0].Context != ctx {
+		t.Fatal("request context was not propagated to the LLM options")
 	}
 }

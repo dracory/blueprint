@@ -125,9 +125,23 @@ Complete reference of all environment variables used by Blueprint.
 |----------|----------|---------|-------------|
 | MCP_API_KEY | No | - | CMS MCP API key |
 | CMS_STORE_TEMPLATE_ID | Conditional* | - | CMS store template ID |
-| VAULT_STORE_KEY | Conditional* | - | Vault store encryption key |
+| VAULT_STORE_KEY | **Yes** | - | Vault store encryption key |
 
-*Required when respective stores are enabled
+*CMS_STORE_TEMPLATE_ID is required only when the CMS store is enabled.
+
+**VAULT_STORE_KEY is required for SwiftAI.** The vault store is enabled in the
+product configuration because MCP server credentials (API keys and custom
+headers) are stored exclusively as encrypted vault tokens; the application
+refuses to start without this key. Operational requirements:
+
+- Generate a long random key (32+ characters) per environment; never commit a
+  real key.
+- **Back up the production key securely.** If it is lost, every existing vault
+  token (all stored MCP credentials) becomes undecryptable and the secrets
+  must be re-entered.
+- **Do not rotate the key without a migration plan.** Tokens are encrypted
+  with the key active at write time; rotating without re-encrypting existing
+  tokens invalidates them.
 
 ## Environment-Specific Configuration
 

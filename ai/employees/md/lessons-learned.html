@@ -37,12 +37,17 @@
   <li><strong>Parallel API slices cannot all own central route registration; phase them as package-local implementation first, then serialize final route wiring.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>Do not treat partially blocked work as review-ready merely because the owned portion is finished; rejection can return it to the workload queue and consume another slot.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>Security-critical acceptance criteria should name adversarial partial-failure cases up front; otherwise implementation and review can loop through progressively narrower edge cases.</strong> <small>(learned 2026-12-03)</small></li>
+  <li><strong>Final verification can be evidence-complete but not release-ready; convert GOD policy answers into decision records and implementation tasks immediately instead of hiding new scope inside the audit.</strong> <small>(learned 2026-12-04)</small></li>
 </ul>
 </section>
 
 <section id="entries">
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
+<article class="mb-4">
+  <h3>Release verification: Separate evidence from policy approval (2026-12-04)</h3>
+  <p><strong>Final verification can be evidence-complete but not release-ready; convert GOD policy answers into decision records and implementation tasks immediately instead of hiding new scope inside the audit.</strong> T12 proved endpoint parity, migrations, browser workflow, duplication fixes, redaction, and cutover evidence, but it also exposed policy questions: vault enablement, catalog ownership, MCP administration, binary history remediation, and browser e2e consolidation. The correct orchestration was to record GOD's answers as a decision and create T13-T16 rather than pretending the audit itself could implement or approve those policy changes.</p>
+</article>
 <article class="mb-4">
   <h3>Subagent orchestration: Parallelize by ownership boundary (2026-12-03)</h3>
   <p><strong>Subagent orchestration must respect employee workload limits, use disjoint file ownership, and centralize task-index transitions in MD.</strong> When GOD asked to organize the port using subagents, the safe orchestration was not to launch every task at once. DEV still has a 1-2 task workload limit, so only T01 and T04 were started concurrently: both critical-path, independent, and non-overlapping. The rule was added to the task-assignment skill so future orchestration does not create colliding edits or corrupt the shared task index.</p>

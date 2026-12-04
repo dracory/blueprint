@@ -16,6 +16,8 @@ func NewPersona() PersonaInterface {
 	persona.SetName("")
 	persona.SetStatus("")
 	persona.SetDescription("")
+	persona.SetOwnerID("")
+	persona.SetIsGlobal(false)
 	persona.SetOpeningMessage("")
 	persona.SetModelID("")
 	persona.SetPromptID("")
@@ -73,6 +75,30 @@ func (a *personaImplementation) GetDescription() string {
 
 func (a *personaImplementation) SetDescription(v string) {
 	a.Set("description", v)
+}
+
+func (a *personaImplementation) GetOwnerID() string {
+	return a.Get(FIELD_OWNER_ID)
+}
+
+func (a *personaImplementation) SetOwnerID(v string) {
+	a.Set(FIELD_OWNER_ID, v)
+}
+
+func (a *personaImplementation) IsGlobal() bool {
+	return a.GetIsGlobal() == YES
+}
+
+func (a *personaImplementation) GetIsGlobal() string {
+	return a.Get(FIELD_IS_GLOBAL)
+}
+
+func (a *personaImplementation) SetIsGlobal(v bool) {
+	if v {
+		a.Set(FIELD_IS_GLOBAL, YES)
+		return
+	}
+	a.Set(FIELD_IS_GLOBAL, NO)
 }
 
 func (a *personaImplementation) GetOpeningMessage() string {

@@ -22,14 +22,19 @@ func NewPromptCreateController(app app.AppInterface) *PromptCreateController {
 }
 
 type promptCreateRequest struct {
-	Name    string `json:"name"`
-	Content string `json:"content"`
+	Name     string `json:"name"`
+	Content  string `json:"content"`
+	IsGlobal bool   `json:"is_global"`
 }
 
 // Handler handles POST /api/prompt-create.
 func (c *PromptCreateController) Handler(w http.ResponseWriter, r *http.Request) string {
 	if c.app == nil || c.app.IsDisabledAgentStore() {
 		return api.Error("agent store is required").ToString()
+	}
+	user := authenticatedPromptUser(r)
+	if user == nil {
+		return api.Error("user is required").ToString()
 	}
 	payload := promptCreateRequest{}
 	if r.Body != nil {
@@ -41,9 +46,15 @@ func (c *PromptCreateController) Handler(w http.ResponseWriter, r *http.Request)
 		return api.Error("name is required").ToString()
 	}
 
+	if payload.IsGlobal && !canCreateGlobalPrompt(user) {
+		return api.Unauthorized("admin is required").ToString()
+	}
+
 	p := agentstore.NewPrompt()
 	p.SetName(name)
 	p.SetContent(strings.TrimSpace(payload.Content))
+	p.SetOwnerID(userID(user))
+	p.SetIsGlobal(payload.IsGlobal)
 
 	if err := c.app.GetAgentStore().PromptCreate(r.Context(), p); err != nil {
 		c.app.GetLogger().Error(err.Error())
@@ -51,6 +62,6 @@ func (c *PromptCreateController) Handler(w http.ResponseWriter, r *http.Request)
 	}
 
 	return api.SuccessWithData("success", map[string]any{
-		"prompt": promptToMap(p),
+		"prompt": promptToMap(p, user),
 	}).ToString()
 }

@@ -1,9 +1,13 @@
 package persona
 
-import "project/pkg/agentstore"
+import (
+	"project/pkg/agentstore"
+
+	"github.com/dracory/userstore"
+)
 
 // personaToMap serializes a persona using the v1 dashboard field names.
-func personaToMap(a agentstore.PersonaInterface) map[string]any {
+func personaToMap(a agentstore.PersonaInterface, user userstore.UserInterface) map[string]any {
 	if a == nil {
 		return map[string]any{}
 	}
@@ -21,5 +25,9 @@ func personaToMap(a agentstore.PersonaInterface) map[string]any {
 		"updated_at":      a.GetUpdatedAt(),
 		"soft_deleted_at": a.GetSoftDeletedAt(),
 		"is_soft_deleted": a.IsSoftDeleted(),
+		"owner_id":        a.GetOwnerID(),
+		"is_global":       a.IsGlobal(),
+		"can_update":      canMutatePersona(a, user),
+		"can_delete":      canMutatePersona(a, user),
 	}
 }

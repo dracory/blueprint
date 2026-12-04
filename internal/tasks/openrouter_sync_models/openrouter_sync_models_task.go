@@ -17,6 +17,7 @@ import (
 	"project/pkg/agentstore"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dracory/taskstore"
 	"github.com/dromara/carbon/v2"
@@ -25,6 +26,11 @@ import (
 // defaultOpenRouterBaseURL is the public OpenRouter API base URL. The /models
 // endpoint is public and does not require an API key.
 const defaultOpenRouterBaseURL = "https://openrouter.ai/api/v1"
+
+// defaultOpenRouterHTTPTimeout bounds the public catalog fetch. Without a
+// client timeout a stuck upstream could keep a background task worker alive
+// indefinitely.
+const defaultOpenRouterHTTPTimeout = 30 * time.Second
 
 // Example Usage:
 //
@@ -56,7 +62,7 @@ func NewOpenRouterSyncModelsTask(app app.AppInterface) *openRouterSyncModelsTask
 	return &openRouterSyncModelsTask{
 		app:        app,
 		baseURL:    defaultOpenRouterBaseURL,
-		httpClient: http.DefaultClient,
+		httpClient: &http.Client{Timeout: defaultOpenRouterHTTPTimeout},
 	}
 }
 

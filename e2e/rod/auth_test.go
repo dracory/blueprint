@@ -44,13 +44,26 @@ func TestLoginPageLoads(t *testing.T) {
 func TestHomePageLoads(t *testing.T) {
 	page := newPage(t)
 
-	page.MustNavigate(baseURL + "/").MustWaitLoad()
+	// Do not MustWaitLoad here: the root page performs an immediate meta/JS
+	// redirect, and go-rod can fail mid-redirect with an object-reference
+	// error. Poll the location instead, then let MustElement wait for the
+	// destination DOM.
+	page.MustNavigate(baseURL + "/")
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		if strings.Contains(page.MustInfo().URL, "/website/home") {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if !strings.Contains(page.MustInfo().URL, "/website/home") {
+		t.Fatalf("expected root to redirect to /website/home, still on %s", page.MustInfo().URL)
+	}
 
-	// The home controller renders "Welcome to <appName>"; the sandbox sets
-	// APP_NAME=Blueprint.
+	// The product home page is the embedded static SwiftAI site.
 	h1 := page.MustElement("h1").MustText()
-	if !strings.Contains(strings.ToLower(h1), "blueprint") {
-		t.Fatalf("expected heading to mention Blueprint, got %q", h1)
+	if !strings.Contains(strings.ToLower(h1), "swiftai") {
+		t.Fatalf("expected heading to mention SwiftAI, got %q", h1)
 	}
 }
 

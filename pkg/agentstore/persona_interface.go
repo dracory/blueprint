@@ -21,6 +21,17 @@ type PersonaInterface interface {
 	GetDescription() string
 	SetDescription(v string)
 
+	// OwnerID identifies the user who owns a private persona. Global personas
+	// retain the creator's owner ID for auditability but are usable by everyone.
+	GetOwnerID() string
+	SetOwnerID(v string)
+
+	// IsGlobal reports whether the persona is administrator-curated and visible
+	// to all users. The stored representation is the portable yes/no string.
+	IsGlobal() bool
+	GetIsGlobal() string
+	SetIsGlobal(v bool)
+
 	// GetPromptID returns the ID of the Prompt used by this persona.
 	GetPromptID() string
 	// SetPromptID updates the Prompt ID.

@@ -60,7 +60,9 @@ type StoreInterface interface {
 	PromptCreate(ctx context.Context, p PromptInterface) error
 	PromptDeleteByID(ctx context.Context, id string) error
 	PromptFindByID(ctx context.Context, id string) (PromptInterface, error)
+	PromptFindVisibleByID(ctx context.Context, id string, userID string) (PromptInterface, error)
 	PromptList(ctx context.Context) ([]PromptInterface, error)
+	PromptListVisible(ctx context.Context, userID string) ([]PromptInterface, error)
 	PromptSoftDeleteByID(ctx context.Context, id string) error
 	PromptUpdate(ctx context.Context, p PromptInterface) error
 	PromptUpsert(ctx context.Context, p PromptInterface) error

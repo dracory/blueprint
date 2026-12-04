@@ -23,6 +23,9 @@ func (s *store) personaListQuery(q PersonaQuery) contractsorm.Query {
 	if v := strings.TrimSpace(q.Name); v != "" {
 		qb = qb.Where(FIELD_NAME+" = ?", v)
 	}
+	if v := strings.TrimSpace(q.VisibleToUserID); v != "" {
+		qb = qb.Where("("+FIELD_IS_GLOBAL+" = ? OR "+FIELD_OWNER_ID+" = ?)", YES, v)
+	}
 	if v := strings.TrimSpace(q.Query); v != "" {
 		like := "%" + v + "%"
 		qb = qb.Where(FIELD_NAME+" LIKE ?", like)
@@ -96,8 +99,8 @@ func (s *store) PersonaUpsert(ctx context.Context, pi PersonaInterface) error {
 		return err
 	}
 	return s.upsertByID(s.personaTableName, row, []string{
-		FIELD_NAME, FIELD_STATUS, FIELD_DESCRIPTION, "opening_message",
-		"model_id", "prompt_id", "mcp_server_ids",
+		FIELD_NAME, FIELD_STATUS, FIELD_DESCRIPTION, FIELD_OWNER_ID, FIELD_IS_GLOBAL,
+		"opening_message", "model_id", "prompt_id", "mcp_server_ids",
 		FIELD_UPDATED_AT, FIELD_SOFT_DELETED_AT,
 	})
 }

@@ -74,6 +74,7 @@ return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
       content: String(m.content || ''),
       status: String(m.status || ''),
       createdAt: String(m.created_at || ''),
+      isSoftDeleted: Boolean(m.is_soft_deleted),
     };
   }
 
@@ -248,7 +249,11 @@ return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
       include_soft_deleted: true,
     }, { clearError: clearApiError });
     const items = Array.isArray(json?.data?.items) ? json.data.items : [];
-    messages = items.map(mapApiMessageToUi).filter(Boolean);
+    // Soft-deleted messages (e.g. regeneration originals superseded by
+    // their replacement) are fetched for completeness but never rendered:
+    // showing them alongside their replacements is indistinguishable from
+    // duplicate assistant messages, and this page has no undelete UI.
+    messages = items.map(mapApiMessageToUi).filter((m) => m && !m.isSoftDeleted);
     renderMessages();
   }
 
@@ -403,9 +408,8 @@ return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
 
     setSending(true, 'Thinking...');
 
-    let completionJson = null;
     try {
-      completionJson = await apiPost('/api/chat-completion', applyModelOverrideToCompletionPayload({
+      await apiPost('/api/chat-completion', applyModelOverrideToCompletionPayload({
         chatId: chat.id,
         agent: { id: chat.agentId },
         messages: messagesForCompletion(),
@@ -415,18 +419,13 @@ return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
       throw new Error('Your message was saved, but the assistant response could not be generated: ' + detail);
     }
 
-    const assistantContent = String(completionJson?.data?.assistant?.content || '').trim();
-    if (assistantContent !== '') {
-      await apiPost('/api/chat-message-create', {
-        chat_id: chat.id,
-        message: {
-          role: 'assistant',
-          content: assistantContent,
-          status: 'active',
-        },
-      }, { clearError: clearApiError });
-    }
-
+    // The server-side completion endpoint (T09) persists both the trailing
+    // user message (deduplicated against the pre-persisted copy above) and
+    // the assistant response. The dashboard must NOT post-persist the
+    // assistant content through /api/chat-message-create here: doing so
+    // writes a duplicate assistant row for every successful completion.
+    // A refresh is enough because the persisted rows are the single source
+    // of truth.
     await refreshMessages();
     setSending(false, '');
   }

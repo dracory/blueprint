@@ -56,7 +56,16 @@
 <p>The detailed inventory, target design, dependency waves, risks, and definition of done are recorded in <a href="../memory/swiftai_v1_port_plan.html">SwiftAI v1 Port Plan</a>. Execution is decomposed into the pending tasks created on 2026-12-03.</p>
 
 <h2>Outcome</h2>
-<p>Pending execution.</p>
+<p>Implementation and verification of the initial port completed on 2026-12-04 across tasks T01-T12 evidence collection. The port preserves all 41 inventoried v1 POST JSON API endpoint paths, the deployed table names, and the critical migration signatures. Browser verification proved the core workflow, completion, regeneration, and soft-delete behavior in the sandbox.</p>
+<p>Intentional hardening deviations from v1 now implemented and documented:</p>
+<ul>
+  <li>Provider API keys are write-only in API responses instead of being echoed back as plaintext.</li>
+  <li>Chat completion and regeneration enforce chat/message ownership before using provider or MCP configuration.</li>
+  <li>The server is the single writer for assistant completion messages; the dashboard no longer post-persists assistant content, preventing duplicate rows.</li>
+  <li>Soft-deleted assistant originals are retained in storage but filtered from the normal chat rendering after regeneration.</li>
+  <li>Request logging redacts credential-bearing query/referer values, LLM calls receive request context, and OpenRouter fetches use a bounded HTTP client.</li>
+</ul>
+<p>Production cutover is still not approved or approval-ready. Explicit GOD gates remain for vault operation/key custody, acceptance or hardening of the v1 shared-catalog trust model, remediation of the tracked <code>ai-browser</code> binary, and any decision about the pre-existing fixed-port e2e infrastructure. Detailed evidence is consolidated in <a href="../tasks/in_progress/2026_12_03_t12_verify_harden_port.html">T12 Verify and Harden Port</a>.</p>
 
 <h2>Lessons Learned</h2>
 <p>Orphan product branches must be detected early. Status assessments must inspect branch topology and deployed behavior rather than assuming main represents the live product.</p>

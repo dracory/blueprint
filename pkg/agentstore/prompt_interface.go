@@ -25,6 +25,20 @@ type PromptInterface interface {
 	// SetContent updates the system instruction text.
 	SetContent(v string)
 
+	// OwnerID identifies the user who owns a private prompt. Global prompts
+	// retain the creator's owner ID for auditability but are usable by everyone.
+	GetOwnerID() string
+	// SetOwnerID updates the owner user ID.
+	SetOwnerID(v string)
+
+	// IsGlobal reports whether the prompt is administrator-curated and visible
+	// to all users. The stored representation is the portable yes/no string.
+	IsGlobal() bool
+	// GetIsGlobal returns the stored yes/no global marker.
+	GetIsGlobal() string
+	// SetIsGlobal updates the global marker.
+	SetIsGlobal(v bool)
+
 	// GetHistory returns the change history of the prompt text.
 	GetHistory() []PromptVersionInterface
 	// SetHistory updates the change history of the prompt text.

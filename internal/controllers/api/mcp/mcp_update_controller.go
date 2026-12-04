@@ -37,6 +37,9 @@ func (c *McpUpdateController) Handler(w http.ResponseWriter, r *http.Request) st
 	if c.app == nil || c.app.IsDisabledAgentStore() {
 		return api.Error("agent store is required").ToString()
 	}
+	if resp := requireAdmin(c.app, r); resp != nil {
+		return resp.ToString()
+	}
 
 	payload := mcpUpdateRequestPayload{}
 	decodeJSONBody(r, &payload)

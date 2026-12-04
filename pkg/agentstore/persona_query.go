@@ -13,6 +13,11 @@ type PersonaQuery struct {
 	Name   string
 	ID     string
 
+	// VisibleToUserID restricts the result to rows owned by that user plus
+	// administrator-curated global rows. Empty preserves the unfiltered
+	// store-level behavior for internal callers and backwards compatibility.
+	VisibleToUserID string
+
 	// Optional datetime range filters as strings (expected format: YYYY-MM-DD HH:MM:SS)
 	CreatedFrom string
 	CreatedTo   string

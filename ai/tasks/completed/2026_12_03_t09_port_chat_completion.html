@@ -13,7 +13,7 @@
   <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_03_t09_port_chat_completion</dd>
   <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">DEV</dd>
   <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">Critical</dd>
-  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-info">Review</span></dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Completed</span></dd>
   <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-03</dd>
   <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-11</dd>
 </dl>
@@ -40,13 +40,13 @@
 
 <h2>Acceptance Criteria</h2>
 <ul class="list-unstyled">
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>go test ./internal/services/chatcompletion ./internal/controllers/api/chat</code> passes.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">A fake end-to-end completion test creates user and assistant messages in the correct order and returns the assistant content.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">A fake MCP tool-loop test proves tools are invoked, results are fed back, and the loop stops at the v1 maximum.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Regeneration tests cover the v1 regenerate workflow and do not duplicate or corrupt unrelated messages.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Tests cover missing chat/persona/prompt/model/provider, wrong owner, disabled MCP server, context overflow, LLM error, MCP error, malformed tool call, and invalid payload.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Message metadata is valid JSON and excludes provider API keys, MCP authorization headers, and session tokens.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">The HTTP controller is thin; business orchestration is in the service package.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>go test ./internal/services/chatcompletion ./internal/controllers/api/chat</code> passes.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">A fake end-to-end completion test creates user and assistant messages in the correct order and returns the assistant content.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">A fake MCP tool-loop test proves tools are invoked, results are fed back, and the loop stops at the v1 maximum.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Regeneration tests cover the v1 regenerate workflow and do not duplicate or corrupt unrelated messages.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Tests cover missing chat/persona/prompt/model/provider, wrong owner, disabled MCP server, context overflow, LLM error, MCP error, malformed tool call, and invalid payload.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Message metadata is valid JSON and excludes provider API keys, MCP authorization headers, and session tokens.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">The HTTP controller is thin; business orchestration is in the service package.</label></li>
 </ul>
 
 <h2>Dependencies</h2>
@@ -143,63 +143,50 @@
 </ul>
 
 <h2>Review Feedback</h2>
-<p><strong>Verdict: FAIL</strong> — independently re-verified by REV on 2026-12-03 (third pass, after the cross-server preload remediation). <strong>MD may not complete T09 yet.</strong> The original never-invoked-server cross-server leak is fixed for the fully resolvable happy path, and the previously verified credential-error, user-content fidelity, output-scrubbing, endpoint, and regeneration fixes remain intact. However, one concrete in-scope cross-server path still leaks: when a never-invoked server has one resolvable credential and one broken sibling credential, the resolvable secret is discarded instead of entering the preload scrub set. This was proven with a temporary adversarial test using the production vault/MCP path.</p>
+<p><strong>Verdict: PASS WITH NOTES</strong> — independently re-verified by REV on 2026-12-04 (fourth pass, after the partial-credential-resolution fix). <strong>MD may complete T09.</strong> The third-pass blocking finding is fixed: <code>mcptools.LoadServerCredentials</code> now resolves custom headers and the API key independently, every independently resolvable value survives a sibling failure in the returned partial credentials, and both the preload and the per-invocation defense-in-depth registration consume partial credentials even when resolution returns an error. All T09 acceptance criteria are verified against evidence. The notes below are residual inherent limitations and already-documented risks, not defects.</p>
 
-<h3>Final blocker re-verification</h3>
+<h3>Blocking finding re-verification (third-pass blocker — FIXED)</h3>
 <ul>
-  <li><strong>Fully resolvable never-invoked server secrets — FIXED and non-vacuously verified.</strong> <code>preloadMcpSecrets</code> is now called before the tool loop and before any model output in that path (<code>internal/services/chatcompletion/completion.go</code> lines 216-223). It iterates the persona server IDs, skips missing/deleted/disabled servers and duplicates, resolves credentials, and registers API key, bearer, and custom-header values (<code>completion.go</code> lines 365-415). DEV's <code>TestCrossServerNeverInvokedAPIKeySecretIsScrubbed</code> and <code>TestCrossServerNeverInvokedHeaderSecretIsScrubbed</code> use two enabled persona servers, prove exactly one invocation of server A with a hit counter, positively prove the hostile echo entered feedback in <code>[redacted]</code> form, and assert absence from feedback, debug metadata, every persisted row's content and metadata, and client content.</li>
-  <li><strong>Client-visible final output was independently made non-vacuous.</strong> The committed cross-server tests use a final answer that does not itself echo the secret, so their client-content assertion is not independently positive even though the feedback/metadata assertions are non-vacuous. REV added a temporary scratch test in which the final model answer echoed server B's never-invoked API key after the tool round. It passed: both the tool feedback and final client-visible answer contained <code>[redacted]</code>, and the exact secret was absent from metadata and all persisted rows. The scratch file was deleted as required. A permanent variant should be added with the partial-resolution fix below.</li>
-  <li><strong>Preload failure behavior — partially correct.</strong> <code>TestPreloadFailureDoesNotBreakCompletion</code> proves that a missing vault token does not break completion of another server's tool and that the internal <code>token does not exist</code> cause does not reach result metadata. That part passes. The failure-mode handling is still incomplete for partial credential resolution; see the blocking finding.</li>
+  <li><strong>Partial credential resolution — FIXED and non-vacuously verified.</strong> <code>internal/services/mcptools/invoker.go</code> lines 112-167 resolve the headers channel and the API-key channel independently: a sibling failure is recorded in <code>firstErr</code> (first failure in v1 order, headers before API key) while resolution of the other channel continues, and the returned <code>Credentials</code> always carry every resolvable value, including the derived <code>Bearer</code> Authorization header. REV confirmed the exact structure of both orderings in the unit tests <code>TestLoadServerCredentialsPartialResolutionValidHeaderBrokenAPIKey</code>, <code>TestLoadServerCredentialsPartialResolutionBrokenHeadersValidAPIKey</code>, and <code>TestLoadServerCredentialsBothBrokenReportsHeadersFirst</code>.</li>
+  <li><strong>Preload and per-invocation registration consume partial credentials.</strong> <code>completion.go</code> lines 394-399 (preload) and 347-348 (per-invocation) call <code>registerCredentialSecrets</code> unconditionally, before the error check, so a sibling failure no longer discards resolvable secrets. Preload runs before the tool loop and before any persistable model output (<code>completion.go</code> line 223).</li>
+  <li><strong>End-to-end orderings proven.</strong> <code>TestPartialResolutionValidHeaderBrokenAPIKey</code> and <code>TestPartialResolutionBrokenHeadersValidAPIKey</code> reproduce the exact REV scenario with the production vault/MCP path in both orderings, with hit-counter proof that only server A is invoked, positive <code>[redacted]</code> proof in both feedback and the final client-visible answer (the final model output itself echoes the secret), and absence assertions across feedback, debug metadata, every persisted row's content and metadata, and client content. The permanent tests now include the final-output echo variant REV required in the third pass.</li>
+  <li><strong>Mutation-verified non-vacuity.</strong> REV temporarily reverted <code>LoadServerCredentials</code> to discard credentials on error; both partial-ordering end-to-end tests, both mcptools unit tests, and REV's own scratch test all failed, proving the suite genuinely exercises the fix. The original implementation was then restored byte-identically and the suites re-verified green.</li>
+  <li><strong>Independent adversarial coverage beyond DEV's tests.</strong> REV wrote a temporary scratch test covering a path DEV's tests do not: server A returning a JSON-RPC <em>error</em> (rather than successful output) echoing server B's partially resolvable secret, with server B listed before server A in the persona server list, in both orderings. It passed: the secret was absent from error feedback, metadata, all persisted rows, and client content, with non-vacuous <code>[redacted]</code> proof in the final answer, and the internal <code>token does not exist</code> cause appeared only in the server log. The scratch file was deleted as required and the package suite re-verified green after deletion.</li>
 </ul>
 
-<h3>Blocking finding</h3>
-<ol>
-  <li><strong>A resolvable credential on a never-invoked server is not preloaded when a sibling credential fails, so another server can still echo it into feedback, persisted metadata, persisted rows, and the client-visible debug envelope.</strong> In <code>completion.go</code> lines 395-402, any error from <code>mcptools.LoadServerCredentials</code> causes preloading to skip registration of the returned credentials entirely. But <code>LoadServerCredentials</code> can already have resolved some secret material before returning that error: it resolves custom headers first (<code>internal/services/mcptools/invoker.go</code> lines 101-116) and then returns <code>failed to read api key</code> with the partially populated credentials object if the API-key token is missing (<code>invoker.go</code> lines 118-126). Conversely, a bad headers token returns before an otherwise resolvable API key is even read. REV proved the first ordering with a temporary adversarial test: server B was enabled, never invoked, had a valid vault-backed <code>X-Custom-Auth</code> secret plus a missing API-key token; only server A was invoked; A's real httptest JSON-RPC response echoed B's exact header secret. The test failed and the tool feedback visibly contained plaintext <code>config dump: Bearer server-b-custom-header-secret-value</code>. Because that feedback is appended to <code>cc.userPrompt</code> (<code>completion.go</code> line 295) and then embedded in <code>debug_request.user_prompt</code> for the final metadata, the same plaintext necessarily reaches the client-visible debug envelope and the persisted assistant row metadata. This violates the strict requirement that credentials for all persona-enabled in-scope servers be preloaded before the tool loop. The values are not unknowable: the header value was successfully resolved and then discarded merely because a sibling token was broken. Required fix: preserve and register every independently resolvable credential value even when another credential on the same server fails. This likely requires the shared loader to continue across independent header/API-key failures and return partial credentials plus a safe error, while invocation of that server must still fail safely; simply discarding partial credentials is not sufficient. Add permanent adversarial tests for both orderings: valid header plus broken API-key token, and valid API key plus broken headers token.</li>
-</ol>
+<h3>T07 compatibility regression check</h3>
+<ul>
+  <li><strong>Broken-server invocation remains safely fatal.</strong> <code>mcptools.Invoker.CallTool</code>/<code>ListTools</code> still return immediately when resolution errors (<code>invoker.go</code> lines 234-237, 213-216), so the error/no-error outcome set for existing callers is unchanged. <code>TestBrokenSiblingServerInvocationRemainsFatal</code> proves both broken variants fail with the correct v1 public messages (<code>failed to read api key</code> / <code>failed to read headers</code>) and no internal cause leakage when actually invoked.</li>
+  <li><code>go test -count=1 ./internal/services/mcptools ./internal/controllers/api/mcp</code> — all pass, including the unchanged T07 controller suite; no controller regressions observed.</li>
+</ul>
 
 <h3>Previous fixes regression check</h3>
 <ul>
-  <li><strong>Safe credential-error mapping — still intact.</strong> <code>executeMcpToolCall</code> maps <code>*mcptools.CredentialError</code> to <code>PublicMessage</code> and logs only the internal cause (<code>completion.go</code> lines 351-359). The production-invoker adversarial tests for missing headers, missing API key, and disabled vault pass; internal causes do not reach feedback or metadata.</li>
-  <li><strong>Exact user content persistence — still intact.</strong> The canonical persisted user row uses <code>last.Content</code> byte-for-byte (<code>completion.go</code> lines 463-488); trimming is validation/prompt-only. <code>TestUserMessageContentPreservedExactly</code> passes.</li>
-  <li><strong>Successful output scrubbing — still intact.</strong> Successful LLM output is scrubbed before parsing, feedback, persistence, metadata, and client response (<code>completion.go</code> line 155); successful MCP output is scrubbed before entering the feedback loop (<code>completion.go</code> line 295); MCP errors are defense-in-depth scrubbed (<code>completion.go</code> line 279). Provider-key, invoked-server bearer, custom-header, and session-token adversarial tests pass.</li>
-  <li><strong>Normal content — not corrupted.</strong> <code>TestNormalContentIsNotCorrupted</code> passes byte-identically; the minimum-length exact-value scrubber did not alter ordinary text in REV's runs.</li>
-</ul>
-
-<h3>Core behavior and endpoints</h3>
-<ul>
-  <li><code>POST /api/chat-completion</code> and <code>POST /api/chat-message-regenerate</code> remain exact, authenticated, thin-controller endpoints with the v1 response envelopes. Controller and central route tests pass.</li>
-  <li>Service decomposition, reference validation, prompt/history ordering, user-then-assistant persistence, exact-content dedupe, bounded tool loop (<code>maxToolCalls = 3</code>), malformed-tool-call behavior, disabled/unlisted-server handling, context-length validation, and failure-as-content contract all remain covered by passing tests.</li>
-  <li>Regeneration remains correct in the re-run suite: assistant-only validation, ownership, ascending history before the target, original soft-delete, replacement creation, <code>regenerated_from</code> metadata, and no unrelated-message corruption.</li>
-  <li>No real external network use was observed in tests: LLM is fake/mock and MCP uses fake invokers or local httptest JSON-RPC servers.</li>
+  <li>Safe credential-error mapping, exact user content persistence, successful output scrubbing (provider key, bearer, custom header, session token), normal-content preservation byte-identical, cross-server fully-resolvable happy-path scrubbing, bounded tool loop (<code>maxToolCalls = 3</code>), regeneration semantics, exact endpoints/envelope, thin controllers, and service decomposition all remain intact — the full chatcompletion, chat controller, mcptools, mcp controller, and aggregate API suites pass.</li>
+  <li>Message metadata remains valid JSON free of provider API keys, MCP authorization/custom-header secrets, and session tokens across every adversarial scenario exercised.</li>
+  <li>No real external network use: LLM is fake/mock; MCP is fake invokers or local httptest JSON-RPC servers.</li>
 </ul>
 
 <h3>Nonblocking notes and residual risks</h3>
 <ul>
-  <li>The dashboard assistant-duplication risk is explicitly owned by T12 and is not treated as a T09 server blocker in this review.</li>
-  <li>The permanent cross-server tests are non-vacuous for feedback/metadata/persistence but not independently non-vacuous for final client-visible content; add the final-output echo variant permanently when fixing the blocker.</li>
-  <li>Exact-value scrubbing inherently cannot catch transformed or case-altered secret variants, and unresolvable credentials cannot be exact-matched. Those residual limits remain acceptable only when independently resolvable values are not discarded.</li>
-  <li>User-authored content and client-supplied history remain deliberately unscrubbed as the user's own data; keep that decision documented.</li>
-  <li>Prior nonblocking notes still stand: one-second created_at ordering without a deterministic tie-breaker (T12), regeneration replacing a valid answer with failure text on LLM failure (v1-compatible hardening candidate), LLM rounds not context-bound (v1-compatible), and the minor provider-key fallback drift in context-validation error text.</li>
+  <li>Inherent and documented: secrets that cannot be resolved at all (both channels broken) are unknowable by construction and cannot be exact-matched; transformed or case-altered echoes cannot be exact-matched; exact-value scrubbing uses a minimum length of 4, so secret values shorter than 4 characters would not be scrubbed (accepted design trade-off protecting normal content, unrealistic for real credentials).</li>
+  <li>The dashboard assistant-duplication risk is explicitly owned by T12 and is not a T09 blocker.</li>
+  <li>User-authored content and client-supplied history remain deliberately unscrubbed as the user's own data; the decision is documented in the evidence.</li>
+  <li>Prior nonblocking notes still stand: one-second created_at ordering without deterministic tie-breaker (T12), regeneration replacing a valid answer with failure text on LLM failure (v1-compatible hardening candidate), LLM rounds not context-bound (v1-compatible), minor provider-key fallback drift in context-validation error text.</li>
 </ul>
 
-<h3>Commands run by REV (third pass)</h3>
+<h3>Commands run by REV (fourth pass)</h3>
 <ul>
-  <li><code>go test -count=1 ./internal/services/chatcompletion ./internal/controllers/api/chat</code> — passed both before scratch creation and again after scratch deletion.</li>
-  <li><code>go test -count=1 ./internal/controllers/api/...</code> — passed for all API packages.</li>
-  <li><code>go vet ./internal/services/chatcompletion ./internal/controllers/api/chat ./internal/controllers/api</code> — clean.</li>
-  <li><code>go build ./...</code> — clean.</li>
-  <li><code>gofmt -l internal/services/chatcompletion internal/controllers/api/chat</code> — clean.</li>
-  <li><code>go test -count=1 ./internal/services/chatcompletion -run 'TestRevCrossServerFinalOutputEchoIsScrubbed' -v</code> — passed; final client-visible output was non-vacuously scrubbed.</li>
-  <li><code>go test -count=1 ./internal/services/chatcompletion -run 'TestRevCrossServerPartiallyResolvableHeaderSecretIsScrubbed' -v</code> — failed, proving the blocking partial-resolution leak; the failure output showed the exact fake server-B header secret plaintext in tool feedback. The internal preload error appeared only in the server log, not in result metadata.</li>
+  <li><code>go test -count=1 ./internal/services/chatcompletion ./internal/controllers/api/chat</code> — ok.</li>
+  <li><code>go test -count=1 ./internal/services/mcptools ./internal/controllers/api/mcp</code> — ok.</li>
+  <li><code>go test -count=1 ./internal/controllers/api/...</code> — ok (all packages).</li>
+  <li><code>go vet ./internal/...</code> — clean. <code>go build ./...</code> — clean. <code>gofmt -l</code> on the touched packages — clean.</li>
+  <li><code>go test -count=1 ./internal/services/chatcompletion -run 'TestRevScratchCrossServerErrorEchoPartial' -v</code> — passed in both orderings (scratch file created and deleted; suite re-verified green after deletion).</li>
+  <li>Mutation run with discard-on-error reverted in <code>LoadServerCredentials</code>: <code>TestPartialResolutionValidHeaderBrokenAPIKey</code>, <code>TestPartialResolutionBrokenHeadersValidAPIKey</code>, both mcptools partial-resolution unit tests, and the REV scratch test all failed, proving non-vacuity; implementation restored byte-identically and re-verified green.</li>
+  <li>Post-cleanup re-run: <code>go test -count=1 ./internal/services/chatcompletion ./internal/controllers/api/chat ./internal/services/mcptools</code> — ok; <code>go build ./...</code> — clean.</li>
 </ul>
 
-<h3>Required before re-review</h3>
-<ol>
-  <li>Register every independently resolvable credential value for every persona-enabled in-scope MCP server before the tool loop, even when a sibling credential on the same server fails; keep preload failures non-fatal and invocation-time failure behavior safe.</li>
-  <li>Add permanent non-vacuous adversarial tests for both partial-resolution orderings and for final-model echo of a never-invoked server secret, while retaining the existing fully resolvable cross-server tests.</li>
-</ol>
-
-<p>Reviewer edited only this Review Feedback section. No implementation, frontend, task location, status, index, commit, or unrelated work was changed. The temporary adversarial test file was created and deleted; the package suite was re-verified green after deletion.</p>
+<p>Reviewer edited only this Review Feedback section. No implementation, frontend, task location, status, index, commit, or unrelated work was changed. The temporary adversarial test file was created and deleted; the mutation was fully reverted; the package suites were re-verified green after cleanup.</p>
 
 </main>
 </body>

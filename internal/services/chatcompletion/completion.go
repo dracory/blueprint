@@ -109,6 +109,7 @@ func (s *Service) execute(
 // responseData carries the redacted, user-safe error detail. Context
 // length failures are recorded without end timestamps, matching v1.
 func (s *Service) generateOnce(
+	ctx context.Context,
 	cc *completionContext,
 	secrets *secretSet,
 ) (out string, failureContent string, responseData map[string]any, timestamps map[string]string, ok bool) {
@@ -127,6 +128,7 @@ func (s *Service) generateOnce(
 		MaxTokens:   maxOutputTokens,
 		Temperature: llm.PtrFloat64(0.7),
 		Logger:      s.app.GetLogger(),
+		Context:     ctx,
 	})
 	requestEnd := time.Now()
 	timestamps = timestampsSince(requestStart, requestEnd)
@@ -163,7 +165,7 @@ func (s *Service) executeOnce(
 	cc *completionContext,
 	secrets *secretSet,
 ) (string, map[string]any) {
-	out, failureContent, responseData, timestamps, ok := s.generateOnce(cc, secrets)
+	out, failureContent, responseData, timestamps, ok := s.generateOnce(ctx, cc, secrets)
 
 	if !ok {
 		requestData := buildRequestData(input, cc, responseError(responseData))
@@ -234,7 +236,7 @@ func (s *Service) executeWithTools(
 	}
 
 	for toolCallIndex := 0; toolCallIndex <= maxToolCalls; toolCallIndex++ {
-		out, failureContent, responseData, timestamps, ok := s.generateOnce(cc, secrets)
+		out, failureContent, responseData, timestamps, ok := s.generateOnce(ctx, cc, secrets)
 
 		if !ok {
 			requestData := buildRequestData(input, cc, responseError(responseData))

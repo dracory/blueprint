@@ -75,7 +75,7 @@ func globalMiddlewares(app app.AppInterface) []rtr.MiddlewareInterface {
 
 		if isNotTesting {
 			globalMiddlewares = append(globalMiddlewares,
-				rtrMiddleware.LoggerMiddleware(),
+				middlewares.RedactingLoggerMiddleware(),
 				rtrMiddleware.RecoveryMiddleware(),
 			)
 		}

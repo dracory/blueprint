@@ -17,6 +17,8 @@ func NewPrompt() PromptInterface {
 	p.SetID(id)
 	p.SetName("")
 	p.SetContent("")
+	p.SetOwnerID("")
+	p.SetIsGlobal(false)
 	p.SetHistory([]PromptVersionInterface{})
 	p.SetCreatedAt(now)
 	p.SetUpdatedAt(now)
@@ -56,6 +58,30 @@ func (p *promptImplementation) GetContent() string {
 
 func (p *promptImplementation) SetContent(v string) {
 	p.Set("content", v)
+}
+
+func (p *promptImplementation) GetOwnerID() string {
+	return p.Get(FIELD_OWNER_ID)
+}
+
+func (p *promptImplementation) SetOwnerID(v string) {
+	p.Set(FIELD_OWNER_ID, v)
+}
+
+func (p *promptImplementation) IsGlobal() bool {
+	return p.GetIsGlobal() == YES
+}
+
+func (p *promptImplementation) GetIsGlobal() string {
+	return p.Get(FIELD_IS_GLOBAL)
+}
+
+func (p *promptImplementation) SetIsGlobal(v bool) {
+	if v {
+		p.Set(FIELD_IS_GLOBAL, YES)
+		return
+	}
+	p.Set(FIELD_IS_GLOBAL, NO)
 }
 
 func (p *promptImplementation) GetHistory() []PromptVersionInterface {

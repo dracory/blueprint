@@ -226,6 +226,18 @@
   <li>No secrets or session tokens appear in logs or API responses.</li>
   <li>Deployment/cutover remains a separate GOD-approved action.</li>
 </ul>
+
+<h2>Implementation Outcome and Intentional Deviations</h2>
+<p>As of 2026-12-04, T01-T11 are complete and T12 evidence collection has consolidated the final verification results. Endpoint parity is 41/41 v1 POST JSON API paths with no unexplained missing endpoints. Fresh and legacy-shaped migrations are idempotent, and the browser sandbox workflow passes end to end.</p>
+<ul>
+  <li>Provider keys are no longer echoed in API responses; this is deliberate hardening while plaintext-at-rest migration remains a phased follow-up design.</li>
+  <li>Completion/regeneration ownership enforcement is stricter than inspected v1 behavior and is retained as a security correction.</li>
+  <li>Assistant completion persistence is server-side only; the frontend must not post-persist assistant messages. User-message pre-persistence remains safe because the server deduplicates it.</li>
+  <li>Soft-deleted regenerated assistant originals are not rendered in the normal chat UI.</li>
+  <li>Request logs, completion metadata, MCP upstream errors, and provider/model outputs are subject to exact-value secret redaction for known credentials.</li>
+</ul>
+<p>GOD resolved the release-policy gates on 2026-12-04: vault must be enabled with a backed-up key; providers/models are admin-managed; MCP management is admin-only; prompts/personas are user-owned with admin-managed global records; chromedp is the single browser e2e path; and the committed <code>ai-browser</code> binary will be purged from history with ignore protection. Implementation is tracked in T13-T16, while production cutover remains a separate GOD-approved action.</p>
+
 </main>
 </body>
 </html>

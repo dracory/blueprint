@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision: Approve SwiftAI Release Hardening Model</title>
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Decision: Approve SwiftAI Release Hardening Model</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_04_approve_swiftai_release_hardening_model</dd>
+  <dt class="col-sm-3">Date</dt><dd class="col-sm-9">2026-12-04</dd>
+  <dt class="col-sm-3">Decided by</dt><dd class="col-sm-9">GOD</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Approved</span></dd>
+  <dt class="col-sm-3">Supersedes</dt><dd class="col-sm-9">none</dd>
+  <dt class="col-sm-3">Superseded by</dt><dd class="col-sm-9">none</dd>
+</dl>
+
+<h2>Context</h2>
+<p>T12 final verification found four release-policy questions that could not be resolved by compatibility alone: vault operation, shared catalog mutation, the accidentally committed large <code>ai-browser</code> binary, and duplicated browser e2e infrastructure.</p>
+
+<h2>Decision</h2>
+<ul>
+  <li>Enable vault-backed secret storage for SwiftAI and require a backed-up production <code>VAULT_STORE_KEY</code>; do not accept MCP credential functionality as intentionally disabled.</li>
+  <li>Providers and models are administrator responsibilities.</li>
+  <li>Prompts and personas are user-owned. Administrators may also manage global prompts and personas that are visible to all users but not editable by ordinary users; the example product need is a shared General Assistant-style persona.</li>
+  <li>MCP server management is administrator-only for the initial release.</li>
+  <li>Remediate the tracked root <code>ai-browser</code> binary by purging it from git history and adding ignore protection. This is a coordinated maintenance operation, not part of ordinary product commits.</li>
+  <li>Use chromedp as the single supported browser e2e implementation and retire rod, because maintaining both is unnecessary and rod is flagged by Windows as a virus concern.</li>
+</ul>
+
+<h2>Rationale</h2>
+<p>The initial release may have multiple users, so v1's unrestricted shared mutation model is not acceptable for provider keys, model configuration, or MCP egress/credential configuration. Prompts and personas are user productivity objects and therefore need ownership, while shared administrator-curated records preserve the useful v1-style global catalog behavior. Vault operation is required for the MCP security model to be real rather than fail-closed. The binary and rod decisions reduce repository and test-infrastructure risk.</p>
+
+<h2>Impact</h2>
+<ul>
+  <li>T13 implements vault enablement and operational documentation.</li>
+  <li>T14 implements the authorization/ownership model and any additive schema changes required for prompts/personas.</li>
+  <li>T15 consolidates browser e2e on chromedp.</li>
+  <li>T16 coordinates the binary history purge; only GOD executes history rewriting or commits.</li>
+  <li>T12 remains open until these release gates are implemented or explicitly completed as approved follow-ups.</li>
+</ul>
+
+<h2>GOD Approval Required</h2>
+<p>Yes, because these are product security, repository-history, and operational architecture decisions. GOD supplied the direction explicitly on 2026-12-04 through the T12 release-gate questions.</p>
+
+<h2>Outcome</h2>
+<p>Implementation pending in T13-T16.</p>
+
+<h2>Lessons Learned</h2>
+<p>Compatibility verification must distinguish preserving v1 behavior from accepting that behavior for release. A compatible port can still require explicit product-security policy before cutover.</p>
+</main>
+</body>
+</html>

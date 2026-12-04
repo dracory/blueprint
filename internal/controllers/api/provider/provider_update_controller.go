@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"project/internal/app"
+	"project/internal/controllers/api/authz"
 	"project/pkg/agentstore"
 
 	"github.com/dracory/api"
@@ -35,6 +36,9 @@ type providerUpdateRequestPayload struct {
 func (c *ProviderUpdateController) Handler(w http.ResponseWriter, r *http.Request) string {
 	if c.app == nil || c.app.IsDisabledAgentStore() {
 		return api.Error("agent store is required").ToString()
+	}
+	if resp := authz.RequireAdministrator(r); resp != nil {
+		return resp.ToString()
 	}
 
 	payload := providerUpdateRequestPayload{}

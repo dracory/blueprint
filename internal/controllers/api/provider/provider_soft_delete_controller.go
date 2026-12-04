@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"project/internal/app"
+	"project/internal/controllers/api/authz"
 
 	"github.com/dracory/api"
 )
@@ -28,6 +29,9 @@ type providerSoftDeleteRequestPayload struct {
 func (c *ProviderSoftDeleteController) Handler(w http.ResponseWriter, r *http.Request) string {
 	if c.app == nil || c.app.IsDisabledAgentStore() {
 		return api.Error("agent store is required").ToString()
+	}
+	if resp := authz.RequireAdministrator(r); resp != nil {
+		return resp.ToString()
 	}
 
 	payload := providerSoftDeleteRequestPayload{}

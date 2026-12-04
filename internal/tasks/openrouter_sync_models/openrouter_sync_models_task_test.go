@@ -466,3 +466,13 @@ func TestOpenRouterModelID_DeterministicAndTrimsSpace(t *testing.T) {
 		t.Fatalf("expected different model keys to produce different ids")
 	}
 }
+
+func TestNewOpenRouterSyncModelsTask_DefaultHTTPClientIsBounded(t *testing.T) {
+	handler := NewOpenRouterSyncModelsTask(nil)
+	if handler.httpClient == nil {
+		t.Fatal("expected default HTTP client")
+	}
+	if handler.httpClient.Timeout != defaultOpenRouterHTTPTimeout {
+		t.Fatalf("expected timeout %v, got %v", defaultOpenRouterHTTPTimeout, handler.httpClient.Timeout)
+	}
+}

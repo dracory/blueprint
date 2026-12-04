@@ -30,12 +30,17 @@ type personaCreateRequestPayload struct {
 	ModelID        string   `json:"model_id"`
 	PromptID       string   `json:"prompt_id"`
 	McpServerIDs   []string `json:"mcp_server_ids"`
+	IsGlobal       bool     `json:"is_global"`
 }
 
 // Handler handles POST /api/persona-create.
 func (c *PersonaCreateController) Handler(w http.ResponseWriter, r *http.Request) string {
 	if c.app == nil || c.app.IsDisabledAgentStore() {
 		return api.Error("agent store is required").ToString()
+	}
+	user := authenticatedPersonaUser(r)
+	if user == nil {
+		return api.Error("user is required").ToString()
 	}
 
 	payload := personaCreateRequestPayload{}
@@ -58,8 +63,12 @@ func (c *PersonaCreateController) Handler(w http.ResponseWriter, r *http.Request
 		return api.Error("failed to validate model").ToString()
 	}
 
+	if payload.IsGlobal && !canCreateGlobalPersona(user) {
+		return api.Unauthorized("admin is required").ToString()
+	}
+
 	promptID := strings.TrimSpace(payload.PromptID)
-	if err := validatePromptReference(r.Context(), store, promptID); err != nil {
+	if err := validatePromptReference(r.Context(), store, promptID, user); err != nil {
 		if errors.Is(err, errPromptReferenceNotFound) {
 			return api.Error("prompt not found").ToString()
 		}
@@ -74,6 +83,8 @@ func (c *PersonaCreateController) Handler(w http.ResponseWriter, r *http.Request
 	a.SetModelID(modelID)
 	a.SetPromptID(promptID)
 	a.SetMcpServerIDs(payload.McpServerIDs)
+	a.SetOwnerID(personaUserID(user))
+	a.SetIsGlobal(payload.IsGlobal)
 
 	status := strings.TrimSpace(payload.Status)
 	if status == "" {
@@ -87,6 +98,6 @@ func (c *PersonaCreateController) Handler(w http.ResponseWriter, r *http.Request
 	}
 
 	return api.SuccessWithData("success", map[string]any{
-		"agent": personaToMap(a),
+		"agent": personaToMap(a, user),
 	}).ToString()
 }

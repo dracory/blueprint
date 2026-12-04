@@ -21,6 +21,8 @@ const FIELD_STATUS = "status"
 const FIELD_CREATED_AT = "created_at"
 const FIELD_UPDATED_AT = "updated_at"
 const FIELD_SOFT_DELETED_AT = "soft_deleted_at"
+const FIELD_OWNER_ID = "owner_id"
+const FIELD_IS_GLOBAL = "is_global"
 
 // MAX_DATETIME is a far-future datetime used as the default soft-delete sentinel.
 const MAX_DATETIME = "9999-12-31 23:59:59"

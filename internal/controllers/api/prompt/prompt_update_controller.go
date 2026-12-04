@@ -34,6 +34,10 @@ func (c *PromptUpdateController) Handler(w http.ResponseWriter, r *http.Request)
 	if c.app == nil || c.app.IsDisabledAgentStore() {
 		return api.Error("agent store is required").ToString()
 	}
+	user := authenticatedPromptUser(r)
+	if user == nil {
+		return api.Error("user is required").ToString()
+	}
 	payload := promptUpdateRequest{}
 	if r.Body != nil {
 		_ = json.NewDecoder(r.Body).Decode(&payload)
@@ -49,8 +53,11 @@ func (c *PromptUpdateController) Handler(w http.ResponseWriter, r *http.Request)
 		c.app.GetLogger().Error(err.Error())
 		return api.Error("failed to load prompt").ToString()
 	}
-	if prompt == nil {
+	if prompt == nil || !canUsePrompt(prompt, user) {
 		return api.Error("prompt not found").ToString()
+	}
+	if !canMutatePrompt(prompt, user) {
+		return api.Unauthorized("admin is required").ToString()
 	}
 
 	if name := strings.TrimSpace(payload.Name); name != "" {
@@ -75,6 +82,6 @@ func (c *PromptUpdateController) Handler(w http.ResponseWriter, r *http.Request)
 	}
 
 	return api.SuccessWithData("success", map[string]any{
-		"prompt": promptToMap(prompt),
+		"prompt": promptToMap(prompt, user),
 	}).ToString()
 }

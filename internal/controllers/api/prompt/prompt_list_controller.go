@@ -23,8 +23,12 @@ func (c *PromptListController) Handler(w http.ResponseWriter, r *http.Request) s
 	if c.app == nil || c.app.IsDisabledAgentStore() {
 		return api.Error("agent store is required").ToString()
 	}
+	user := authenticatedPromptUser(r)
+	if user == nil {
+		return api.Error("user is required").ToString()
+	}
 
-	items, err := c.app.GetAgentStore().PromptList(r.Context())
+	items, err := c.app.GetAgentStore().PromptListVisible(r.Context(), userID(user))
 	if err != nil {
 		c.app.GetLogger().Error(err.Error())
 		return api.Error("failed to list prompts").ToString()
@@ -35,11 +39,12 @@ func (c *PromptListController) Handler(w http.ResponseWriter, r *http.Request) s
 		if it == nil {
 			continue
 		}
-		out = append(out, promptToMap(it))
+		out = append(out, promptToMap(it, user))
 	}
 
 	return api.SuccessWithData("success", map[string]any{
-		"items": out,
-		"total": len(out),
+		"items":             out,
+		"total":             len(out),
+		"can_create_global": canCreateGlobalPrompt(user),
 	}).ToString()
 }

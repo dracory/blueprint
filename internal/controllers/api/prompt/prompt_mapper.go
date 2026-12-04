@@ -1,9 +1,13 @@
 package prompt
 
-import "project/pkg/agentstore"
+import (
+	"project/pkg/agentstore"
+
+	"github.com/dracory/userstore"
+)
 
 // promptToMap serializes a prompt using the v1 API field names.
-func promptToMap(p agentstore.PromptInterface) map[string]any {
+func promptToMap(p agentstore.PromptInterface, user userstore.UserInterface) map[string]any {
 	if p == nil {
 		return nil
 	}
@@ -15,6 +19,10 @@ func promptToMap(p agentstore.PromptInterface) map[string]any {
 		"updated_at":      p.GetUpdatedAt(),
 		"soft_deleted_at": p.GetSoftDeletedAt(),
 		"is_soft_deleted": p.IsSoftDeleted(),
+		"owner_id":        p.GetOwnerID(),
+		"is_global":       p.IsGlobal(),
+		"can_update":      canMutatePrompt(p, user),
+		"can_delete":      canMutatePrompt(p, user),
 		"history":         mapPromptHistory(p.GetHistory()),
 	}
 }

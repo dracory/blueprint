@@ -97,7 +97,16 @@ const userStoreVaultEnabled = false
 
 // vaultStoreUsed enables / disables secret vault storage. When true, vault keys and
 // encrypted records must be provisioned.
-const vaultStoreUsed = false
+//
+// Enabled for the SwiftAI product release (decision
+// 2026_12_04_approve_swiftai_release_hardening_model): MCP server credentials
+// (API keys and custom headers) are stored exclusively as vault tokens, so
+// secret-bearing MCP operations require this store. When enabled,
+// VAULT_STORE_KEY is required from the environment at startup; the key is
+// never defaulted. The production key must be backed up: losing it makes all
+// existing vault tokens undecryptable, and rotating it without re-encrypting
+// stored tokens invalidates them.
+const vaultStoreUsed = true
 
 // ============================================================================
 // == END: Enabled Database Stores

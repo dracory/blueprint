@@ -9,7 +9,6 @@ import (
 	"project/pkg/agentstore"
 
 	"github.com/dracory/api"
-	basesession "github.com/dracory/base/session"
 )
 
 // McpCreateController creates an MCP server configuration.
@@ -38,8 +37,8 @@ func (c *McpCreateController) Handler(w http.ResponseWriter, r *http.Request) st
 	if c.app == nil || c.app.IsDisabledAgentStore() {
 		return api.Error("agent store is required").ToString()
 	}
-	if basesession.GetAPIAuthUser(r) == nil {
-		return api.Error("user is required").ToString()
+	if resp := requireAdmin(c.app, r); resp != nil {
+		return resp.ToString()
 	}
 
 	payload := mcpCreateRequestPayload{}
