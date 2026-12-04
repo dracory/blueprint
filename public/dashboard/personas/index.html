@@ -471,6 +471,10 @@
           promptId: String(a.prompt_id || ''),
           mcps: String(a.mcps || ''),
           isSoftDeleted: Boolean(a.is_soft_deleted),
+          ownerId: String(a.owner_id || ''),
+          isGlobal: Boolean(a.is_global),
+          canUpdate: a.can_update !== false,
+          canDelete: a.can_delete !== false,
         };
       }
 
@@ -812,9 +816,16 @@
         for (const a of agentsCache) {
           const tr = document.createElement('tr');
           const soft = a.isSoftDeleted ? '<span class="badge rounded-pill badge-soft">Deleted</span>' : '';
+          const globalBadge = a.isGlobal ? '<span class="badge rounded-pill badge-soft">Global</span>' : '';
+          const editButton = a.canUpdate
+            ? `<button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" data-action="edit" data-id="${escapeAttr(a.id)}">Edit</button>`
+            : '';
+          const deleteButton = a.canDelete
+            ? `<button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" data-action="delete" data-id="${escapeAttr(a.id)}">Delete</button>`
+            : '';
           tr.innerHTML = `
             <td>
-              <div class="fw-semibold">${escapeHtml(a.name || '')}</div>
+              <div class="fw-semibold">${escapeHtml(a.name || '')} ${globalBadge}</div>
               <div class="muted small">${soft}</div>
             </td>
             <td><span class="badge rounded-pill badge-soft">${escapeHtml(a.status || '')}</span></td>
@@ -824,8 +835,8 @@
             </td>
             <td class="text-end">
               <div class="d-inline-flex gap-2">
-                <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" data-action="edit" data-id="${escapeAttr(a.id)}">Edit</button>
-                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" data-action="delete" data-id="${escapeAttr(a.id)}">Delete</button>
+                ${editButton}
+                ${deleteButton}
               </div>
             </td>
           `;

@@ -131,6 +131,7 @@ func seedPersonaFixture(t *testing.T, application app.AppInterface, openingMessa
 	persona.SetName("Chat persona")
 	persona.SetStatus(agentstore.STATUS_ACTIVE)
 	persona.SetOpeningMessage(openingMessage)
+	persona.SetIsGlobal(true)
 	if err := application.GetAgentStore().PersonaCreate(t.Context(), persona); err != nil {
 		t.Fatalf("create persona fixture: %v", err)
 	}
@@ -331,6 +332,13 @@ func TestChatLifecycleOwnershipAndSoftDelete(t *testing.T) {
 		})
 	}
 
+	updatedPersona := agentstore.NewPersona()
+	updatedPersona.SetID("persona-updated")
+	updatedPersona.SetName("Updated persona")
+	updatedPersona.SetIsGlobal(true)
+	if err := application.GetAgentStore().PersonaCreate(t.Context(), updatedPersona); err != nil {
+		t.Fatalf("create updated persona fixture: %v", err)
+	}
 	updateRes := callChatEndpoint(application, "/api/chat-update", userA.token,
 		fmt.Sprintf(`{"id":%q,"title":"Renamed","status":"paused","agent_id":"persona-updated"}`, chatID))
 	updateResponse := decodeChatResponse(t, updateRes.Body.String())

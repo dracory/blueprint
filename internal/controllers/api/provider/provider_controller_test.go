@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -8,10 +9,12 @@ import (
 	"testing"
 
 	"project/internal/app"
+	"project/internal/config"
 	"project/internal/testutils"
 
 	"github.com/dracory/api"
 	"github.com/dracory/rtr"
+	"github.com/dracory/userstore"
 )
 
 type providerAPIResponse struct {
@@ -33,6 +36,10 @@ func seedProviderAuthToken(t *testing.T, application app.AppInterface) string {
 	user, err := testutils.SeedUser(application.GetUserStore(), "provider-user")
 	if err != nil {
 		t.Fatalf("seed user: %v", err)
+	}
+	user.SetRole(userstore.USER_ROLE_ADMINISTRATOR)
+	if err := application.GetUserStore().UserUpdate(context.Background(), user); err != nil {
+		t.Fatalf("promote user: %v", err)
 	}
 	session, err := testutils.SeedSession(
 		application.GetSessionStore(),
@@ -199,6 +206,8 @@ func TestProviderControllerValidation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			application := setupProviderTestApp()
 			req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(tc.body))
+			admin := userstore.NewUser().SetID("provider-admin").SetRole(userstore.USER_ROLE_ADMINISTRATOR)
+			req = req.WithContext(context.WithValue(req.Context(), config.APIAuthenticatedUserContextKey{}, admin))
 			out := tc.handler(application)(httptest.NewRecorder(), req)
 			response := decodeProviderResponse(t, out)
 			if response.Status != "error" || response.Message != tc.expectedMessage {
@@ -379,5 +388,29 @@ func TestProviderFindAndUpdateNotFound(t *testing.T) {
 					response.Status, response.Message, tc.expectedMessage)
 			}
 		})
+	}
+}
+
+func TestProviderMutationsRequireAdministrator(t *testing.T) {
+	application := setupProviderTestApp()
+	user, err := testutils.SeedUser(application.GetUserStore(), "provider-ordinary")
+	if err != nil {
+		t.Fatalf("seed ordinary user: %v", err)
+	}
+	session, err := testutils.SeedSession(application.GetSessionStore(), httptest.NewRequest(http.MethodGet, "/", nil), user, 3600)
+	if err != nil {
+		t.Fatalf("seed ordinary session: %v", err)
+	}
+	token := session.GetKey()
+
+	for _, path := range []string{"/api/provider-create", "/api/provider-update", "/api/provider-soft-delete"} {
+		response := decodeProviderResponse(t, callProviderEndpoint(application, path, token, `{"id":"x","name":"x"}`).Body.String())
+		if response.Status != "unauthorized" || response.Message != "admin is required" {
+			t.Errorf("%s = (%q,%q), want admin required", path, response.Status, response.Message)
+		}
+	}
+	response := decodeProviderResponse(t, callProviderEndpoint(application, "/api/provider-list", token, `{}`).Body.String())
+	if response.Status != "success" {
+		t.Errorf("ordinary user list failed: %#v", response)
 	}
 }

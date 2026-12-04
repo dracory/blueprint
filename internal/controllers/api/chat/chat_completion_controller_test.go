@@ -91,12 +91,14 @@ func seedCompletionFixture(t *testing.T, application app.AppInterface, ownerID s
 	prompt := agentstore.NewPrompt()
 	prompt.SetName("Prompt")
 	prompt.SetContent("You are helpful.")
+	prompt.SetOwnerID(ownerID)
 	if err := store.PromptCreate(ctx, prompt); err != nil {
 		t.Fatalf("create prompt: %v", err)
 	}
 
 	persona := agentstore.NewPersona()
 	persona.SetName("Persona")
+	persona.SetOwnerID(ownerID)
 	persona.SetModelID(model.GetID())
 	persona.SetPromptID(prompt.GetID())
 	if err := store.PersonaCreate(ctx, persona); err != nil {

@@ -167,12 +167,14 @@ func seedCompletionFixture(
 	prompt := agentstore.NewPrompt()
 	prompt.SetName("Test Prompt")
 	prompt.SetContent("You are a test assistant.")
+	prompt.SetOwnerID(ownerID)
 	if err := store.PromptCreate(ctx, prompt); err != nil {
 		t.Fatalf("create prompt: %v", err)
 	}
 
 	persona := agentstore.NewPersona()
 	persona.SetName("Test Persona")
+	persona.SetOwnerID(ownerID)
 	persona.SetModelID(model.GetID())
 	persona.SetPromptID(prompt.GetID())
 	persona.SetMcpServerIDs(mcpServerIDs)
@@ -344,6 +346,7 @@ func TestCompleteMissingReferences(t *testing.T) {
 	// Break the prompt reference.
 	personaNoPrompt := agentstore.NewPersona()
 	personaNoPrompt.SetName("No Prompt")
+	personaNoPrompt.SetOwnerID(fixture.ownerID)
 	personaNoPrompt.SetModelID(fixture.model.GetID())
 	personaNoPrompt.SetPromptID("missing-prompt")
 	if err := fixture.store.PersonaCreate(ctx, personaNoPrompt); err != nil {
@@ -527,5 +530,78 @@ func TestCompletionPassesRequestContextToLLM(t *testing.T) {
 	}
 	if generator.optionLog[0].Context != ctx {
 		t.Fatal("request context was not propagated to the LLM options")
+	}
+}
+
+func TestCompleteRejectsPrivatePersonaOwnedByAnotherUser(t *testing.T) {
+	generator := &fakeGenerator{outputs: []string{"answer"}}
+	service, fixture := newTestService(t, generator, nil)
+	ctx := context.Background()
+
+	otherPrompt := agentstore.NewPrompt()
+	otherPrompt.SetName("Other prompt")
+	otherPrompt.SetContent("secret")
+	otherPrompt.SetOwnerID("other-user")
+	if err := fixture.store.PromptCreate(ctx, otherPrompt); err != nil {
+		t.Fatalf("create other prompt: %v", err)
+	}
+	otherPersona := agentstore.NewPersona()
+	otherPersona.SetName("Other persona")
+	otherPersona.SetOwnerID("other-user")
+	otherPersona.SetPromptID(otherPrompt.GetID())
+	otherPersona.SetModelID(fixture.model.GetID())
+	if err := fixture.store.PersonaCreate(ctx, otherPersona); err != nil {
+		t.Fatalf("create other persona: %v", err)
+	}
+
+	input := completionInput(fixture, []Message{{Role: "user", Content: "hi"}})
+	input.Agent = otherPersona.GetID()
+	if _, err := service.Complete(ctx, input); err == nil || err.Error() != "agent not found" {
+		t.Fatalf("expected agent not found for cross-user private persona, got %v", err)
+	}
+}
+
+func TestCompleteAllowsGlobalPersonaAndRejectsPrivatePrompt(t *testing.T) {
+	generator := &fakeGenerator{outputs: []string{"answer"}}
+	service, fixture := newTestService(t, generator, nil)
+	ctx := context.Background()
+
+	globalPrompt := agentstore.NewPrompt()
+	globalPrompt.SetName("Global prompt")
+	globalPrompt.SetContent("shared")
+	globalPrompt.SetOwnerID("admin-user")
+	globalPrompt.SetIsGlobal(true)
+	if err := fixture.store.PromptCreate(ctx, globalPrompt); err != nil {
+		t.Fatalf("create global prompt: %v", err)
+	}
+	globalPersona := agentstore.NewPersona()
+	globalPersona.SetName("Global persona")
+	globalPersona.SetOwnerID("admin-user")
+	globalPersona.SetIsGlobal(true)
+	globalPersona.SetPromptID(globalPrompt.GetID())
+	globalPersona.SetModelID(fixture.model.GetID())
+	if err := fixture.store.PersonaCreate(ctx, globalPersona); err != nil {
+		t.Fatalf("create global persona: %v", err)
+	}
+
+	input := completionInput(fixture, []Message{{Role: "user", Content: "hi"}})
+	input.Agent = globalPersona.GetID()
+	if _, err := service.Complete(ctx, input); err != nil {
+		t.Fatalf("global persona completion failed: %v", err)
+	}
+
+	privatePrompt := agentstore.NewPrompt()
+	privatePrompt.SetName("Other private prompt")
+	privatePrompt.SetContent("secret")
+	privatePrompt.SetOwnerID("other-user")
+	if err := fixture.store.PromptCreate(ctx, privatePrompt); err != nil {
+		t.Fatalf("create private prompt: %v", err)
+	}
+	globalPersona.SetPromptID(privatePrompt.GetID())
+	if err := fixture.store.PersonaUpdate(ctx, globalPersona); err != nil {
+		t.Fatalf("update global persona: %v", err)
+	}
+	if _, err := service.Complete(ctx, input); err == nil || err.Error() != "prompt not found" {
+		t.Fatalf("expected prompt not found for cross-user private prompt, got %v", err)
 	}
 }

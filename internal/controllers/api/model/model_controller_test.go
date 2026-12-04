@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -8,11 +9,13 @@ import (
 	"testing"
 
 	"project/internal/app"
+	"project/internal/config"
 	"project/internal/testutils"
 	"project/pkg/agentstore"
 
 	"github.com/dracory/api"
 	"github.com/dracory/rtr"
+	"github.com/dracory/userstore"
 )
 
 type modelAPIResponse struct {
@@ -34,6 +37,10 @@ func seedModelAuthToken(t *testing.T, application app.AppInterface) string {
 	user, err := testutils.SeedUser(application.GetUserStore(), "model-user")
 	if err != nil {
 		t.Fatalf("seed user: %v", err)
+	}
+	user.SetRole(userstore.USER_ROLE_ADMINISTRATOR)
+	if err := application.GetUserStore().UserUpdate(context.Background(), user); err != nil {
+		t.Fatalf("promote user: %v", err)
 	}
 	session, err := testutils.SeedSession(
 		application.GetSessionStore(),
@@ -177,6 +184,8 @@ func TestModelControllerValidation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			application := setupModelTestApp()
 			req := httptest.NewRequest(http.MethodPost, "/api/model-create", strings.NewReader(tc.body))
+			admin := userstore.NewUser().SetID("model-admin").SetRole(userstore.USER_ROLE_ADMINISTRATOR)
+			req = req.WithContext(context.WithValue(req.Context(), config.APIAuthenticatedUserContextKey{}, admin))
 			out := NewModelCreateController(application).Handler(httptest.NewRecorder(), req)
 			response := decodeModelResponse(t, out)
 			if response.Status != "error" || response.Message != tc.expectedMessage {
@@ -382,6 +391,8 @@ func TestModelCreateRejectsSoftDeletedProviderReference(t *testing.T) {
 		"provider_model_key": "m",
 	})
 	req := httptest.NewRequest(http.MethodPost, "/api/model-create", strings.NewReader(string(payload)))
+	admin := userstore.NewUser().SetID("model-admin").SetRole(userstore.USER_ROLE_ADMINISTRATOR)
+	req = req.WithContext(context.WithValue(req.Context(), config.APIAuthenticatedUserContextKey{}, admin))
 	out := NewModelCreateController(application).Handler(httptest.NewRecorder(), req)
 	response := decodeModelResponse(t, out)
 	if response.Status != "error" || response.Message != "provider not found" {
@@ -430,5 +441,29 @@ func assertStringSliceField(t *testing.T, modelMap map[string]any, field string,
 		if values[i] != want[i] {
 			t.Errorf("%s[%d] = %#v, want %q", field, i, values[i], want[i])
 		}
+	}
+}
+
+func TestModelMutationsRequireAdministrator(t *testing.T) {
+	application := setupModelTestApp()
+	user, err := testutils.SeedUser(application.GetUserStore(), "model-ordinary")
+	if err != nil {
+		t.Fatalf("seed ordinary user: %v", err)
+	}
+	session, err := testutils.SeedSession(application.GetSessionStore(), httptest.NewRequest(http.MethodGet, "/", nil), user, 3600)
+	if err != nil {
+		t.Fatalf("seed ordinary session: %v", err)
+	}
+	token := session.GetKey()
+
+	for _, path := range []string{"/api/model-create", "/api/model-update", "/api/model-soft-delete"} {
+		response := decodeModelResponse(t, callModelEndpoint(application, path, token, `{"id":"x","name":"x"}`).Body.String())
+		if response.Status != "unauthorized" || response.Message != "admin is required" {
+			t.Errorf("%s = (%q,%q), want admin required", path, response.Status, response.Message)
+		}
+	}
+	response := decodeModelResponse(t, callModelEndpoint(application, "/api/model-list", token, `{}`).Body.String())
+	if response.Status != "success" {
+		t.Errorf("ordinary user list failed: %#v", response)
 	}
 }

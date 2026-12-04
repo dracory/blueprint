@@ -356,6 +356,10 @@
               content: String(prompt.content || ''),
               createdAt: String(prompt.created_at || ''),
               history: Array.isArray(prompt.history) ? prompt.history : [],
+              ownerId: String(prompt.owner_id || ''),
+              isGlobal: Boolean(prompt.is_global),
+              canUpdate: prompt.can_update !== false,
+              canDelete: prompt.can_delete !== false,
             }));
           } catch (err) {
             showApiError(err instanceof Error ? err.message : String(err));
@@ -410,23 +414,26 @@
 
           for (const prompt of promptsCache) {
             const tr = document.createElement('tr');
+            const editButton = prompt.canUpdate
+              ? `<button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" data-action="edit" data-id="${escapeAttr(prompt.id)}">Edit</button>`
+              : '';
+            const deleteButton = prompt.canDelete
+              ? `<button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" data-action="delete" data-id="${escapeAttr(prompt.id)}">Delete</button>`
+              : '';
+            const globalBadge = prompt.isGlobal ? '<span class="badge rounded-pill badge-soft">Global</span>' : '';
             tr.innerHTML = `
               <td>
-                <div class="fw-semibold">${escapeHtml(prompt.name)}</div>
+                <div class="fw-semibold">${escapeHtml(prompt.name)} ${globalBadge}</div>
                 <div class="muted small">${escapeHtml(prompt.id)}</div>
               </td>
               <td><code>${formatDate(prompt.createdAt)}</code></td>
               <td class="text-end">
                 <div class="d-inline-flex gap-2">
-                  <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" data-action="edit" data-id="${escapeAttr(
-                    prompt.id
-                  )}">Edit</button>
+                  ${editButton}
                   <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" data-action="versions" data-id="${escapeAttr(
                     prompt.id
                   )}">Versions</button>
-                  <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" data-action="delete" data-id="${escapeAttr(
-                    prompt.id
-                  )}">Delete</button>
+                  ${deleteButton}
                 </div>
               </td>
             `;

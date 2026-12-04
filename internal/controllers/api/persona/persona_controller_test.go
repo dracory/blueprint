@@ -1,6 +1,7 @@
 package persona
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -8,11 +9,13 @@ import (
 	"testing"
 
 	"project/internal/app"
+	"project/internal/config"
 	"project/internal/testutils"
 	"project/pkg/agentstore"
 
 	"github.com/dracory/api"
 	"github.com/dracory/rtr"
+	"github.com/dracory/userstore"
 )
 
 type personaAPIResponse struct {
@@ -70,6 +73,7 @@ func seedPersonaCatalog(t *testing.T, application app.AppInterface) (modelID str
 	prompt := agentstore.NewPrompt()
 	prompt.SetName("Persona prompt")
 	prompt.SetContent("be helpful")
+	prompt.SetOwnerID("persona-user")
 	if err := store.PromptCreate(t.Context(), prompt); err != nil {
 		t.Fatalf("create prompt fixture: %v", err)
 	}
@@ -188,6 +192,8 @@ func TestPersonaControllerValidation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			application := setupPersonaTestApp()
 			req := httptest.NewRequest(http.MethodPost, "/api/persona-create", strings.NewReader(tc.body))
+			user := userstore.NewUser().SetID("persona-user").SetRole(userstore.USER_ROLE_USER)
+			req = req.WithContext(context.WithValue(req.Context(), config.APIAuthenticatedUserContextKey{}, user))
 			out := NewPersonaCreateController(application).Handler(httptest.NewRecorder(), req)
 			response := decodePersonaResponse(t, out)
 			if response.Status != "error" || response.Message != tc.expectedMessage {
@@ -285,6 +291,7 @@ func TestPersonaLifecycleRoundTripPaginationAndSoftDelete(t *testing.T) {
 		fixture := agentstore.NewPersona()
 		fixture.SetName(name)
 		fixture.SetStatus(agentstore.STATUS_DRAFT)
+		fixture.SetOwnerID("persona-user")
 		if err := application.GetAgentStore().PersonaCreate(t.Context(), fixture); err != nil {
 			t.Fatalf("create persona fixture %s: %v", name, err)
 		}
@@ -386,6 +393,7 @@ func TestPersonaUpdateRejectsInvalidReferences(t *testing.T) {
 
 	persona := agentstore.NewPersona()
 	persona.SetName("Referenced")
+	persona.SetOwnerID("persona-user")
 	persona.SetModelID(modelID)
 	persona.SetPromptID(promptID)
 	if err := application.GetAgentStore().PersonaCreate(t.Context(), persona); err != nil {
@@ -440,5 +448,91 @@ func assertPersonaRoundTrip(
 		if values[i] != wantMcpIDs[i] {
 			t.Errorf("mcp_server_ids[%d] = %#v, want %q", i, values[i], wantMcpIDs[i])
 		}
+	}
+}
+
+func seedPersonaUserToken(t *testing.T, application app.AppInterface, userID string, administrator bool) string {
+	t.Helper()
+	user, err := testutils.SeedUser(application.GetUserStore(), userID)
+	if err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	if administrator {
+		user.SetRole(userstore.USER_ROLE_ADMINISTRATOR)
+		if err := application.GetUserStore().UserUpdate(context.Background(), user); err != nil {
+			t.Fatalf("promote user: %v", err)
+		}
+	}
+	session, err := testutils.SeedSession(
+		application.GetSessionStore(),
+		httptest.NewRequest(http.MethodGet, "/", nil),
+		user,
+		3600,
+	)
+	if err != nil {
+		t.Fatalf("seed session: %v", err)
+	}
+	return session.GetKey()
+}
+
+func TestPersonaOwnershipVisibilityAndMutationGuards(t *testing.T) {
+	application := setupPersonaTestApp()
+	ownerToken := seedPersonaUserToken(t, application, "persona-owner", false)
+	otherToken := seedPersonaUserToken(t, application, "persona-other", false)
+	adminToken := seedPersonaUserToken(t, application, "persona-admin", true)
+
+	denied := decodePersonaResponse(t, callPersonaEndpoint(application, "/api/persona-create", ownerToken,
+		`{"name":"Not global","is_global":true}`).Body.String())
+	if denied.Status != "unauthorized" || denied.Message != "admin is required" {
+		t.Errorf("ordinary global create = (%q,%q), want admin required", denied.Status, denied.Message)
+	}
+
+	createRes := callPersonaEndpoint(application, "/api/persona-create", ownerToken, `{"name":"Private persona"}`)
+	created := personaFromResponse(t, decodePersonaResponse(t, createRes.Body.String()))
+	if created["owner_id"] != "persona-owner" || created["is_global"] != false ||
+		created["can_update"] != true || created["can_delete"] != true {
+		t.Errorf("unexpected private create response: %#v", created)
+	}
+	privateID := created["id"].(string)
+
+	global := agentstore.NewPersona()
+	global.SetName("Global persona")
+	global.SetOwnerID("persona-admin")
+	global.SetIsGlobal(true)
+	if err := application.GetAgentStore().PersonaCreate(t.Context(), global); err != nil {
+		t.Fatalf("create global fixture: %v", err)
+	}
+
+	otherList := decodePersonaResponse(t, callPersonaEndpoint(application, "/api/persona-list", otherToken, `{}`).Body.String())
+	items := otherList.Data["items"].([]any)
+	if otherList.Data["total"] != float64(1) || len(items) != 1 {
+		t.Fatalf("ordinary user visible list = %#v, want only the global persona", otherList.Data)
+	}
+	globalMap := items[0].(map[string]any)
+	if globalMap["id"] != global.GetID() || globalMap["can_update"] != false || globalMap["can_delete"] != false {
+		t.Errorf("ordinary user global permissions = %#v", globalMap)
+	}
+
+	for _, tc := range []struct {
+		path    string
+		id      string
+		status  string
+		message string
+	}{
+		{path: "/api/persona-find-by-id", id: privateID, status: "error", message: "agent not found"},
+		{path: "/api/persona-update", id: privateID, status: "error", message: "agent not found"},
+		{path: "/api/persona-update", id: global.GetID(), status: "unauthorized", message: "admin is required"},
+		{path: "/api/persona-soft-delete", id: global.GetID(), status: "unauthorized", message: "admin is required"},
+	} {
+		response := decodePersonaResponse(t, callPersonaEndpoint(application, tc.path, otherToken, `{"id":"`+tc.id+`"}`).Body.String())
+		if response.Status != tc.status || response.Message != tc.message {
+			t.Errorf("%s = (%q,%q), want %s %q", tc.path, response.Status, response.Message, tc.status, tc.message)
+		}
+	}
+
+	response := decodePersonaResponse(t, callPersonaEndpoint(application, "/api/persona-update", adminToken,
+		`{"id":"`+global.GetID()+`","name":"admin updated"}`).Body.String())
+	if response.Status != "success" {
+		t.Errorf("admin global update failed: %#v", response)
 	}
 }

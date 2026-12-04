@@ -374,7 +374,7 @@ func TestMcpLifecycleRoundTripSoftDeleteAndSecretRedaction(t *testing.T) {
 
 func TestMcpCreateDefaultsNameToIDAndEnabledToNo(t *testing.T) {
 	application := setupMcpTestApp()
-	token := seedMcpAuthToken(t, application, false)
+	token := seedMcpAuthToken(t, application, true)
 	res := callMcpEndpoint(application, "/api/mcp-create", token, `{"base_url":"http://example.test/mcp"}`)
 	response := decodeMcpResponse(t, res.Body.String())
 	if response.Status != "success" {
@@ -391,7 +391,7 @@ func TestMcpCreateDefaultsNameToIDAndEnabledToNo(t *testing.T) {
 
 func TestMcpUpdateNotFoundAndSecretClearing(t *testing.T) {
 	application := setupMcpTestApp()
-	token := seedMcpAuthToken(t, application, false)
+	token := seedMcpAuthToken(t, application, true)
 
 	response := decodeMcpResponse(t, callMcpEndpoint(application, "/api/mcp-update", token, `{"id":"missing"}`).Body.String())
 	if response.Status != "error" || response.Message != "mcp server not found" {
@@ -715,5 +715,24 @@ func TestMcpToolListAgentNotFoundAndServerFailureSkipped(t *testing.T) {
 	tools, ok := response.Data["tools"].([]any)
 	if !ok || len(tools) != 0 {
 		t.Errorf("tools = %#v, want empty list", response.Data["tools"])
+	}
+}
+
+func TestMcpCreateAndUpdateRequireAdmin(t *testing.T) {
+	application := setupMcpTestApp()
+	token := seedMcpAuthToken(t, application, false)
+	server := createMcpServerRecord(t, application, "http://example.test/mcp", true)
+
+	for _, tc := range []struct {
+		path string
+		body string
+	}{
+		{path: "/api/mcp-create", body: `{"base_url":"http://example.test/mcp"}`},
+		{path: "/api/mcp-update", body: `{"id":"` + server.GetID() + `","name":"x"}`},
+	} {
+		response := decodeMcpResponse(t, callMcpEndpoint(application, tc.path, token, tc.body).Body.String())
+		if response.Status != "unauthorized" || response.Message != "admin is required" {
+			t.Errorf("%s = (%q,%q), want admin required", tc.path, response.Status, response.Message)
+		}
 	}
 }

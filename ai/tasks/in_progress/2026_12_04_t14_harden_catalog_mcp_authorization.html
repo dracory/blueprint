@@ -53,7 +53,18 @@
 <p>This intentionally departs from v1 shared-catalog behavior by GOD direction. Do not weaken chat/message ownership. Coordinate schema/API changes carefully because completion depends on personas and prompts.</p>
 
 <h2>Evidence</h2>
-<p>Filled in by the assignee before moving to review: command output, links, diffs.</p>
+<ul>
+  <li>Implemented additive migration <code>2026_12_04_0001_swiftai_prompt_persona_visibility_migrate</code> for <code>snv_swiftai_prompt</code> and <code>snv_swiftai_persona</code>. It adds <code>owner_id</code>/<code>is_global</code>, classifies existing NULL/empty rows as global, leaves explicit private rows unchanged, and is idempotent. Registered in <code>database/migrations/migrate.go</code>.</li>
+  <li>Provider/model create, update, and soft-delete now require administrator or superuser. MCP create/update/soft-delete require administrator or superuser; list/tool use remains authenticated for product operation.</li>
+  <li>Prompts/personas now persist owner/global metadata. Create assigns the authenticated owner; ordinary users cannot create global rows; list/count/find visibility is own-plus-global; private cross-user rows return not found; global rows return <code>can_update:false</code>/<code>can_delete:false</code> for ordinary users and are mutable by administrators.</li>
+  <li>Completion/regeneration context resolution rejects cross-user private personas and prompts while allowing own or global records. Chat persona assignment uses the same visibility guard.</li>
+  <li>Dashboard prompts/personas pages now map <code>owner_id</code>, <code>is_global</code>, <code>can_update</code>, and <code>can_delete</code>; global rows display a Global badge; edit/delete buttons render only when permitted.</li>
+  <li>Browser evidence from the disposable AI-browser sandbox as an ordinary non-admin session: <code>/dashboard/prompts</code> displayed "Evidence prompt Global" with only the Versions action and no Edit/Delete buttons; <code>/dashboard/personas</code> displayed "Evidence persona Global" with no action buttons. The pages remained usable and rendered without script failure.</li>
+  <li>Key regression tests added: <code>TestSwiftaiPromptPersonaVisibilityMigrate_ClassifiesExistingRowsGlobalAndIsIdempotent</code>, <code>TestOwnedGlobalVisibilityQueries</code>, <code>TestPromptOwnershipVisibilityAndMutationGuards</code>, <code>TestPersonaOwnershipVisibilityAndMutationGuards</code>, <code>TestProviderMutationsRequireAdministrator</code>, <code>TestModelMutationsRequireAdministrator</code>, <code>TestMcpCreateAndUpdateRequireAdmin</code>, <code>TestCompleteRejectsPrivatePersonaOwnedByAnotherUser</code>, <code>TestCompleteAllowsGlobalPersonaAndRejectsPrivatePrompt</code>, and <code>TestCatalogDashboardsHonorMutationPermissions</code>.</li>
+</ul>
+<p>Validation command:</p>
+<pre><code>go test -count=1 ./pkg/agentstore ./internal/controllers/api/persona ./internal/controllers/api/prompt ./internal/controllers/api/provider ./internal/controllers/api/model ./internal/controllers/api/mcp ./internal/controllers/api/chat ./internal/services/chatcompletion ./internal/routes ./public ./database/migrations</code></pre>
+<p>Result: all listed packages passed. A broader <code>go test -count=1 ./internal/controllers/api/...</code> also passed.</p>
 
 <h2>Review Feedback</h2>
 <p>Filled in by the reviewer.</p>

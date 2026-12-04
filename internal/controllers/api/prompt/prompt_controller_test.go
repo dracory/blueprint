@@ -1,6 +1,7 @@
 package prompt
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -9,9 +10,11 @@ import (
 
 	"project/internal/app"
 	"project/internal/testutils"
+	"project/pkg/agentstore"
 
 	"github.com/dracory/api"
 	"github.com/dracory/rtr"
+	"github.com/dracory/userstore"
 )
 
 type promptAPIResponse struct {
@@ -272,5 +275,90 @@ func TestPromptLifecycleContentHistoryAndSoftDelete(t *testing.T) {
 	)
 	if listAfterDelete.Data["total"] != float64(0) {
 		t.Errorf("list total after soft delete = %v, want 0", listAfterDelete.Data["total"])
+	}
+}
+
+func seedPromptUserToken(t *testing.T, application app.AppInterface, userID string, administrator bool) string {
+	t.Helper()
+	user, err := testutils.SeedUser(application.GetUserStore(), userID)
+	if err != nil {
+		t.Fatalf("seed user: %v", err)
+	}
+	if administrator {
+		user.SetRole(userstore.USER_ROLE_ADMINISTRATOR)
+		if err := application.GetUserStore().UserUpdate(context.Background(), user); err != nil {
+			t.Fatalf("promote user: %v", err)
+		}
+	}
+	session, err := testutils.SeedSession(
+		application.GetSessionStore(),
+		httptest.NewRequest(http.MethodGet, "/", nil),
+		user,
+		3600,
+	)
+	if err != nil {
+		t.Fatalf("seed session: %v", err)
+	}
+	return session.GetKey()
+}
+
+func TestPromptOwnershipVisibilityAndMutationGuards(t *testing.T) {
+	application := setupPromptTestApp()
+	ownerToken := seedPromptUserToken(t, application, "prompt-owner", false)
+	otherToken := seedPromptUserToken(t, application, "prompt-other", false)
+	adminToken := seedPromptUserToken(t, application, "prompt-admin", true)
+
+	denied := decodePromptResponse(t, callPromptEndpoint(application, "/api/prompt-create", ownerToken,
+		`{"name":"Not global","is_global":true}`).Body.String())
+	if denied.Status != "unauthorized" || denied.Message != "admin is required" {
+		t.Errorf("ordinary global create = (%q,%q), want admin required", denied.Status, denied.Message)
+	}
+
+	createRes := callPromptEndpoint(application, "/api/prompt-create", ownerToken,
+		`{"name":"Private prompt","content":"private"}`)
+	created := promptFromResponse(t, decodePromptResponse(t, createRes.Body.String()))
+	if created["owner_id"] != "prompt-owner" || created["is_global"] != false ||
+		created["can_update"] != true || created["can_delete"] != true {
+		t.Errorf("unexpected private create response: %#v", created)
+	}
+	privateID := created["id"].(string)
+
+	global := agentstore.NewPrompt()
+	global.SetName("Global prompt")
+	global.SetOwnerID("prompt-admin")
+	global.SetIsGlobal(true)
+	if err := application.GetAgentStore().PromptCreate(t.Context(), global); err != nil {
+		t.Fatalf("create global fixture: %v", err)
+	}
+
+	otherList := decodePromptResponse(t, callPromptEndpoint(application, "/api/prompt-list", otherToken, `{}`).Body.String())
+	items := otherList.Data["items"].([]any)
+	if otherList.Data["total"] != float64(1) || len(items) != 1 {
+		t.Fatalf("ordinary user visible list = %#v, want only the global prompt", otherList.Data)
+	}
+	globalMap := items[0].(map[string]any)
+	if globalMap["id"] != global.GetID() || globalMap["can_update"] != false || globalMap["can_delete"] != false {
+		t.Errorf("ordinary user global permissions = %#v", globalMap)
+	}
+
+	body := `{"id":"` + privateID + `","name":"stolen"}`
+	response := decodePromptResponse(t, callPromptEndpoint(application, "/api/prompt-update", otherToken, body).Body.String())
+	if response.Status != "error" || response.Message != "prompt not found" {
+		t.Errorf("cross-user update = (%q,%q), want prompt not found", response.Status, response.Message)
+	}
+	body = `{"id":"` + global.GetID() + `","name":"stolen"}`
+	response = decodePromptResponse(t, callPromptEndpoint(application, "/api/prompt-update", otherToken, body).Body.String())
+	if response.Status != "unauthorized" || response.Message != "admin is required" {
+		t.Errorf("ordinary global update = (%q,%q), want admin required", response.Status, response.Message)
+	}
+	response = decodePromptResponse(t, callPromptEndpoint(application, "/api/prompt-soft-delete", otherToken, body).Body.String())
+	if response.Status != "unauthorized" || response.Message != "admin is required" {
+		t.Errorf("ordinary global delete = (%q,%q), want admin required", response.Status, response.Message)
+	}
+
+	body = `{"id":"` + global.GetID() + `","name":"admin updated","content":"updated"}`
+	response = decodePromptResponse(t, callPromptEndpoint(application, "/api/prompt-update", adminToken, body).Body.String())
+	if response.Status != "success" {
+		t.Errorf("admin global update failed: %#v", response)
 	}
 }
