@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Devin</title>
+<script src="../../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Devin</h1>
+<p>Product source investigated for the autonomous repository task app spike.</p>
+
+<h2>What it is</h2>
+<p>Devin is Cognition's autonomous software engineering product. Its GitHub integration lets an organization grant access to all or selected repositories, after which Devin can create pull requests, respond to review comments, and be triggered from PR comments. Its API can create sessions programmatically and poll them for events.</p>
+
+<h2>Relevant product patterns</h2>
+<ul>
+  <li><strong>Repository access is explicit.</strong> Customers choose all repositories or selected repositories during the GitHub App installation flow and can adjust access later.</li>
+  <li><strong>Pull requests are the delivery boundary.</strong> Devin contributes through PRs subject to the same branch protections and review policies as human engineers.</li>
+  <li><strong>Environment snapshots are central.</strong> Devin's environment is a Linux VM snapshot containing repositories, tools, dependencies, environment variables, and secrets; each session boots a fresh copy of the snapshot.</li>
+  <li><strong>Identity is configurable.</strong> PRs can be opened as Devin or as a linked user depending on organization settings.</li>
+  <li><strong>PR comments are a control channel.</strong> A comment starting with <code>/devin</code> can start or steer a session, but only for users with write access and linked accounts.</li>
+</ul>
+
+<h2>What SwiftAI can borrow</h2>
+<ul>
+  <li>Repository installation and explicit repo selection should be first-class product objects, not just tokens in configuration.</li>
+  <li>Environment preparation should produce reusable per-repository snapshots or validated setup scripts.</li>
+  <li>PR delivery should be conservative: draft PR, human review, branch protection, no automatic merge in the first version.</li>
+  <li>Every session should expose an activity timeline and a durable link that can be shared.</li>
+</ul>
+
+<h2>What SwiftAI must avoid</h2>
+<ul>
+  <li>Do not copy Devin's broad always-on organizational snapshot model blindly. A small MVP can start with one base image plus per-repository setup metadata.</li>
+  <li>Do not allow PR-comment triggering until author authorization, hidden-text filtering, and session-access checks exist.</li>
+</ul>
+
+<h2>Sources</h2>
+<ul>
+  <li><a href="https://docs.devin.ai/integrations/gh">Devin GitHub integration</a></li>
+  <li><a href="https://docs.devin.ai/onboard-devin/environment">Devin environment setup</a></li>
+  <li><a href="https://docs.devin.ai/api-reference/common-flows">Devin API common flows</a></li>
+  <li><a href="https://docs.devin.ai/essential-guidelines/sdlc-integration">Devin SDLC integration</a></li>
+</ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub Copilot Cloud Agent</title>
+<script src="../../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>GitHub Copilot Cloud Agent</h1>
+<p>Security and product source investigated for the autonomous repository task app spike.</p>
+
+<h2>What it is</h2>
+<p>GitHub Copilot cloud agent is an autonomous coding agent that can work on a repository and push changes through pull requests. GitHub's documentation is especially useful because it names concrete risks and mitigations rather than treating sandboxing as a complete answer.</p>
+
+<h2>Relevant security patterns</h2>
+<ul>
+  <li><strong>Push authority is tightly constrained.</strong> The agent can push only to a single branch, cannot approve or merge its own PR, and remains subject to branch protection.</li>
+  <li><strong>Actions are gated.</strong> GitHub Actions workflows do not automatically run on agent-created PRs until a user with write access approves them, because workflow files can be modified by the agent.</li>
+  <li><strong>Internet egress is firewalled.</strong> The default firewall limits internet access and uses a recommended dependency allowlist, while documenting that MCP servers and setup steps can bypass parts of that control.</li>
+  <li><strong>Prompt injection is expected.</strong> Hidden characters in issue or PR content are filtered before being passed to the agent.</li>
+  <li><strong>Auditability matters.</strong> Commits are attributable and signed, session logs exist, and audit events are visible to administrators.</li>
+  <li><strong>Generated code is scanned.</strong> Copilot uses CodeQL, dependency advisory checks, secret scanning, and secondary review before completion.</li>
+</ul>
+
+<h2>What SwiftAI can borrow</h2>
+<ul>
+  <li>Default to draft PRs, human approval, no auto-merge, and explicit approval before CI runs on agent-modified workflow files.</li>
+  <li>Use outbound allowlists at the infrastructure layer, not only instructions to the model.</li>
+  <li>Treat every issue, PR comment, repository file, README, test fixture, and <code>AGENTS.md</code> as potentially hostile input.</li>
+  <li>Attribute agent commits clearly and link every commit/PR back to the originating run and transcript.</li>
+</ul>
+
+<h2>What SwiftAI must avoid</h2>
+<ul>
+  <li>Do not equate a microVM with end-to-end safety. A microVM contains execution but does not prevent secret misuse, malicious patches, prompt injection, dependency attacks, or dangerous CI workflows.</li>
+  <li>Do not let arbitrary repository-controlled MCP configuration run with control-plane credentials.</li>
+</ul>
+
+<h2>Sources</h2>
+<ul>
+  <li><a href="https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/risks-and-mitigations">Risks and mitigations for GitHub Copilot cloud agent</a></li>
+  <li><a href="https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-the-firewall">Customizing or disabling the firewall for GitHub Copilot</a></li>
+  <li><a href="https://docs.github.com/en/copilot/how-tos/copilot-on-github/use-copilot-agents/review-copilot-output">Review output from Copilot</a></li>
+</ul>
+</main>
+</body>
+</html>
