@@ -13,7 +13,7 @@
   <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_04_t16_purge_ai_browser_binary</dd>
   <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">MD</dd>
   <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">High</dd>
-  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-primary">In progress</span></dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-info">Review</span></dd>
   <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-04</dd>
   <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-08</dd>
 </dl>
@@ -32,10 +32,10 @@
 
 <h2>Acceptance Criteria</h2>
 <ul class="list-unstyled">
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">A documented purge runbook exists and GOD has approved/executed the history rewrite timing.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">The root binary is ignored going forward and no generated binary is accidentally committed again.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Post-remediation evidence shows the binary is removed according to the approved scope.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">The port branch state after rewrite is documented clearly enough for all agents to continue safely.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">A documented purge runbook exists and GOD has approved/executed the history rewrite timing.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">The root binary is ignored going forward and no generated binary is accidentally committed again.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Post-remediation evidence shows the binary is removed according to the approved scope.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">The port branch state after rewrite is documented clearly enough for all agents to continue safely.</label></li>
 </ul>
 
 <h2>Dependencies</h2>
@@ -60,6 +60,23 @@
 </ol>
 <p><strong>Scope note:</strong> only the root <code>ai-browser</code> binary is purged. The <code>cmd/ai-browser/</code> source and its tests are untouched. History rewrite changes every commit hash after the binary's introduction; the port branch must be re-verified by hash, not by old SHAs.</p>
 
+<h2>Execution record (2026-12-05)</h2>
+<p>GOD directed execution via the purge escalation. The runbook was followed with one necessary deviation, documented below.</p>
+<ul>
+  <li><strong>Freeze/backup:</strong> local mirror backup created at <code>tmp/purge-2026-12-05/local-backup.git</code> (all original refs/objects preserved). A remote mirror at <code>tmp/purge-2026-12-05/backup-mirror.git</code> confirmed the GitHub remote never contained the binary — the port branch is local-only, so <strong>no force-push was required or performed</strong>.</li>
+  <li><strong>Deviation from runbook:</strong> the planned <code>git filter-repo</code> run rewrote all 737 commits of shared history because it strips GitHub GPG signatures from every signed commit, changing SHAs repo-wide while leaving trees identical. That would have diverged every local branch from origin. The rewrite was discarded and replaced with a surgical <code>git filter-branch --index-filter 'git rm -r --cached --ignore-unmatch ai-browser' -- origin/main..purge-work</code> covering only the 16 port-only commits (0 merges). Shared ancestors keep their original SHAs and signatures; <code>git merge-base</code> with <code>origin/main</code> remains <code>fdc12e3</code>.</li>
+  <li><strong>Result:</strong> new port tip <code>ed886f24b76724b3a62c55b8325acda2d4134acf</code> (was <code>4f520b40</code>). Tree diff vs old tip: only <code>ai-browser</code> removed (Bin 108081267 → 0). <code>git log --all -- ai-browser</code> = 0 commits; <code>git rev-list --all --objects</code> contains no <code>ai-browser</code> entry; blob object <code>2f5ac621</code> and old tip <code>4f520b40</code> no longer resolve after <code>reflog expire</code> + <code>gc --prune=now</code>.</li>
+  <li><strong>Adoption:</strong> rewritten tip fetched into the main repo and <code>feature/swiftai-v1-port</code> updated via <code>update-ref</code> + <code>reset --mixed</code>; worktree and uncommitted changes untouched. <code>git ls-files</code> no longer lists <code>ai-browser</code>; the on-disk file remains but is ignored by the committed <code>.gitignore</code> rules.</li>
+  <li><strong>Verification:</strong> <code>go build ./cmd/ai-browser</code> passes; source under <code>cmd/ai-browser/</code> untouched.</li>
+</ul>
+
+<h2>Agent notes post-rewrite</h2>
+<ul>
+  <li><code>feature/swiftai-v1-port</code> tip is now <code>ed886f24</code>. The 16 rewritten commits have new SHAs; everything at and below <code>fdc12e3</code> (origin/main) is unchanged.</li>
+  <li>The remote was never affected — nothing to re-clone. Other agents should <code>git fetch</code> and reset local <code>feature/swiftai-v1-port</code> to <code>ed886f24</code> if they hold the old tip (<code>4f520b40</code>).</li>
+  <li>Backups retained in <code>tmp/purge-2026-12-05/</code> (gitignored) until GOD confirms closure; safe to delete afterwards.</li>
+</ul>
+
 <h2>Evidence</h2>
 <p>Prep completed 2026-12-05:</p>
 <ul>
@@ -67,7 +84,7 @@
   <li>Added ignore rules for <code>/ai-browser</code> and <code>/ai-browser.exe</code> under the build-artifacts section of <code>.gitignore</code>.</li>
   <li>Purge runbook drafted above; escalation raised for GOD execution window.</li>
 </ul>
-<p>Remaining evidence (post-execution): rewritten history verification, force-push record, and re-clone confirmation.</p>
+<p>Execution evidence is in the Execution record above; no force-push or re-clone was needed because the remote never contained the binary.</p>
 
 <h2>Review Feedback</h2>
 <p>Filled in by the reviewer.</p>
