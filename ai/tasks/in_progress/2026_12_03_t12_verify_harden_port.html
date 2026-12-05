@@ -58,7 +58,7 @@
   <li><a href="2026_12_03_t09_port_chat_completion.html">T09</a>, <a href="2026_12_03_t10_integrate_static_frontend.html">T10</a>; DES findings from <a href="2026_12_03_t11_dashboard_ux_review.html">T11</a> should be considered if available.</li>
   <li>Release-gate implementation now depends on <a href="../completed/2026_12_04_t13_enable_vault_swiftai_secrets.html">T13</a> and <a href="../completed/2026_12_04_t14_harden_catalog_mcp_authorization.html">T14</a>; approved follow-ups are tracked in <a href="../completed/2026_12_04_t15_consolidate_e2e_chromedp.html">T15</a> and <a href="../pending/2026_12_04_t16_purge_ai_browser_binary.html">T16</a>.</li>
   <li>Persona MCP contract correction is tracked in <a href="../completed/2026_12_04_t17_fix_persona_mcp_integration.html">T17</a> after discovery during T14 review.</li>
-  <li>Final gate: <a href="../../escalations/2026_12_05_approve_production_cutover.html">Escalation — Approve Production Cutover</a> (open, awaiting GOD). Repository hygiene follow-up: <a href="../completed/2026_12_04_t16_purge_ai_browser_binary.html">T16</a> (completed 2026-12-05 — binary purged from port-branch history).</li>
+  <li>Final gate: <a href="../../escalations/resolved/2026_12_05_approve_production_cutover.html">Escalation — Approve Production Cutover</a> (resolved 2026-12-05: GOD approved unconditional cutover). Repository hygiene follow-up: <a href="../completed/2026_12_04_t16_purge_ai_browser_binary.html">T16</a> (completed 2026-12-05 — binary purged from port-branch history).</li>
 </ul>
 
 <h2>Notes</h2>
@@ -134,7 +134,7 @@
   <li>Fresh uncached run: <code>go test -count=1 ./e2e/chromedp ./internal/controllers/api/chat ./internal/services/chatcompletion ./pkg/agentstore</code> — all pass (chromedp 51.1s real browser run).</li>
   <li><code>go build ./cmd/ai-browser</code> — passes after the T16 rewrite.</li>
 </ul>
-<p>Conclusion: no code-level gaps remain in T12 scope. The only open gate is the GOD production-cutover decision (<a href="../../escalations/2026_12_05_approve_production_cutover.html">escalation</a>).</p>
+<p>Conclusion: no code-level gaps remain in T12 scope. The GOD production-cutover decision is resolved (<a href="../../escalations/resolved/2026_12_05_approve_production_cutover.html">escalation</a>, approved 2026-12-05); remaining work is the deployment window and post-deploy smoke tests.</p>
 
 <h3>Residual risks carried forward</h3>
 <ul>
@@ -150,7 +150,7 @@
 <ul>
   <li><strong>Verified:</strong> endpoint matrix exists with 41/41 path parity and per-endpoint authz notes; migration probe covers fresh + legacy-shaped SQLite run twice with singular tracker signatures and all seven <code>snv_swiftai_*</code> tables; browser evidence chain (12 JSON artifacts + request log) supports the no-duplicate-completion claim; secret-redaction and log-redaction test logs exist; DEV's fresh runs this session confirm <code>go build ./...</code>, full <code>go test ./...</code>, uncached chromedp e2e (51s), and <code>go build ./cmd/ai-browser</code> all pass.</li>
   <li><strong>Finding — resolved 2026-12-05:</strong> <code>tmp/t12-technical/endpoint-matrix.md</code> AuthZ/scope and notes columns were stale (generated before T13/T14). REV regenerated the classifications against <code>internal/controllers/api/authz</code> and per-controller guards: providers/models mutations and MCP management are administrator/superuser-only, catalog reads carry a <code>can_manage</code> flag, prompts/personas follow the owned+global visibility/mutation model, MCP tool-list/tool-call remain authenticated for the chat tool loop. Path parity (41/41) unchanged; revision note added to the matrix header.</li>
-  <li><strong>Blocking item (by design):</strong> GOD production-cutover decision — <a href="../../escalations/2026_12_05_approve_production_cutover.html">escalation</a> still Open. Task remains in progress until resolved and smoke tests run.</li>
+  <li><strong>Cutover gate — resolved 2026-12-05:</strong> GOD approved unconditional production cutover (<a href="../../escalations/resolved/2026_12_05_approve_production_cutover.html">escalation</a>). Task remains in progress only until the deployment window executes and post-deploy smoke tests pass.</li>
 </ul>
 </main>
 </body>

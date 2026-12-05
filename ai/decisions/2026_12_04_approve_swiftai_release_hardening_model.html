@@ -47,7 +47,7 @@
 <p>Yes, because these are product security, repository-history, and operational architecture decisions. GOD supplied the direction explicitly on 2026-12-04 through the T12 release-gate questions.</p>
 
 <h2>Outcome</h2>
-<p>Implementation pending in T13-T16.</p>
+<p>All gates implemented: T13 (vault), T14 (authorization), T15 (chromedp-only e2e), T16 (binary purge, completed 2026-12-05), T17 (persona MCP fix). GOD approved unconditional production cutover on 2026-12-05 (<a href="../escalations/resolved/2026_12_05_approve_production_cutover.html">escalation</a>); T12 remains open only until the deployment window executes and post-deploy smoke tests pass.</p>
 
 <h2>Lessons Learned</h2>
 <p>Compatibility verification must distinguish preserving v1 behavior from accepting that behavior for release. A compatible port can still require explicit product-security policy before cutover.</p>
