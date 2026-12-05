@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision: Split Admin and User Interfaces</title>
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Decision: Split Admin and User Interfaces</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_05_split_admin_user_interfaces</dd>
+  <dt class="col-sm-3">Date</dt><dd class="col-sm-9">2026-12-05</dd>
+  <dt class="col-sm-3">Decided by</dt><dd class="col-sm-9">GOD (directive), recorded by MD</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Approved</span></dd>
+  <dt class="col-sm-3">Supersedes</dt><dd class="col-sm-9">None</dd>
+  <dt class="col-sm-3">Superseded by</dt><dd class="col-sm-9">None</dd>
+</dl>
+
+<h2>Context</h2>
+<p>The ported static frontend serves the entire product dashboard under <code>/dashboard/*</code> with no separation between administrator-managed settings and everyday user features. The T14 trust model already makes providers, models, and MCP server management administrator-only, while prompts, personas, and chats are user-owned. GOD directed that the admin interface and user interface be split, with the user dashboard prefixed <code>/user</code> and the admin interface prefixed <code>/admin</code>.</p>
+<p>GOD clarified scope in the same session: all settings that only administrators may manage (for example models) belong to the admin interface; regular users should only be able to create prompts, personas, and chats. GOD also stated that <code>/dashboard/*</code> is equivalent to <code>/user/*</code> without the admin options.</p>
+
+<h2>Decision</h2>
+<p>The product UI is split into two prefixed areas. User-facing pages live under <code>/user/*</code>; administrator-only management pages live under <code>/admin/*</code>. The legacy <code>/dashboard/*</code> paths map to the user area without admin options, implemented as redirects to the canonical new paths. The JSON API (<code>/api/*</code>) and auth pages (<code>/auth/*</code>) are unchanged.</p>
+
+<h2>Rationale</h2><p>Separating the interfaces matches the T14 authorization model, gives administrators a clear management surface, and prevents regular users from ever seeing admin navigation. Redirecting <code>/dashboard/*</code> preserves existing links and bookmarks at near-zero cost. Freezing <code>/api/*</code> and <code>/auth/*</code> protects the verified 41-endpoint compatibility contract and the deployed auth flow.</p>
+
+<h2>Key Design Choices</h2>
+<ul>
+  <li>User area: <code>/user</code> home plus <code>/user/chats</code>, <code>/user/chat</code>, <code>/user/personas</code>, <code>/user/prompts</code>.</li>
+  <li>Admin area: <code>/admin</code> landing on <code>/admin/home</code>, an admin dashboard page showing what the administrator can edit (providers, models, MCP servers, and other admin-managed settings), plus <code>/admin/providers</code>, <code>/admin/models</code>, <code>/admin/mcps</code>, alongside the existing scaffold admin sections already under <code>/admin</code>.</li>
+  <li><code>/dashboard/*</code> redirects to the matching <code>/user/*</code> path; former dashboard pages that are now admin-only redirect to the matching <code>/admin/*</code> path.</li>
+  <li><code>/</code> is reserved for public website pages only; no product UI is served at the root.</li>
+  <li>Server-side protection: <code>/admin/*</code> product pages require an administrator; <code>/user/*</code> product pages require an authenticated user. Protection must not rely on client-side hiding alone.</li>
+  <li>The scaffold catch-all routes at <code>/user/*</code> and <code>/admin/*</code> currently shadow arbitrary sub-paths; they must yield to the product pages or be reconciled so the new pages are reachable.</li>
+</ul>
+
+<h2>Impact</h2>
+<ul>
+  <li><code>public/</code> static tree restructure (dashboard assets move under user/admin prefixes).</li>
+  <li>Route registration and/or static-fallback changes in <code>internal/routes</code> and <code>internal/controllers</code>.</li>
+  <li>All absolute <code>/dashboard/*</code> references in HTML and JS updated; redirect handler added.</li>
+  <li>Tests updated: <code>public/*_test.go</code>, embed tests, <code>internal/links</code> tests, and <code>e2e/chromedp</code> browser paths.</li>
+  <li>Implementation tracked as <a href="../tasks/pending/2026_12_05_t18_split_admin_user_interfaces.html">T18</a>.</li>
+</ul>
+
+<h2>GOD Approval Required</h2>
+<p>Yes. Approved by GOD directive on 2026-12-05, including scope clarification (admin-only settings such as models under <code>/admin</code>; users limited to prompts, personas, and chat under <code>/user</code>) and the <code>/dashboard/* == /user/*</code> mapping.</p>
+
+<h2>Outcome</h2>
+<p>Pending implementation via T18.</p>
+</main>
+</body>
+</html>

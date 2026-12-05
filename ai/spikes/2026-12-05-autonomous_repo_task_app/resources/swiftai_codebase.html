@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwiftAI Codebase Reuse</title>
+<script src="../../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>SwiftAI Codebase Reuse</h1>
+<p>Internal codebase source investigated for the autonomous repository task app spike.</p>
+
+<h2>What exists now</h2>
+<ul>
+  <li><code>pkg/agentstore</code> is no longer empty. It persists providers, models, personas, prompts, chats, chat messages, and MCP server registrations.</li>
+  <li><code>internal/mcpclient</code> now contains a JSON-RPC-over-HTTP MCP client with tools/list and tools/call support, bounded responses, and no secret-bearing header values in errors.</li>
+  <li><code>internal/services/chatcompletion</code> already coordinates LLM completion and MCP tool-loop behavior for chat use cases.</li>
+  <li><code>taskstore</code> is wired into background processing with a polling worker runner, concurrency, unstuck recovery, and existing task registration patterns.</li>
+  <li>The application already has audit/session/user/vault store capabilities and API controller conventions.</li>
+  <li><code>docs/proposals/agent-harness-loop.md</code> proposes the correct harness concepts: a provider-agnostic loop, explicit tool registry, max rounds, workspace fencing, approval callbacks, and durable tool audit. Parts of its context are stale because it predates the current agentstore and MCP client work.</li>
+</ul>
+
+<h2>What is missing</h2>
+<ul>
+  <li>No GitHub App installation, repository, webhook, patch, branch, or pull-request domain model was found.</li>
+  <li>No durable coding-run state machine exists for queued/planning/approval/execution/verification/publish states.</li>
+  <li>No provider-independent sandbox interface exists.</li>
+  <li>No artifact/transcript model exists for command output, diffs, patches, usage, and cost attribution.</li>
+  <li>No repository environment/snapshot model exists.</li>
+  <li>No secure credential broker or egress proxy exists.</li>
+</ul>
+
+<h2>What SwiftAI can reuse</h2>
+<ul>
+  <li>Use the existing Go modular-monolith conventions rather than starting with microservices.</li>
+  <li>Reuse taskstore for orchestration queues, auditstore for control-plane audit events, vaultstore for GitHub App keys and provider credentials, and agentstore for model/provider/persona configuration.</li>
+  <li>Use the agent harness proposal as the design baseline, but amend it before implementation because it incorrectly describes agentstore and mcpclient as empty.</li>
+</ul>
+
+<h2>Architectural implication</h2>
+<p>The app can start as a separate deployable control-plane module inside the current Go codebase or repository family, but it should not be implemented as a chat feature inside the existing completion path. Coding runs need their own durable domain model, state machine, sandbox boundary, artifact store, and publishing pipeline.</p>
+</main>
+</body>
+</html>

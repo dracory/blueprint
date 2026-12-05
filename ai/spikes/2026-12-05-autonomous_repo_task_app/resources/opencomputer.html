@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenComputer</title>
+<script src="../../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>OpenComputer</h1>
+<p>Investigated on 2026-12-05 as a direct open-source implementation of the Devin-style repository task product concept. Repository: <a href="https://github.com/diggerhq/opencomputer">diggerhq/opencomputer</a>.</p>
+
+<h2>Current status</h2>
+<ul>
+  <li>Apache-2.0 licensed, approximately 2k stars and 248 forks at the time checked.</li>
+  <li>Very actively developed: commits were observed on 2026-12-05, the same day as this spike update.</li>
+  <li>Positions itself as an open-source, self-hostable Devin alternative: mention <code>@Computer</code> in Slack, it works on its own computer, the team watches/steers it, and the result lands as a pull request.</li>
+  <li>Offers hosted cloud plus documented self-hosting on AWS, Azure, Google Cloud, or a single Ubuntu VM.</li>
+  <li>Uses coding-agent harnesses such as Claude Code, Codex, or OpenCode rather than relying only on a bespoke agent loop.</li>
+</ul>
+
+<h2>Architecture</h2>
+<p>The documented production shape separates gateway, host agent, and runner:</p>
+<ul>
+  <li><strong>Gateway</strong>: receives Slack, dashboard, API, and CLI events; routes work; connects to GitHub; stores organization/session/computer/secret records in Cloudflare Workers and Durable Objects. It does not run agents.</li>
+  <li><strong>Host agent</strong>: runs on a customer or organization VM, dials outbound to the gateway, creates workspaces containing repository copies, starts/stops runners, and restores sessions after restart.</li>
+  <li><strong>Runner</strong>: one coding-agent session per thread, rendering progress directly back to Slack or the web surface.</li>
+  <li>Session state is written first to the VM's durable local disk for speed, then persisted to a git-backed store for portability and horizontal scaling.</li>
+  <li>Self-hosted deployments use Cloudflare Workers/Durable Objects plus one VM per organization; nothing inbound connects to the VM.</li>
+</ul>
+
+<h2>Isolation model</h2>
+<p>OpenComputer deliberately does not give every session a dedicated MicroVM by default. Its documentation says per-session sandboxes were slow, scaled cost linearly with sessions, and were unnecessary for many light sessions. Instead:</p>
+<ul>
+  <li>Each runner normally runs in its own rootless Podman container on a shared organization VM.</li>
+  <li>The container has its own workspace, home, secrets, outbound-only network path, memory cap, and process cap.</li>
+  <li>Model credentials stay in a model proxy; the session receives an API socket rather than model keys.</li>
+  <li>Cloud metadata services are blocked for the session user.</li>
+  <li>Heavy builds can be offloaded to short-lived AWS Lambda MicroVMs, but this offload feature is documented as a draft that had not been run end to end.</li>
+</ul>
+<p>The documentation is explicit about the residual boundary: containers share the host kernel; a kernel or Podman escape can reach every session on the computer. This is weaker isolation than one MicroVM per customer task, although the blast radius can be bounded by running one computer VM per organization.</p>
+
+<h2>GitHub and secrets model</h2>
+<ul>
+  <li>Uses GitHub App installation tokens for clone, push, <code>gh</code>, REST, and GraphQL access.</li>
+  <li>Tokens are short-lived and scoped by declared permissions plus the installation's repository selection.</li>
+  <li>Unlike the stricter SwiftAI spike recommendation, direct GitHub tokens are injected into the agent sandbox as <code>GH_TOKEN</code>/<code>GITHUB_TOKEN</code>. OpenComputer warns that sandbox code can read them and must not print, persist, checkpoint, or exfiltrate them.</li>
+  <li>Secrets are entered through private Slack/web forms rather than chat messages, scoped to session/person/workspace, encrypted at the backend with AES-256-GCM, injected as environment variables or files, and redacted from Slack posts.</li>
+  <li>Redaction is necessarily incomplete: short values, encoded/split values, image-rendered secrets, commits, external requests, and computer logs are not fully covered. Anyone who can direct a session can make that session read its secrets.</li>
+</ul>
+
+<h2>Human control model</h2>
+<ul>
+  <li>Supports Claude Code-style modes: <code>bypassPermissions</code>, <code>default</code>, <code>acceptEdits</code>, <code>plan</code>, and <code>auto</code>.</li>
+  <li>The default is <code>bypassPermissions</code>, which is not acceptable for SwiftAI's first customer-facing proof of concept.</li>
+  <li>Plan mode, approval buttons, questions, stop/interrupt, steering mid-turn, live tool cards, subagent panels, file/screenshot exchange, and cost/context footers are strong product-design references.</li>
+</ul>
+
+<h2>What SwiftAI can borrow</h2>
+<ul>
+  <li>Gateway/host/runner separation and an explicit small contract between control plane and execution host.</li>
+  <li>Model proxy pattern: sessions never receive provider credentials.</li>
+  <li>Outbound-only execution host connectivity; no inbound ports on the computer.</li>
+  <li>Private secret-entry forms, scoped secrets, redaction, and explicit secret-request flow.</li>
+  <li>Live steerable session UX: interrupts, approvals, plan mode, file transfer, subagent visibility, cost/context status.</li>
+  <li>Git-backed session-state portability and local-disk-first performance optimization.</li>
+  <li>A speed/cost hypothesis worth benchmarking: dedicated sandboxes may be too slow or expensive for every lightweight session.</li>
+</ul>
+
+<h2>What conflicts with the SwiftAI spike recommendation</h2>
+<ul>
+  <li>OpenComputer's normal isolation boundary is rootless Podman on a shared organization VM, not one MicroVM per task attempt.</li>
+  <li>Its sessions receive direct short-lived GitHub tokens; SwiftAI's stricter default is credentialless workspaces with patch export and control-plane publishing.</li>
+  <li>Its default permission mode is bypass/yolo rather than mandatory plan approval.</li>
+  <li>Its self-hosted control plane depends on Cloudflare Workers, Durable Objects, D1/KV/R2, WorkOS, Slack, cloud CLIs, and multiple operational components — a poor structural fit for SwiftAI's current Go modular monolith and SQLite-first direction.</li>
+  <li>The Slack-first interaction model is powerful but narrower than the proposed web/API product surface.</li>
+</ul>
+
+<h2>Build-versus-fork assessment</h2>
+<p>OpenComputer is close enough to the desired product that ignoring it would be negligent. It is Apache-2.0, active, self-hostable, and already solves difficult interaction/session problems. However, wholesale adoption or forking is not automatically correct:</p>
+<ul>
+  <li><strong>Strong reuse case</strong>: if SwiftAI wants a Slack-first/internal-team coding assistant quickly, can accept Cloudflare plus VM operations, and can conform to upstream's architecture.</li>
+  <li><strong>Weak reuse case</strong>: if SwiftAI wants a multi-tenant web/API product with strict credentialless MicroVM isolation, draft-PR publishing control, Go/SQLite implementation, and customer-specific governance.</li>
+  <li><strong>Most likely outcome</strong>: use OpenComputer as a high-quality reference implementation and optionally evaluate selected components or a short-lived fork in the POC, but do not commit to a wholesale fork before a focused build-versus-fork assessment.</li>
+</ul>
+
+<h2>Impact on the spike recommendation</h2>
+<p>OpenComputer changes the decision framing, not the core safety recommendation. The POC must now start with an explicit build-versus-fork assessment. It also adds a benchmark question: compare per-task MicroVM isolation with the organization-VM/rootless-container model for startup latency, cost, isolation, and operational complexity. It does not weaken the non-negotiables for SwiftAI's customer-facing version: model keys stay in a proxy/control plane, no long-lived credentials in workspaces, mandatory plan/publish approval initially, egress controls, audit, patch validation, and draft PRs.</p>
+
+<h2>Sources</h2>
+<ul>
+  <li><a href="https://github.com/diggerhq/opencomputer">OpenComputer repository</a></li>
+  <li><a href="https://raw.githubusercontent.com/diggerhq/opencomputer/main/README.md">OpenComputer README</a></li>
+  <li><a href="https://raw.githubusercontent.com/diggerhq/opencomputer/main/computer/README.md">Calvin/computer README</a></li>
+  <li><a href="https://docs.opencomputer.dev/getting-started/architecture">Architecture</a></li>
+  <li><a href="https://docs.opencomputer.dev/self-hosting/overview">Self-hosting overview</a></li>
+  <li><a href="https://docs.opencomputer.dev/slack/permission-modes">Permission modes and session reach</a></li>
+  <li><a href="https://docs.opencomputer.dev/agents/github">GitHub App connections</a></li>
+  <li><a href="https://docs.opencomputer.dev/slack/secrets-and-variables">Secrets and variables</a></li>
+  <li><a href="https://docs.opencomputer.dev/self-hosting/offload">Draft AWS Lambda MicroVM build offload</a></li>
+</ul>
+</main>
+</body>
+</html>

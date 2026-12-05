@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub Apps</title>
+<script src="../../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>GitHub Apps</h1>
+<p>Repository integration source investigated for the autonomous repository task app spike.</p>
+
+<h2>What it is</h2>
+<p>GitHub Apps are the correct integration mechanism for a product that customers install into selected organizations and repositories. The app authenticates as itself using a JWT, mints installation access tokens, and can restrict those tokens to selected repositories and permissions. Installation tokens expire after one hour.</p>
+
+<h2>Relevant capabilities</h2>
+<ul>
+  <li>Installations can grant access to all repositories or selected repositories.</li>
+  <li>Installation tokens can be further constrained with <code>repositories</code>, <code>repository_ids</code>, and <code>permissions</code> when minted.</li>
+  <li>The <code>Contents</code> permission is required for HTTP-based Git access with an installation token.</li>
+  <li>Pull request creation uses installation tokens with the appropriate pull-request permissions.</li>
+  <li>GitHub warns that workflow file changes need separate attention; the <code>Workflows</code> permission is required if the app must update files under <code>.github/workflows</code>.</li>
+</ul>
+
+<h2>Recommended use in this product</h2>
+<ul>
+  <li>Store the GitHub App private key only in the control-plane secret store, never in execution sandboxes.</li>
+  <li>Mint installation tokens in the control plane and scope them to one repository when needed.</li>
+  <li>Prefer a credentialless workspace: clone the repository in the control plane or a trusted ingestion worker, copy the source archive into the sandbox, export a patch, and let the control plane apply/push it after verification.</li>
+  <li>If direct git access inside the sandbox is ever required, use only a short-lived repository-scoped installation token and egress-restrict the sandbox to required GitHub hosts. Treat this as a fallback, not the default.</li>
+  <li>Do not request the <code>Workflows</code> permission initially. If a patch changes workflow files, mark the PR high-risk and require explicit human review.</li>
+</ul>
+
+<h2>Security trap</h2>
+<p>An installation token cannot currently encode every product-level invariant we want, such as “push only to one branch” or “never modify workflow files.” Those constraints must be enforced by the control plane, patch validation, repository rulesets, and branch protection rather than assumed from token scope.</p>
+
+<h2>Sources</h2>
+<ul>
+  <li><a href="https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app">Generating an installation access token</a></li>
+  <li><a href="https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/choosing-permissions-for-a-github-app">Choosing permissions for a GitHub App</a></li>
+  <li><a href="https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps">Permissions required for GitHub Apps</a></li>
+</ul>
+</main>
+</body>
+</html>

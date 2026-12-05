@@ -39,15 +39,30 @@
   <li><strong>Security-critical acceptance criteria should name adversarial partial-failure cases up front; otherwise implementation and review can loop through progressively narrower edge cases.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>Final verification can be evidence-complete but not release-ready; convert GOD policy answers into decision records and implementation tasks immediately instead of hiding new scope inside the audit.</strong> <small>(learned 2026-12-04)</small></li>
   <li><strong>For GOD-blocked coordination tasks, complete every non-destructive prep step (ignore rules, runbooks, evidence) before escalating only the irreversible step.</strong> <small>(learned 2026-12-05)</small></li>
-  <li><strong>Cloud capability research must date-stamp lifecycle status, GA status, and region availability because preview offerings can change materially within weeks.</strong> <small>(learned 2026-12-05)</small></li>
+  <li><strong>Cloud and open-source landscape research must date-stamp lifecycle status, GA/maintenance status, region availability, and project currency because offerings and community lists can become stale within weeks.</strong> <small>(learned 2026-12-05)</small></li>
   <li><strong>git filter-repo strips GPG signatures and rewrites every signed ancestor; for removing a file from a bounded set of commits, use git filter-branch on that range only.</strong> <small>(learned 2026-12-05)</small></li>
   <li><strong>Research spikes use the spikes skill layout under ai/spikes; ai/memory is for durable facts, not spike deliverables.</strong> <small>(learned 2026-12-05)</small></li>
+  <li><strong>For UI restructuring directives, confirm the exact page-to-area mapping with GOD before writing the decision; one clarifying round is cheaper than rework.</strong> <small>(learned 2026-12-05)</small></li>
+  <li><strong>Product-specific sandbox selection must re-evaluate generic infrastructure conclusions because SDK support, command streaming, persistence, credential custody, and network policy can outweigh hourly compute cost.</strong> <small>(learned 2026-12-05)</small></li>
+  <li><strong>Autonomous coding execution must keep the agent brain, model keys, SCM private keys, vault access, and publishing authority outside the untrusted workspace.</strong> <small>(learned 2026-12-05)</small></li>
 </ul>
 </section>
 
 <section id="entries">
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
+<article class="mb-4">
+  <h3>Landscape lists: Treat curated indexes as leads, not truth (2026-12-05)</h3>
+  <p><strong>Cloud and open-source landscape research must date-stamp lifecycle status, GA/maintenance status, region availability, and project currency because offerings and community lists can become stale within weeks.</strong> The Awesome Devins list was useful for finding OpenHands, SWE-agent, Plandex, and AutoCodeRover, but parts of it reflected 2024-era state: OpenDevin had evolved into OpenHands, SWE-agent had moved into maintenance behind mini-swe-agent, Plandex Cloud had wound down, and benchmark/star claims were stale. The durable lesson is to use such lists as discovery indexes and then validate current repository, license, maintenance, and product status before allowing them to affect architecture.</p>
+</article>
+<article class="mb-4">
+  <h3>Autonomous coding spikes: Re-open provider choice and split trust boundaries (2026-12-05)</h3>
+  <p><strong>Product-specific sandbox selection must re-evaluate generic infrastructure conclusions because SDK support, command streaming, persistence, credential custody, and network policy can outweigh hourly compute cost. Autonomous coding execution must keep the agent brain, model keys, SCM private keys, vault access, and publishing authority outside the untrusted workspace.</strong> The earlier MicroVM spike favored DigitalOcean for a generic future sandbox. The Devin/Jules-style product spike added Fly.io Sprites, E2B, Modal, and Vercel, and the ranking changed because a coding agent needs long-running streaming commands, checkpoints, network policy, Go integration, patch export, and credential separation more than the cheapest hourly VM. The durable architecture rule is that the MicroVM is only the untrusted workshop; the control plane remains the trusted brain and publisher.</p>
+</article>
+<article class="mb-4">
+  <h3>UI split: Confirm the page-to-area mapping first (2026-12-05)</h3>
+  <p><strong>For UI restructuring directives, confirm the exact page-to-area mapping with GOD before writing the decision; one clarifying round is cheaper than rework.</strong> GOD's directive to split admin and user interfaces under /admin and /user left the scope ambiguous: does "admin" mean the whole dashboard, only catalog pages, or admin plus user administration? A single ask_user_question round established that admin-only settings (models, providers, MCPs) go under /admin, users get only prompts/personas/chat under /user, and /dashboard/* maps to /user/*. The decision and T18 were then written without guessing.</p>
+</article>
 <article class="mb-4">
   <h3>Spikes: Use the dedicated spike structure (2026-12-05)</h3>
   <p><strong>Research spikes use the spikes skill layout under ai/spikes; ai/memory is for durable facts, not spike deliverables.</strong> For the MicroVM provider comparison, I initially wrote AWS and DigitalOcean reports directly into ai/memory as if they were long-term memory pages. GOD corrected the process: spikes belong in a dated ai/spikes folder with a cover page, one resources page per source, a conclusion page, and registration in ai/spikes/index.html. I moved the research into ai/spikes/2026-12-05-microvm_sandbox_providers, removed the incorrect memory duplicates, and migrated the older Multica spike set into ai/spikes/2026-12-03-multica_ai so ai/memory contains only durable memory.</p>

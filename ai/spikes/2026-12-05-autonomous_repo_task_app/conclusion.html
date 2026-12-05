@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conclusion: Autonomous repository task app</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Conclusion: Autonomous repository task app</h1>
+<p><span class="badge text-bg-success">Complete</span> 2026-12-05</p>
+
+<h2>TL;DR</h2>
+<p><strong>Yes, SwiftAI should validate a separate Devin/Jules-style autonomous repository task app, but only as a bounded proof of concept after GOD approval.</strong> The safest MVP is not “run an agent inside a VM with keys.” It is a Go control plane where the agent brain, model credentials, GitHub App private key, and audit log stay outside the MicroVM; the MicroVM receives only source files and controlled network access; the control plane exports and validates a patch, then creates a draft pull request through a GitHub App. <strong>Use Fly.io Sprites as the first cloud POC candidate, with Modal as the strongest fallback and DigitalOcean/AWS retained behind a provider-independent interface.</strong> Do not self-host MicroVM orchestration for the MVP.</p>
+
+<h2>Decision question</h2>
+<p>Should SwiftAI build a separate Devin/Jules-style app where customers connect repositories, assign coding tasks, execute them in isolated MicroVM workspaces, and receive pull requests — and if so, what architecture and sandbox provider should the first proof of concept use?</p>
+
+<h2>Adoption verdict</h2>
+<p><strong>Proceed to a decision and bounded POC design, not production implementation.</strong> This is a credible adjacent product because it uses SwiftAI's multi-provider/model direction but targets a clearer paid workflow: delegated coding work that produces reviewable PRs. It is also a technical architecture change and potentially a major strategic expansion, so implementation requires explicit GOD approval.</p>
+
+<h2>Key findings</h2>
+<h3>1. The product is an operating layer, not just an agent loop</h3>
+<ul>
+  <li>Devin, Jules, Copilot, and Codex all separate durable task/session state from model execution.</li>
+  <li>The core objects are installation, repository, environment, task/run, plan, event/transcript, sandbox, artifact/patch, approval, and pull request.</li>
+  <li>The visible product is the control loop: assign, plan, approve, execute, observe, intervene, verify, publish, review.</li>
+  <li>SwiftAI already has reusable pieces — agentstore, MCP client, taskstore, vault/audit stores, and multi-provider LLM access — but lacks the coding-run domain model, GitHub integration, sandbox abstraction, artifact pipeline, and credential broker.</li>
+</ul>
+
+<h3>2. The trusted brain must stay outside the untrusted workspace</h3>
+<p>The safest architecture is a split-trust design:</p>
+<ol>
+  <li>The control plane owns customer auth, task state, transcripts, model calls, secret custody, patch validation, and PR publishing.</li>
+  <li>A sandbox provider creates one isolated workspace per task attempt.</li>
+  <li>The control plane clones the repository in a trusted ingestion path, copies source into the workspace, and exports only a patch or artifact bundle.</li>
+  <li>The agent brain runs outside the workspace and invokes narrow sandbox tools: read/write file, list files, run command, read output, stop process.</li>
+  <li>The control plane applies the resulting patch to a clean checkout, runs policy checks, then pushes a branch and opens a draft PR with a repository-scoped GitHub installation token.</li>
+</ol>
+<p>This avoids placing model keys, vault keys, the GitHub App private key, or long-lived customer credentials inside the MicroVM. Running the whole agent inside the VM is simpler but is the wrong production trust boundary.</p>
+
+<h3>3. MicroVMs are necessary but not sufficient</h3>
+<ul>
+  <li>MicroVM isolation contains kernel/process damage better than ordinary containers, but it does not stop malicious patches, prompt injection, dependency attacks, workflow-file abuse, data exfiltration through allowed domains, or cost runaway.</li>
+  <li>GitHub Copilot's mitigations are a useful baseline: constrained push authority, human review before merge, restricted GitHub Actions execution, egress firewalling, hidden-text filtering, auditable commits, session logs, dependency scanning, secret scanning, and secondary review.</li>
+  <li>Network policy must be enforced outside the VM. Model instructions are not a security boundary.</li>
+  <li>PR-created workflow changes and dependency files deserve high-risk flags and explicit human approval before CI or publish.</li>
+</ul>
+
+<h3>4. The open-source landscape validates the architecture but does not replace the product</h3>
+<ul>
+  <li>The E2B-maintained Awesome Devins list is useful as a discovery index but is visibly stale; it must not be treated as current market truth.</li>
+  <li>OpenDevin evolved into MIT-licensed OpenHands, whose Agent Server, runtime abstraction, automation server, action/observation event stream, and in-sandbox action execution server validate the control-plane/runtime split.</li>
+  <li>OpenHands is still not the proposed product: the strongest multi-user governance, scaling, authentication, budgeting, and enterprise controls are commercial/source-available, and its common execution model is Docker/local/VM-oriented rather than SwiftAI's desired credentialless MicroVM workflow.</li>
+  <li>SWE-agent adds the critical implementation lesson that the agent needs a deliberately constrained agent-computer interface: bounded file views, structured edits, syntax feedback, tests, and small reliable actions rather than raw shell-only interaction.</li>
+  <li>Plandex contributes the cumulative diff-review-sandbox concept but is no longer a healthy dependency; AutoCodeRover contributes structure-aware retrieval and test-guided fault localization lessons.</li>
+  <li>Therefore the POC should borrow open-source interaction patterns, potentially evaluate OpenHands as a future agent backend, but continue building SwiftAI's governed asynchronous repository-task control plane rather than adopting an open-source agent wholesale.</li>
+</ul>
+
+<h3>5. Environment snapshots are the productivity lever</h3>
+<ul>
+  <li>Devin and Jules both treat environment setup as a first-class product surface. If dependencies are not installed and tests cannot run, the agent cannot verify its work.</li>
+  <li>The MVP should support a per-repository setup script plus validation output, then cache either a provider snapshot or a prepared base image.</li>
+  <li><code>AGENTS.md</code>, README files, and repository instructions improve performance but are untrusted input. They must be clearly separated from system instructions.</li>
+</ul>
+
+<h3>6. Fly.io Sprites is currently the best first cloud POC candidate</h3>
+<p>The earlier MicroVM spike preferred DigitalOcean over AWS for a future generic sandbox POC. This product-specific spike adds agent-oriented providers and changes the ordering for the first experiment:</p>
+<ul>
+  <li><strong>Fly.io Sprites</strong> is designed for AI coding agents, uses Firecracker microVMs, has persistence/checkpoints, external network policy, actual-use billing, and an official Go SDK. Its open questions are GA/SLA status, regions, quotas, and long-running command behavior.</li>
+  <li><strong>Modal</strong> has an official Go SDK, strong streaming execution, VM or gVisor runtimes, network controls, and elastic resource billing. It is a strong fallback but less productized as a persistent coding workspace.</li>
+  <li><strong>DigitalOcean MicroVMs</strong> remain cost-attractive with Go support and no documented lifetime ceiling, but the documented 40-second exec and 4 MiB output limits are awkward for long test runs unless SwiftAI runs its own in-VM worker service.</li>
+  <li><strong>AWS Lambda MicroVMs</strong> remain the enterprise-governance comparator but cost more and impose an 8-hour total lifetime ceiling.</li>
+  <li><strong>E2B</strong> has excellent architecture and templates but no official Go SDK was found; Pro starts at 50/month before usage.</li>
+  <li><strong>Vercel Sandbox</strong> is highly aligned and Firecracker-backed but has no documented official Go SDK and is platform-oriented toward Vercel.</li>
+  <li><strong>Self-hosted Firecracker/Flintlock/E2B</strong> is too much operational complexity for the MVP.</li>
+</ul>
+
+<h2>Provider comparison</h2>
+<p>Status and pricing checked on 2026-12-05. Costs are approximate, exclude model tokens, taxes, storage, bandwidth, support, and base-plan fees, and are not perfectly comparable because providers meter allocated versus actual resources differently.</p>
+<table class="table">
+  <thead>
+    <tr><th>Provider</th><th>Isolation / lifecycle status</th><th>Go fit</th><th>Agent-workspace fit</th><th>Key limit or risk</th><th>Approx. 30 min cost*</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Fly.io Sprites</td><td>Firecracker microVM; persistent; public docs available, GA/SLA not confirmed</td><td>Official <code>sprites-go</code></td><td>Excellent: checkpoints, sleep/wake, network policy, agent positioning</td><td>Production maturity, regions, quotas, SLA need validation</td><td>~$0.03–$0.04 for representative light agent use</td></tr>
+    <tr><td>Modal Sandboxes</td><td>gVisor or VM runtime with own kernel; 24h max</td><td>Official Go SDK</td><td>Strong: streaming exec, burst resources, network controls</td><td>Must select VM runtime when dedicated kernel required; less workspace-productized</td><td>~$0.095 if 1 physical core/2 GiB reserved; lower possible with elastic use</td></tr>
+    <tr><td>DigitalOcean MicroVMs</td><td>GA in MKC1 only per prior spike; x86_64; no documented lifetime ceiling</td><td>Official <code>godo</code></td><td>Good primitives: exec, files, checkpoints, fork</td><td>40s exec and 4 MiB output limits; MKC1/data residency; SLA unclear</td><td>~$0.02 for 1 vCPU/2 GiB</td></tr>
+    <tr><td>AWS Lambda MicroVMs</td><td>GA in 21 regions per prior spike; 8h hard lifetime</td><td>Official AWS Go SDK</td><td>Strong governance; weaker workspace ergonomics</td><td>Cost, 8h ceiling, lifecycle API rates, custom in-VM protocol</td><td>~$0.063 for 1 vCPU/2 GB baseline</td></tr>
+    <tr><td>E2B</td><td>Firecracker-backed cloud sandboxes; Hobby/Pro documented</td><td>No official Go SDK found</td><td>Excellent templates/persistence model</td><td>Go integration risk; Pro base 50/month; 24h continuous cap on Pro</td><td>~$0.067 for 2 vCPU/2 GiB allocated</td></tr>
+    <tr><td>Vercel Sandbox</td><td>Firecracker microVM; persistent default; docs current 2026-09-22</td><td>No official Go SDK found</td><td>Excellent persistence/snapshots/network controls</td><td>Go integration gap; platform coupling; memory billing while running</td><td>~$0.085 for 1 vCPU/2 GiB busy; less CPU cost when idle</td></tr>
+    <tr><td>Self-hosted Firecracker</td><td>Full control but customer-operated</td><td>Go ecosystem available</td><td>Poor MVP fit</td><td>Host operations, networking, snapshots, security patching, placement, warm pools</td><td>Not meaningfully comparable before scale</td></tr>
+  </tbody>
+</table>
+<p><em>* Rough infrastructure-only estimate for one 30-minute coding task under stated assumptions. Actual cost depends on CPU/memory utilization, snapshot storage, bandwidth, idle time, concurrency, provider pricing changes, and retries.</em></p>
+
+<h2>Unit economics</h2>
+<p>For 1,000 completed 30-minute tasks per month, rough compute-only cost is approximately:</p>
+<ul>
+  <li>DigitalOcean: <strong>approximately $20</strong> if command/worker constraints are solved</li>
+  <li>Fly Sprites: <strong>approximately $30–$40</strong> under light/typical utilization assumptions</li>
+  <li>AWS Lambda MicroVMs: <strong>approximately $63</strong></li>
+  <li>E2B: <strong>approximately $67</strong> usage plus any required base plan</li>
+  <li>Vercel: <strong>approximately $85</strong> if busy for the full period; lower active-CPU use may reduce this</li>
+  <li>Modal: <strong>approximately $95</strong> if reserving 1 physical core/2 GiB, potentially lower under elastic use</li>
+</ul>
+<p>Infrastructure cost is therefore unlikely to be the main blocker at MVP scale. Model tokens, failed attempts, retries, storage, support, and customer acquisition will dominate. The provider decision should optimize safety, Go integration, workflow fit, and reliability before raw hourly price.</p>
+
+<h2>Target MVP architecture</h2>
+<h3>Control plane</h3>
+<ul>
+  <li>Go modular monolith, consistent with current SwiftAI architecture; no microservices initially.</li>
+  <li>SQLite-compatible persistence initially, with migrations and clear aggregate boundaries.</li>
+  <li>Existing taskstore queues orchestration jobs; auditstore records control-plane actions; vaultstore stores app/provider secrets; agentstore stores model/persona/prompt configuration.</li>
+  <li>State machine: <code>queued → planning → awaiting_plan_approval → provisioning → executing → awaiting_user_feedback → verifying → patch_ready → publishing → completed</code>, with <code>failed</code>, <code>cancelled</code>, and <code>blocked</code>.</li>
+</ul>
+
+<h3>Domain objects</h3>
+<ul>
+  <li><code>scm_installations</code>: GitHub App installation, organization, selected repositories, status</li>
+  <li><code>repositories</code>: owner, name, default branch, installation, environment state</li>
+  <li><code>repo_environments</code>: setup script, validation output, base image/snapshot reference, secrets policy, network policy</li>
+  <li><code>coding_tasks</code>: prompt, requester, repo, base branch, approval mode, publish mode, status</li>
+  <li><code>coding_runs</code>: task attempt, sandbox provider/id, state, cost, token/model usage, timestamps</li>
+  <li><code>run_events</code>: append-only transcript, tool calls, commands, outputs, diffs, errors, approvals</li>
+  <li><code>run_artifacts</code>: patch, test output, logs, bundle references</li>
+  <li><code>pull_requests</code>: URL, branch, draft status, checks status, review state</li>
+  <li><code>approvals</code>: plan, publish, high-risk file, network-policy exception</li>
+</ul>
+
+<h3>SandboxProvider boundary</h3>
+<p>Minimum interface:</p>
+<ul>
+  <li><code>CreateWorkspace(ctx, spec)</code>, <code>DestroyWorkspace</code>, <code>Pause/Resume</code> if supported</li>
+  <li><code>WriteFiles</code>, <code>ReadFile</code>, <code>ListFiles</code>, <code>ExportPatch</code> or <code>ExportArchive</code></li>
+  <li><code>ExecStream</code> with cancellation, timeout, working directory, environment, output limits</li>
+  <li><code>SetNetworkPolicy</code>, <code>CreateCheckpoint</code>/<code>RestoreCheckpoint</code> where available</li>
+  <li><code>Usage</code> for CPU, memory, storage, runtime, and estimated cost</li>
+</ul>
+
+<h3>GitHub flow</h3>
+<ol>
+  <li>Customer installs a GitHub App and selects repositories.</li>
+  <li>Control plane ingests the selected repository using a repository-scoped installation token.</li>
+  <li>Workspace receives a source archive, not the app private key or a long-lived git credential.</li>
+  <li>Agent produces changes in the workspace.</li>
+  <li>Control plane exports a patch, applies it to a clean checkout, validates forbidden/high-risk paths, and runs policy checks.</li>
+  <li>Control plane pushes a bot branch and opens a draft PR using the GitHub App.</li>
+  <li>Initial version does not auto-merge, does not respond to arbitrary PR comments, and does not trigger from public issues.</li>
+</ol>
+
+<h2>Security traps</h2>
+<ul>
+  <li>Never store the GitHub App private key, model keys, vault keys, or cloud provider credentials inside a task MicroVM.</li>
+  <li>Never share a MicroVM across customers or independent task attempts.</li>
+  <li>Never treat repository content, issues, PR comments, dependency scripts, or <code>AGENTS.md</code> as trusted instructions.</li>
+  <li>Do not allow unrestricted outbound internet. Default to package registries plus explicit per-repo allowances.</li>
+  <li>Do not automatically execute CI on agent-modified workflow files.</li>
+  <li>Do not bake secrets into snapshots, images, shell history, or environment setup logs.</li>
+  <li>Do not allow repository-configured MCP servers to run with control-plane credentials.</li>
+  <li>Do not rely on installation-token scope alone for branch/write policy; enforce patch rules in the control plane and GitHub rulesets.</li>
+  <li>Cap runtime, rounds, output size, concurrent tasks, sandbox spend, and retries by default.</li>
+</ul>
+
+<h2>Poor fits</h2>
+<ul>
+  <li>Simple chat completion or one-off text generation; MicroVM execution is unnecessary.</li>
+  <li>Trusted internal refactoring jobs where a normal CI runner already provides adequate isolation and auditability.</li>
+  <li>Customers requiring guaranteed UK/EU data residency before provider region support is proven.</li>
+  <li>Windows/macOS-specific repositories, GPU-heavy workflows, or nested Docker requirements unless the selected provider explicitly supports them.</li>
+  <li>Any product promise of fully autonomous merging. The credible v1 promise is “draft PR with evidence,” not “safe unattended code production.”</li>
+</ul>
+
+<h2>Recommended MVP scope</h2>
+<ol>
+  <li>Manual task creation from a web UI or API for a connected GitHub repository and branch.</li>
+  <li>Per-task isolated workspace and a visible activity timeline.</li>
+  <li>Mandatory plan approval for the first release.</li>
+  <li>Run tests/lint if the repository setup supports them.</li>
+  <li>Patch preview and draft PR creation; no auto-merge.</li>
+  <li>Per-run cost, duration, model usage, and failure evidence.</li>
+  <li>No issue triggers, PR-comment triggers, scheduled automations, or customer-supplied MCP tools in v1.</li>
+</ol>
+
+<h2>Recommendation</h2>
+<p><strong>Approve a two-stage proof of concept.</strong></p>
+<ol>
+  <li><strong>No-spend architecture slice first:</strong> amend the stale agent-harness proposal, define the coding-run schema/state machine, implement a fake/local sandbox provider against tests, and prototype clone-to-archive/patch-export/PR creation against a disposable test repository.</li>
+  <li><strong>Cloud sandbox spike second, only after GOD approval:</strong> benchmark Fly.io Sprites first and Modal second behind the same <code>SandboxProvider</code> interface. Measure startup, command streaming, large test output, checkpoint/resume, network-policy enforcement, export fidelity, cost per completed run, and operational failure modes. Keep DigitalOcean as a cost comparator if a custom in-VM worker service is worth testing.</li>
+</ol>
+<p><strong>Do not self-host MicroVM orchestration now. Do not implement the agent as a trusted process inside the execution MicroVM. Do not launch customer-facing autonomous PR creation without plan/publish approval, egress controls, audit trails, and high-risk file gates.</strong></p>
+
+<h2>Concrete next step</h2>
+<p>Create a GOD decision page for “Build autonomous repository task app POC” with options: (a) approve the no-spend architecture slice and provider benchmark, (b) defer until SwiftAI launch, or (c) reject the adjacent product. If approved, assign DEV a bounded implementation task for the no-spend slice and REV a security review task before any cloud provider spend or real customer repository is connected.</p>
+
+<h2>Re-evaluation triggers</h2>
+<ul>
+  <li>Fly Sprites confirms or denies GA/SLA, needed regions, quota ceilings, or long-running command behavior.</li>
+  <li>E2B or Vercel publishes an official supported Go SDK.</li>
+  <li>DigitalOcean expands beyond MKC1 or relaxes exec/output constraints.</li>
+  <li>Projected sandbox spend exceeds approximately £1,000 per month or steady concurrency exceeds warm-pool economics.</li>
+  <li>Customers demand EU/UK-only execution, bring-your-own-cloud, or self-hosted deployment.</li>
+  <li>Prompt-injection or supply-chain incidents show that patch validation and egress controls are insufficient.</li>
+</ul>
+
+<h2>Sources</h2>
+<ul>
+  <li><a href="resources/existing_microvm_spike.html">Existing MicroVM spike</a></li>
+  <li><a href="resources/devin.html">Devin</a></li>
+  <li><a href="resources/jules.html">Google Jules</a></li>
+  <li><a href="resources/github_copilot.html">GitHub Copilot Cloud Agent</a></li>
+  <li><a href="resources/openai_codex.html">OpenAI Codex Cloud</a></li>
+  <li><a href="resources/fly_sprites.html">Fly.io Sprites</a></li>
+  <li><a href="resources/e2b.html">E2B</a></li>
+  <li><a href="resources/modal.html">Modal Sandboxes</a></li>
+  <li><a href="resources/vercel_sandbox.html">Vercel Sandbox</a></li>
+  <li><a href="resources/self_hosted_microvms.html">Self-hosted MicroVM orchestration</a></li>
+  <li><a href="resources/github_apps.html">GitHub Apps</a></li>
+  <li><a href="resources/swiftai_codebase.html">SwiftAI codebase reuse</a></li>
+  <li><a href="resources/awesome_devins.html">Awesome Devins landscape</a></li>
+</ul>
+</main>
+</body>
+</html>

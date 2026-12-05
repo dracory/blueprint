@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vercel Sandbox</title>
+<script src="../../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Vercel Sandbox</h1>
+<p>Sandbox provider source investigated for the autonomous repository task app spike. Documentation was last updated on 2026-09-22 and was checked on 2026-12-05; confirm GA status, region availability, and API access before adoption.</p>
+
+<h2>What it is</h2>
+<p>Vercel Sandbox runs untrusted or agent-generated code in isolated Linux Firecracker microVMs. It supports custom images, persistent sandboxes, snapshots, drives, lifecycle webhooks, network controls, static-IP/VPC connectivity through Secure Compute, and a default image that includes coding agents and common utilities.</p>
+
+<h2>Relevant capabilities</h2>
+<ul>
+  <li>Persistence is the default: filesystem state is snapshotted when a session stops and restored on resume.</li>
+  <li>Active CPU pricing is designed for agents because waiting on model or network responses does not use much CPU.</li>
+  <li>Network access and credentials can be controlled, and sandboxes can run system-privileged processes such as Docker.</li>
+  <li>Snapshots can be forked, matching future parallel-attempt workflows.</li>
+</ul>
+
+<h2>Costs and limits</h2>
+<ul>
+  <li>Pro pricing in <code>iad1</code>: active CPU <code>/bin/bash.128/hour</code>, provisioned memory <code>/bin/bash.0212/GB-hour</code>, snapshot storage <code>/bin/bash.08/GB-month</code>, drive storage <code>/bin/bash.05/GB-month</code>.</li>
+  <li>Example documented cost for a 1 vCPU / 2 GB sandbox is about <strong>.09/day</strong> if busy all day and <strong>.05/day</strong> if mostly idle; stopping removes CPU and memory charges.</li>
+  <li>Pro maximum session duration is 24 hours and concurrency can be high, but exact regional pricing varies.</li>
+  <li>Only JavaScript/TypeScript and Python SDKs were documented. No official Go SDK was found.</li>
+</ul>
+
+<h2>Fit for the autonomous app</h2>
+<p><strong>Interesting but not first choice for a Go control plane.</strong> The product model is highly aligned with agent workspaces, but the lack of an official Go SDK and the Vercel-platform orientation make integration less direct than Fly or Modal. Re-evaluate if Vercel publishes a stable Go SDK or if SwiftAI chooses a TypeScript control plane later.</p>
+
+<h2>Sources</h2>
+<ul>
+  <li><a href="https://vercel.com/docs/sandbox">Vercel Sandbox documentation</a></li>
+  <li><a href="https://vercel.com/docs/sandbox/pricing">Vercel Sandbox pricing and quotas</a></li>
+  <li><a href="https://vercel.com/docs/sandbox/concepts/persistent-sandboxes">Persistent sandboxes</a></li>
+  <li><a href="https://vercel.com/docs/sandbox/concepts/snapshots">Sandbox snapshots</a></li>
+</ul>
+</main>
+</body>
+</html>

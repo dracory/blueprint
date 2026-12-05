@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-Hosted MicroVM Orchestration</title>
+<script src="../../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Self-Hosted MicroVM Orchestration</h1>
+<p>Infrastructure source investigated for the autonomous repository task app spike.</p>
+
+<h2>What it is</h2>
+<p>Self-hosting would mean running Firecracker or Cloud Hypervisor microVMs on bare metal or nested-virtualization-capable hosts. Flintlock is the most relevant open-source lifecycle manager found: it supports Firecracker and Cloud Hypervisor, OCI images, gRPC/HTTP lifecycle APIs, TAP networking, vsock guest agents, metrics, warm pools through Battery, and distributed scheduling through Brigade. E2B also open-sources a production-shaped Firecracker control/data-plane architecture.</p>
+
+<h2>Relevant findings</h2>
+<ul>
+  <li>Firecracker gives strong per-workload kernels, but the hard part is not booting a VM. The hard parts are image building, snapshot distribution, networking, egress enforcement, storage cleanup, host placement, observability, security patching, quota management, and incident response.</li>
+  <li>Flintlock's primary use case is microVMs as Kubernetes nodes on bare metal. Several pieces most useful to agents — warm pools, distributed orchestration, guest agent — are marked experimental in the Liquid Metal ecosystem.</li>
+  <li>E2B's architecture is a useful reference, but operating it means owning the same complexity E2B sells as a service.</li>
+  <li>Nested virtualization support and bare-metal cost dominate feasibility. Ordinary cloud VMs may not expose KVM reliably or cheaply.</li>
+</ul>
+
+<h2>Fit for the autonomous app</h2>
+<p><strong>Poor fit for the MVP.</strong> Self-hosting is a later optimization for scale, data residency, or strategic control. It should not block validation of the product. The correct design is a provider interface that keeps self-hosting possible without committing to it now.</p>
+
+<h2>Re-evaluation triggers</h2>
+<ul>
+  <li>Sandbox provider spend exceeds approximately £1,000 per month with no volume discount.</li>
+  <li>Customers require EU/UK-only execution or bring-your-own-cloud deployment.</li>
+  <li>Steady concurrency is high enough that warm pools materially reduce latency and cost.</li>
+  <li>A provider outage, price increase, missing SLA, or platform restriction blocks the business.</li>
+</ul>
+
+<h2>Sources</h2>
+<ul>
+  <li><a href="https://flintlock.liquidmetal.dev/docs/intro/">Flintlock introduction</a></li>
+  <li><a href="https://liquidmetal.dev/docs/intro/">Liquid Metal introduction</a></li>
+  <li><a href="https://raw.githubusercontent.com/e2b-dev/infra/main/docs/ARCHITECTURE.md">E2B architecture document</a></li>
+</ul>
+</main>
+</body>
+</html>
