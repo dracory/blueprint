@@ -58,7 +58,7 @@
   <li><a href="2026_12_03_t09_port_chat_completion.html">T09</a>, <a href="2026_12_03_t10_integrate_static_frontend.html">T10</a>; DES findings from <a href="2026_12_03_t11_dashboard_ux_review.html">T11</a> should be considered if available.</li>
   <li>Release-gate implementation now depends on <a href="../completed/2026_12_04_t13_enable_vault_swiftai_secrets.html">T13</a> and <a href="../completed/2026_12_04_t14_harden_catalog_mcp_authorization.html">T14</a>; approved follow-ups are tracked in <a href="../completed/2026_12_04_t15_consolidate_e2e_chromedp.html">T15</a> and <a href="../pending/2026_12_04_t16_purge_ai_browser_binary.html">T16</a>.</li>
   <li>Persona MCP contract correction is tracked in <a href="../completed/2026_12_04_t17_fix_persona_mcp_integration.html">T17</a> after discovery during T14 review.</li>
-  <li>Final gate: <a href="../../escalations/2026_12_05_approve_production_cutover.html">Escalation — Approve Production Cutover</a> (open, awaiting GOD). Repository hygiene follow-up: <a href="../review/2026_12_04_t16_purge_ai_browser_binary.html">T16</a> (executed, in review).</li>
+  <li>Final gate: <a href="../../escalations/2026_12_05_approve_production_cutover.html">Escalation — Approve Production Cutover</a> (open, awaiting GOD). Repository hygiene follow-up: <a href="../completed/2026_12_04_t16_purge_ai_browser_binary.html">T16</a> (completed 2026-12-05 — binary purged from port-branch history).</li>
 </ul>
 
 <h2>Notes</h2>
@@ -125,6 +125,16 @@
   <li>Run post-deployment smoke tests for login, provider key non-echo, admin OpenRouter sync, MCP metadata secrecy, controlled completion/regeneration, wrong-user access denial, log redaction, static fallback behavior, security headers, and logout.</li>
   <li>Monitor vault errors, stuck workers, OpenRouter sync duration, and completion latency/cancellation after cutover.</li>
 </ol>
+
+<h3>Post-T15/T16 re-verification (DEV, 2026-12-05)</h3>
+<p>Supporting evidence added by DEV after T15 e2e consolidation, T16 history purge, and the port-branch rewrite (new tip <code>ed886f24</code>). Content is identical to the audited tree except the removed binary.</p>
+<ul>
+  <li><code>go build ./...</code> — clean.</li>
+  <li><code>go test ./...</code> — all packages pass, including <code>e2e/chromedp</code>; the rod package no longer exists, so the previously documented port-34757 race is eliminated at the source.</li>
+  <li>Fresh uncached run: <code>go test -count=1 ./e2e/chromedp ./internal/controllers/api/chat ./internal/services/chatcompletion ./pkg/agentstore</code> — all pass (chromedp 51.1s real browser run).</li>
+  <li><code>go build ./cmd/ai-browser</code> — passes after the T16 rewrite.</li>
+</ul>
+<p>Conclusion: no code-level gaps remain in T12 scope. The only open gate is the GOD production-cutover decision (<a href="../../escalations/2026_12_05_approve_production_cutover.html">escalation</a>).</p>
 
 <h3>Residual risks carried forward</h3>
 <ul>

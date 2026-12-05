@@ -28,6 +28,7 @@
   <li><strong>Never leave copied reference source inside the Go module while verifying; extract it outside the module or delete it before broad tests.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>When checking soft-delete sentinels, compare normalized datetime strings rather than <code>Carbon.String()</code> output.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>When porting legacy APIs, preserve response field contracts but redact write-only secrets even if the legacy implementation leaked them.</strong> <small>(learned 2026-12-03)</small></li>
+  <li><strong>Verification evidence expires when the infrastructure it covers changes; re-run affected suites fresh rather than citing cached or superseded results.</strong> <small>(learned 2026-12-05)</small></li>
 </ul>
 </section>
 
@@ -40,6 +41,10 @@
   <p><strong>Lesson in bold.</strong> What happened, what was learned, what to do differently next time.</p>
 </article>
 -->
+<article class="mb-4">
+  <h3>Stale verification evidence: T12 post-T15/T16 re-check (2026-12-05)</h3>
+  <p><strong>Verification evidence expires when the infrastructure it covers changes; re-run affected suites fresh rather than citing cached or superseded results.</strong> T12's "full go test ./... is not green" caveat predated T15's rod removal and the T16 history rewrite. Re-running showed the entire suite green, including a fresh 51-second uncached chromedp e2e pass. The port-34757 race no longer exists because the competing package was deleted, not because timing changed. When picking up a verification task, first check whether cited blockers still exist in the tree.</p>
+</article>
 <article class="mb-4">
   <h3>Temporary reference copies: T05 catalog API port (2026-12-03)</h3>
   <p><strong>Never leave copied reference source inside the Go module while verifying.</strong> A read-only copy of v1 controllers under <code>tmp/v1ref-t05/</code> made <code>go test ./...</code> fail because the copied code referenced v1-only symbols. The real implementation packages were already passing. Next time extract reference code outside the module, or delete it before running repository-wide verification.</p>

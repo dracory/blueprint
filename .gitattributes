@@ -1,0 +1,4 @@
+# Normalize line endings: store text files as LF in the repository.
+# Checkout conversion is left to the platform (core.eol / core.autocrlf),
+# which keeps agents on Windows, WSL, and Linux consistent.
+* text=auto
