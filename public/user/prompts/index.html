@@ -14,7 +14,7 @@
       crossorigin="anonymous"
     />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.4.10/dist/sweetalert2.min.css" />
-    <link rel="stylesheet" href="/dashboard/shared/styles/theme.css" />
+    <link rel="stylesheet" href="/product/shared/styles/theme.css" />
 
     <style>
       body {
@@ -316,9 +316,9 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <script type="module">
-      import '/dashboard/shared/components/dashboard-layout.js';
-      import { apiPost } from '/dashboard/shared/api.js';
-      import { createApiErrorHandlers } from '/dashboard/shared/alerts.js';
+      import '/product/shared/components/dashboard-layout.js';
+      import { apiPost } from '/product/shared/api.js';
+      import { createApiErrorHandlers } from '/product/shared/alerts.js';
 
       (function () {
         const { showApiError, clearApiError } = createApiErrorHandlers(document.getElementById('apiError'));

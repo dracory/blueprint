@@ -22,10 +22,10 @@
 <p>GOD requested a spike on a separate Devin/Jules-style application: customers connect repositories, assign coding tasks, the product starts an isolated MicroVM workspace, executes the task, and creates a pull request. The completed spike is at <a href="../spikes/2026-12-05-autonomous_repo_task_app/conclusion.html">Spike: Autonomous repository task app</a>.</p>
 
 <h2>Decision</h2>
-<p>Pending GOD approval. MD recommends approving a bounded two-stage proof of concept: first a no-spend architecture slice with a fake/local sandbox provider and disposable test repository, then a cloud benchmark behind the same provider interface using Fly.io Sprites first and Modal second.</p>
+<p>Pending GOD approval. MD recommends approving a bounded two-stage proof of concept: first a no-spend build-versus-fork assessment of OpenComputer plus a custom architecture slice with fake and local Docker sandbox providers, an optional tightly bounded unkernel probe, and a disposable test repository if the custom path remains preferred, then a cloud benchmark behind the same provider interface using Fly.io Sprites first and Modal second.</p>
 
 <h2>Rationale</h2>
-<p>The product is a credible adjacent paid workflow: delegated coding work with reviewable pull-request output. It reuses SwiftAI's multi-provider model direction but requires a separate durable coding-run control plane. The unsafe shortcut — placing the agent, model keys, and GitHub credentials inside the execution VM — must be rejected.</p>
+<p>The product is a credible adjacent paid workflow: delegated coding work with reviewable pull-request output. It reuses SwiftAI's multi-provider model direction but requires a separate durable coding-run control plane. The unsafe shortcut — placing the agent, model keys, and GitHub credentials inside the execution VM — must be rejected. OpenComputer is an active Apache-2.0 implementation of a closely related product shape, so build-versus-fork must be assessed explicitly before committing to a custom implementation.</p>
 
 <h2>Key Design Choices</h2>
 <ul>
@@ -33,7 +33,10 @@
   <li>Use one isolated workspace per task attempt; no sharing across customers or task attempts.</li>
   <li>Copy source into the workspace and export patches; do not place long-lived git credentials inside the workspace by default.</li>
   <li>Create draft PRs only after patch validation and verification evidence; no auto-merge in the proof of concept.</li>
+  <li>Start the POC with an explicit OpenComputer build-versus-fork assessment; possible outcomes are custom build, selective reuse/fork, or reference-only.</li>
   <li>Use a provider-independent <code>SandboxProvider</code> interface before adopting any cloud sandbox.</li>
+  <li>Benchmark the isolation trade-off between per-task MicroVMs and OpenComputer-style organization VMs with rootless containers rather than assuming one model is fastest or safest.</li>
+  <li>Use local Docker as the first real development sandbox provider; treat unkernel as an experimental high-upside provider probe only, not as the baseline security architecture.</li>
   <li>Benchmark Fly.io Sprites first, Modal second, and keep DigitalOcean/AWS as comparators from the earlier MicroVM spike.</li>
 </ul>
 
@@ -41,7 +44,7 @@
 <ul>
   <li>Creates a possible new product vertical adjacent to SwiftAI.</li>
   <li>Requires new domain models for SCM installations, repositories, environments, coding tasks/runs, artifacts, approvals, and pull requests.</li>
-  <li>Requires security review before connecting real customer repositories or spending on cloud sandbox providers.</li>
+  <li>Requires security review before connecting real customer repositories, forking/operating OpenComputer infrastructure, or spending on cloud sandbox providers.</li>
   <li>Does not authorize production implementation, external provisioning, spending, or customer commitments by itself.</li>
 </ul>
 

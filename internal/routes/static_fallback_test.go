@@ -46,14 +46,14 @@ func TestStaticFallback_ExtensionlessPathsResolveToIndexHtml(t *testing.T) {
 	paths := []string{
 		"/website/home",
 		"/website/home/",
-		"/dashboard/home",
-		"/dashboard/chat",
-		"/dashboard/chats",
-		"/dashboard/mcps",
-		"/dashboard/models",
-		"/dashboard/personas",
-		"/dashboard/prompts",
-		"/dashboard/providers",
+		"/user/chats",
+		"/user/chat",
+		"/user/personas",
+		"/user/prompts",
+		"/admin/home",
+		"/admin/providers",
+		"/admin/models",
+		"/admin/mcps",
 		"/auth/authknight/login",
 		"/auth/authknight/logout",
 		"/auth/authknight/login/",
@@ -92,9 +92,9 @@ func TestStaticFallback_ServesSharedAssetsWithContentTypes(t *testing.T) {
 		{"/shared/theme.js", "application/javascript"},
 		{"/shared/styles/theme.css", "text/css"},
 		{"/shared/favicon.svg", "image/svg+xml"},
-		{"/dashboard/shared/api.js", "application/javascript"},
+		{"/product/shared/api.js", "application/javascript"},
 		{"/auth/shared/auth.js", "application/javascript"},
-		{"/dashboard/shared/styles/theme.css", "text/css"},
+		{"/product/shared/styles/theme.css", "text/css"},
 	}
 
 	for _, tc := range cases {
@@ -122,7 +122,7 @@ func TestStaticFallback_PathTraversalIsImpossible(t *testing.T) {
 		"/../main.go",
 		"/..%2f..%2fmain.go",
 		"/shared/../../../etc/passwd",
-		"/dashboard/../../go.mod",
+		"/user/../../go.mod",
 	}
 
 	for _, path := range paths {
@@ -316,8 +316,7 @@ func TestStaticFallback_StaticPagesServedWithRealRouter(t *testing.T) {
 
 	paths := []string{
 		"/website/home",
-		"/dashboard/home",
-		"/dashboard/personas",
+		"/product/shared/api.js",
 		"/shared/theme.js",
 	}
 
@@ -373,7 +372,7 @@ func TestStaticFallback_StaticResponsesCarrySecurityHeaders(t *testing.T) {
 
 	paths := []string{
 		"/website/home",
-		"/dashboard/home",
+		"/product/shared/api.js",
 		"/shared/theme.js",
 	}
 

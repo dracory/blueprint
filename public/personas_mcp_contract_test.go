@@ -15,7 +15,7 @@ import (
 func TestPersonasDashboardMcpPayloadContract(t *testing.T) {
 	t.Parallel()
 
-	page := readEmbeddedDashboardPage(t, "dashboard/personas/index.html")
+	page := readEmbeddedDashboardPage(t, "user/personas/index.html")
 
 	required := []string{
 		// create payload sends mcp_server_ids as an array

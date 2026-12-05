@@ -18,17 +18,17 @@
 </dl>
 
 <h2>Question</h2>
-<p>Should SwiftAI proceed with a bounded proof of concept for a separate Devin/Jules-style autonomous repository task app, starting with a no-spend architecture slice and then a provider benchmark only after explicit approval?</p>
+<p>Should SwiftAI proceed with a bounded proof of concept for a separate Devin/Jules-style autonomous repository task app, starting with a no-spend OpenComputer build-versus-fork assessment, custom architecture slice, fake/local Docker sandbox providers, and optional unkernel probe, and then a provider benchmark only after explicit approval?</p>
 
 <h2>Options</h2>
 <ul>
-  <li><strong>Approve bounded POC</strong>: build the no-spend architecture slice first; benchmark Fly.io Sprites and Modal only after the slice and security design are reviewed.</li>
+  <li><strong>Approve bounded POC</strong>: assess OpenComputer build-versus-fork first, then build the no-spend custom architecture slice with fake/local Docker providers if still preferred, optionally probe unkernel, and benchmark Fly.io Sprites and Modal only after the slice and security design are reviewed.</li>
   <li><strong>Defer</strong>: keep the spike as reference and focus on the current SwiftAI launch/hardening work.</li>
   <li><strong>Reject</strong>: do not pursue the adjacent product.</li>
 </ul>
 
 <h2>Recommendation</h2>
-<p>Approve the bounded POC, but only the no-spend architecture slice initially. The recommended trust boundary is non-negotiable: agent brain and credentials stay outside the MicroVM, source is copied in, patches are exported, and the control plane creates draft PRs after validation. Cloud provider benchmarking should require a separate explicit go-ahead if it creates external resources or spend.</p>
+<p>Approve the bounded POC, but only the no-spend assessment/architecture slice initially. OpenComputer is close enough to the desired product and permissively licensed enough that ignoring it would be negligent; nevertheless wholesale adoption is unproven because its Slack-first, Cloudflare/VM, rootless-container architecture differs from SwiftAI's stricter credentialless MicroVM proposal. The recommended trust boundary remains non-negotiable for a customer-facing custom path: agent brain and credentials stay outside the execution workspace, source is copied in, patches are exported, and the control plane creates draft PRs after validation. Cloud provider benchmarking should require a separate explicit go-ahead if it creates external resources or spend.</p>
 
 <h2>Blocked</h2>
 <p>Implementation tasks, provider accounts/resources, repository connections, external spend, and customer-facing commitments are blocked until GOD responds. No production work proceeds meanwhile; only this documentation exists.</p>

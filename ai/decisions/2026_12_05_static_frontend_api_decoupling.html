@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision: Decouple Static Frontend from Go API Backend</title>
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Decision: Decouple Static Frontend from Go API Backend</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_05_static_frontend_api_decoupling</dd>
+  <dt class="col-sm-3">Date</dt><dd class="col-sm-9">2026-12-05</dd>
+  <dt class="col-sm-3">Decided by</dt><dd class="col-sm-9">GOD (directive), recorded by MD</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Approved</span></dd>
+  <dt class="col-sm-3">Supersedes</dt><dd class="col-sm-9">None</dd>
+  <dt class="col-sm-3">Superseded by</dt><dd class="col-sm-9">None</dd>
+</dl>
+
+<h2>Context</h2>
+<p>SwiftAI's product UI is a static app under <code>public/</code> currently served by the Go binary through the embedded filesystem and <code>WithStaticFallback</code>. GOD directed that the UI be treated as a standalone static application — deployable anywhere (CDN, static host, separate domain) — with the Go application acting as the API backend only. GOD also confirmed the UI keeps using localStorage Bearer-token auth, and wants <code>dracory/auth</code> used in headless mode (package machinery, no package pages).</p>
+
+<h2>Decision</h2>
+<p>The frontend is a standalone static app; the Go app is the API backend. Authentication stays on the v1 Bearer-token contract (token in <code>Authorization</code> header, stored in localStorage by the static app). <code>dracory/auth</code> is adopted headless: its post-auth pipeline, user lookup/creation, vault/blind-index handling, rate limits, and AuthKnight callback handling are used, but it issues/maps Bearer tokens rather than cookie sessions, and none of its built-in pages are served.</p>
+
+<h2>Rationale</h2>
+<p>Treating the UI as static-first frees hosting choices (CDN, object storage, separate domain) and matches the already-shipped v1 API contract, which external clients consume with Bearer tokens. For a cross-origin static app, Bearer/localStorage is the correct credential pattern — cookie auth would require SameSite=None + CORS credentials and still wouldn't protect the token from XSS any better than a well-scoped Bearer token. Headless <code>dracory/auth</code> gives SwiftAI the maintained auth pipeline (rate limits, email delivery, user provisioning, AuthKnight callback) without inheriting page UI that duplicates the product's own design.</p>
+
+<h2>Key Design Choices</h2>
+<ul>
+  <li><code>public/</code> remains the canonical static app source. For now the Go binary continues to serve it via the embedded filesystem and static fallback — self-hosting is the active deployment mode because it is easier to develop. Standalone static hosting stays a supported option; product code should avoid hard dependencies on Go-hosted UI paths where practical.</li>
+  <li>API stays at <code>/api/*</code> with the frozen 41-endpoint v1 contract; auth endpoints return tokens, not redirects to package pages.</li>
+  <li>Headless <code>dracory/auth</code>: use <code>UseCookies=false</code>, the <code>FuncUserStoreAuthToken</code>/<code>FuncUserFindByAuthToken</code> hooks, and selective mounting of method handlers (AuthKnight callback; OTP/magiclink ajax endpoints if/when enabled). No <code>MultiMethodAuth</code> page mux in production paths.</li>
+  <li>CORS: the API must support configurable allowed origins so the static app can be hosted on any domain; default config covers same-origin dev serving.</li>
+  <li>URL structure from <a href="2026_12_05_split_admin_user_interfaces.html">the UI split decision</a> applies inside the static app: <code>/user/*</code> user area, <code>/admin/*</code> admin area, <code>/</code> public pages, <code>/dashboard/*</code> redirects.</li>
+</ul>
+
+<h2>Impact</h2>
+<ul>
+  <li>Go backend: CORS middleware/config, headless auth wiring, optional static-fallback retention for dev.</li>
+  <li>Static app: unchanged credential model; gains portability (any static host).</li>
+  <li>Deployment: standalone static hosting is deferred — the Go binary serves the UI for now. The decoupling work is therefore limited to making the API genuinely portable (CORS, token auth, no UI-path assumptions), not to standing up a separate host.</li>
+  <li>Implementation tracked as <a href="../tasks/pending/2026_12_05_t19_decouple_frontend_api_backend.html">T19</a> (decoupling + CORS) and <a href="../tasks/pending/2026_12_05_t20_headless_dracory_auth.html">T20</a> (headless auth adoption).</li>
+</ul>
+
+<h2>GOD Approval Required</h2>
+<p>Yes. Approved by GOD directive on 2026-12-05: standalone static UI, Go as API backend, localStorage auth retained, headless <code>dracory/auth</code>.</p>
+
+<h2>Outcome</h2>
+<p>Pending implementation via T19 and T20.</p>
+</main>
+</body>
+</html>

@@ -16,8 +16,15 @@
 <ul class="list-group mb-4">
   <li class="list-group-item d-flex justify-content-between align-items-start">
     <div>
-      <a href="pending/2026_12_05_t18_split_admin_user_interfaces.html">T18 Split Admin and User Interfaces</a>
-      <div class="small">Move user pages to /user/* and admin-managed pages to /admin/*; /dashboard/* redirects; DEV</div>
+      <a href="pending/2026_12_05_t20_headless_dracory_auth.html">T20 Adopt dracory/auth Headless with Bearer Tokens</a>
+      <div class="small">Use the auth package's pipeline headlessly, issuing v1 Bearer tokens; keep static UI and API contract — DEV</div>
+    </div>
+    <span class="badge text-bg-warning">Pending</span>
+  </li>
+  <li class="list-group-item d-flex justify-content-between align-items-start">
+    <div>
+      <a href="pending/2026_12_05_t19_api_portable_static_hosting.html">T19 Make API Portable for Standalone Static Hosting</a>
+      <div class="small">Configurable CORS + cross-origin-ready API while Go keeps serving the UI for now — DEV</div>
     </div>
     <span class="badge text-bg-warning">Pending</span>
   </li>
@@ -34,11 +41,15 @@
   </li>
 </ul>
 
-<h2>In Review</h2>
-<p>None.</p>
-
 <h2>Completed</h2>
 <ul class="list-group mb-4">
+  <li class="list-group-item d-flex justify-content-between align-items-start">
+    <div>
+      <a href="completed/2026_12_05_t18_split_admin_user_interfaces.html">T18 Split Admin and User Interfaces</a>
+      <div class="small">User pages at /user/*, admin pages at /admin/*, /dashboard/* 308 redirects, CMS/static shadowing fixed — verified by MD</div>
+    </div>
+    <span class="badge text-bg-success">Completed</span>
+  </li>
   <li class="list-group-item d-flex justify-content-between align-items-start">
     <div>
       <a href="completed/2026_12_04_t16_purge_ai_browser_binary.html">T16 Purge Committed AI Browser Binary</a>

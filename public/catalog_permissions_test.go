@@ -22,8 +22,8 @@ func TestCatalogDashboardsHonorMutationPermissions(t *testing.T) {
 		name string
 		path string
 	}{
-		{name: "prompts", path: "dashboard/prompts/index.html"},
-		{name: "personas", path: "dashboard/personas/index.html"},
+		{name: "prompts", path: "user/prompts/index.html"},
+		{name: "personas", path: "user/personas/index.html"},
 	}
 
 	for _, tc := range tests {

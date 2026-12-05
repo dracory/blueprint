@@ -13,22 +13,22 @@ func TestPublicFS_KeyFilesEmbedded(t *testing.T) {
 	files := []string{
 		"index.html",
 		"website/home/index.html",
-		"dashboard/index.html",
-		"dashboard/home/index.html",
-		"dashboard/chat/index.html",
-		"dashboard/chat/script.js",
-		"dashboard/chats/index.html",
-		"dashboard/mcps/index.html",
-		"dashboard/models/index.html",
-		"dashboard/personas/index.html",
-		"dashboard/prompts/index.html",
-		"dashboard/providers/index.html",
-		"dashboard/shared/api.js",
-		"dashboard/shared/alerts.js",
-		"dashboard/shared/components/dashboard-layout.js",
-		"dashboard/shared/components/dashboard-navigation.js",
-		"dashboard/shared/components/dashboard-footer.js",
-		"dashboard/shared/styles/theme.css",
+		"user/index.html",
+		"user/chat/index.html",
+		"user/chat/script.js",
+		"user/chats/index.html",
+		"user/personas/index.html",
+		"user/prompts/index.html",
+		"admin/home/index.html",
+		"admin/providers/index.html",
+		"admin/models/index.html",
+		"admin/mcps/index.html",
+		"product/shared/api.js",
+		"product/shared/alerts.js",
+		"product/shared/components/dashboard-layout.js",
+		"product/shared/components/dashboard-navigation.js",
+		"product/shared/components/dashboard-footer.js",
+		"product/shared/styles/theme.css",
 		"auth/authknight/login/index.html",
 		"auth/authknight/auth/index.html",
 		"auth/authknight/logout/index.html",
@@ -51,7 +51,7 @@ func TestPublicFS_KeyFilesEmbedded(t *testing.T) {
 func TestPublicFS_NoEmptyScaffoldDirectories(t *testing.T) {
 	t.Parallel()
 
-	dirs := []string{"website", "dashboard", "auth", "shared"}
+	dirs := []string{"website", "user", "admin", "product", "auth", "shared"}
 
 	for _, dir := range dirs {
 		entries, err := fs.ReadDir(PublicFS(), dir)

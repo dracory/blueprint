@@ -62,6 +62,29 @@ const USER_ORDER_LIST = USER_ORDERS + "/list"
 
 const USER_PROFILE = USER_HOME + "/profile"
 
+// Product UI pages (split user/admin interface, decision
+// 2026_12_05_split_admin_user_interfaces). These are served by the
+// internal/controllers/product package as embedded static pages; the
+// scaffold USER_HOME/USER_PROFILE routes remain for non-product paths.
+const PRODUCT_USER_CHATS = USER_HOME + "/chats"
+const PRODUCT_USER_CHAT = USER_HOME + "/chat"
+const PRODUCT_USER_PERSONAS = USER_HOME + "/personas"
+const PRODUCT_USER_PROMPTS = USER_HOME + "/prompts"
+
+const PRODUCT_ADMIN_HOME = ADMIN_HOME + "/home"
+const PRODUCT_ADMIN_PROVIDERS = ADMIN_HOME + "/providers"
+const PRODUCT_ADMIN_MODELS = ADMIN_HOME + "/models"
+const PRODUCT_ADMIN_MCPS = ADMIN_HOME + "/mcps"
+
+// PRODUCT_SHARED is the URL prefix for static assets shared by the user and
+// admin product areas (served from public/product/shared via the static
+// fallback; they carry no secrets and need no auth of their own).
+const PRODUCT_SHARED = "/product/shared"
+
+// DASHBOARD_LEGACY is the retired dashboard prefix. Every path under it
+// redirects (308) to the matching /user/* or /admin/* canonical path.
+const DASHBOARD_LEGACY = "/dashboard"
+
 // User Subscription
 const USER_SUBSCRIPTION = USER_HOME + "/subscription"
 const USER_SUBSCRIPTION_PLAN_SELECT = USER_SUBSCRIPTION + "/plan-select"

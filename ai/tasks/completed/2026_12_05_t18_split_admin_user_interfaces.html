@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task: T18 Split Admin and User Interfaces</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Task: T18 Split Admin and User Interfaces</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_05_t18_split_admin_user_interfaces</dd>
+  <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">DEV</dd>
+  <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">High</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Completed</span></dd>
+  <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-05</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-12</dd>
+</dl>
+
+<h2>Description</h2>
+<p>Split the product UI into a user area under <code>/user/*</code> and an admin area under <code>/admin/*</code>, per <a href="../../decisions/2026_12_05_split_admin_user_interfaces.html">decision 2026_12_05_split_admin_user_interfaces</a>. Today the entire dashboard is served statically at <code>/dashboard/*</code> via the embedded <code>public/</code> filesystem and <code>WithStaticFallback</code>, with admin-managed pages (providers, models, MCPs) mixed in with user pages (chats, personas, prompts).</p>
+
+<h2>Requirements</h2>
+<ol>
+  <li>Restructure <code>public/</code> so user product pages serve under <code>/user/*</code> and admin product pages under <code>/admin/*</code>.</li>
+  <li>Target URL map:
+    <ul>
+      <li>User: <code>/user</code> (home), <code>/user/chats</code>, <code>/user/chat</code>, <code>/user/personas</code>, <code>/user/prompts</code>.</li>
+      <li>Admin: <code>/admin</code> landing on <code>/admin/home</code> — an admin dashboard page listing what the administrator can edit (providers, models, MCP servers, and other admin-managed settings) — plus <code>/admin/providers</code>, <code>/admin/models</code>, <code>/admin/mcps</code>.</li>
+    </ul>
+  </li>
+  <li><code>/dashboard/*</code> must not 404 silently: redirect each old path to the matching new canonical path (user pages to <code>/user/*</code>, admin-only pages providers/models/mcps to <code>/admin/*</code>). Document the chosen redirect status code.</li>
+  <li>Update every absolute <code>/dashboard/*</code> reference in HTML, JS, and tests. No page may link to a dead <code>/dashboard</code> path except the redirect handler itself.</li>
+  <li>Reconcile the scaffold catch-all routes: <code>USER_HOME + CATCHALL</code> (<code>/user/*</code>) and the admin catch-alls currently claim every sub-path and would shadow the product pages. Product pages must win for their paths; document what happens to the scaffold <code>/user</code> home/profile and scaffold <code>/admin</code> sections (keep, nest, or remove — keep them working under <code>/admin</code> where they still apply).</li>
+  <li>Server-side protection: <code>/admin/*</code> product pages require an administrator; <code>/user/*</code> product pages require an authenticated user. Do not rely on client-side hiding alone. Document the mechanism chosen (route middleware vs fallback guard).</li>
+  <li>Do NOT change <code>/api/*</code> paths or payloads (41-endpoint compatibility contract) and do NOT change <code>/auth/*</code> paths.</li>
+  <li><code>/</code> is reserved for public website pages only — no product UI at the root. The public site (<code>/</code>, <code>/website/*</code>) stays as-is.</li>
+  <li>Known defect to fix while here: in <code>task dev</code> on 2026-12-05, <code>/</code>, <code>/website/home</code>, <code>/auth/authknight/login</code>, and <code>/shared/*</code> all returned the dynamic 404 instead of static files — the CMS catch-all route (<code>links.CATCHALL</code> in <code>internal/controllers/website/cms/routes.go</code>) appears to shadow the static fallback. Diagnose and fix so public pages actually serve; this is the same caveat flagged in T12 residual risks.</li>
+  <li>Keep <code>public/auth/</code> — it is the v1 product's AuthKnight login/logout UI plus the localStorage session helper (<code>auth.js</code>) the dashboard depends on; it is NOT vestigial Blueprint auth (see <a href="../../memory/blueprint_auth_package.html">memory: Blueprint dracory/auth Architecture</a>). Ensure these pages actually serve (currently 404 under the fallback bug above) and that login/logout links point at the right paths.</li>
+  <li>Navigation must reflect the split: regular users see only user options; administrators see admin options. Admin-only nav items must not render for non-admin users.</li>
+  <li>Update affected tests: <code>public/*_test.go</code>, embed tests, <code>internal/links</code> tests, and <code>e2e/chromedp</code> browser paths.</li>
+</ol>
+
+<h2>Acceptance Criteria</h2>
+<ul class="list-unstyled">
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">User pages are reachable at <code>/user/*</code> and admin pages at <code>/admin/*</code> in the ai-browser sandbox, with the URL map above.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>/admin/home</code> renders an admin dashboard listing the areas the administrator can edit, with working links to each.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>/</code> and <code>/website/*</code> serve the public pages (no product UI), and <code>/auth/*</code> login pages load — verified in <code>task dev</code> or the sandbox.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Old <code>/dashboard/*</code> URLs redirect to the correct new paths (verified for at least one user page and one admin page).</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">An unauthenticated request to an <code>/admin/*</code> product page is redirected to login or denied; a regular (non-admin) user cannot reach admin product pages.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Regular users see no admin navigation; admins see both areas.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>go build ./...</code> and <code>go test ./...</code> pass.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">No <code>/api/*</code> or <code>/auth/*</code> path was changed; the endpoint matrix still shows 41/41 parity.</label></li>
+</ul>
+
+<h2>Dependencies</h2>
+<ul>
+  <li><a href="../../decisions/2026_12_05_split_admin_user_interfaces.html">Decision: Split Admin and User Interfaces</a></li>
+  <li>T14 authorization model (admin-managed providers/models/MCP; user-owned prompts/personas)</li>
+  <li><a href="../in_progress/2026_12_03_t12_verify_harden_port.html">T12</a> is awaiting the production cutover window; landing this before cutover keeps deployed smoke tests on the final URL scheme.</li>
+</ul>
+
+<h2>Notes</h2>
+<p>Shared static assets currently live under <code>public/dashboard/shared/</code> and <code>public/shared/</code>. Decide a clean home for assets used by both areas (e.g. <code>public/shared/</code>) and avoid duplicating them. Keep changes scoped to routing, file moves, links, and tests — no visual redesign; a DES polish pass can follow if needed.</p>
+
+<h2>Evidence</h2>
+
+<h3>Changes</h3>
+<ul>
+  <li><code>public/</code> restructure: <code>public/dashboard/</code> removed. User pages now live in <code>public/user/</code> (index, chat/, chats/, personas/, prompts/), admin pages in <code>public/admin/</code> (new <code>admin/home/index.html</code> dashboard plus mcps/, models/, providers/), and shared product assets in <code>public/product/shared/</code> (api.js, alerts.js, components/, styles/). <code>public/embed.go</code> now embeds <code>index.html website user admin product auth shared</code>.</li>
+  <li>New <code>internal/controllers/product/</code> package:
+    <ul>
+      <li><code>routes.go</code> registers the canonical page routes, the <code>/admin</code> → <code>/admin/home</code> redirect, the <code>/dashboard</code> + <code>/dashboard/*</code> legacy redirects, and — critically — an authenticated route for <em>every file</em> under <code>public/user/</code> and <code>public/admin/</code> (walked from the embed FS). This is what reconciles the scaffold <code>/user/*</code> and <code>/admin/*</code> catch-alls: product files always win for their paths, while scaffold routes keep serving non-product paths such as <code>/user/profile</code> and the scaffold admin sections (<code>/admin/blog</code>, <code>/admin/cms</code>, <code>/admin/users</code>, …).</li>
+      <li><code>handler.go</code> serves embedded pages with a per-request <code>window.__SWIFTAI_BOOTSTRAP__={"admin":bool}</code> snippet injected before <code>&lt;/head&gt;</code> so the navigation component can render area-appropriate links. Non-HTML assets get correct MIME types via <code>assetHandler</code>.</li>
+    </ul>
+  </li>
+  <li><code>internal/links/constants.go</code>: added <code>PRODUCT_USER_*</code>, <code>PRODUCT_ADMIN_*</code>, <code>PRODUCT_SHARED</code>, and <code>DASHBOARD_LEGACY</code> constants.</li>
+  <li><code>internal/routes/router.go</code>: <code>product.Routes(app)</code> is appended before the scaffold admin/user routes and the website routes so product paths and redirects take precedence.</li>
+  <li><code>internal/controllers/website/cms/cms_controller.go</code>: <code>PageNotFoundHandler</code> now writes a real <code>404</code> status before returning "Not found", so <code>WithStaticFallback</code> can serve embedded public files for paths the CMS does not own. (Note: <code>cmsStoreUsed</code> is currently a compile-time <code>false</code> in <code>internal/config/stores_config.go</code>, so the CMS catch-all cannot fire in this build; the fix is defensive for when CMS is enabled.)</li>
+  <li><code>public/product/shared/components/dashboard-navigation.js</code>: rewritten — user items (<code>/user</code>, personas, chats, prompts) on user pages; admin items (<code>/admin/home</code>, providers, models, mcps) on admin pages; cross-area links gated by the server-injected admin flag, so non-admins never see admin navigation.</li>
+  <li>Reference updates: <code>public/website/home/index.html</code> CTA → <code>/user</code>; <code>public/auth/authknight/auth/index.html</code> post-login redirect → <code>/user</code>; all page asset imports repointed to <code>/product/shared/*</code>; <code>public/user/chat/script.js</code> self-redirect → <code>/user/chat?id=…</code>.</li>
+  <li>Tests: updated <code>public/embed_test.go</code>, <code>public/chat_script_test.go</code>, <code>public/catalog_permissions_test.go</code>, <code>public/personas_mcp_contract_test.go</code>, <code>internal/routes/static_fallback_test.go</code>; new <code>internal/controllers/product/routes_test.go</code> covering the URL map, 308 redirect matrix (15 cases incl. query preservation), auth redirects for unauthenticated/non-admin, bootstrap injection, and the new file routes. <code>e2e/browser</code> now writes seeded session keys to <code>tmp/e2e-browser-session.json</code> and <code>e2e/chromedp</code> injects them (localStorage token + session cookie) via <code>productSession()</code>, because the product UI authenticates API calls with a bearer token — this also fixed the previously latent issue that cookie-only logins bounce product pages to the AuthKnight login.</li>
+</ul>
+
+<h3>Decisions</h3>
+<ul>
+  <li><strong>Redirect status: 308 Permanent Redirect</strong> for every <code>/dashboard*</code> path, preserving the query string. Mapping: user pages → <code>/user/*</code>, providers/models/mcps → <code>/admin/*</code>, <code>shared/*</code> assets → <code>/product/shared/*</code>, anything else → <code>/user</code>.</li>
+  <li><strong>Protection mechanism: route middleware, not a fallback guard.</strong> Every product page and product file route carries <code>NewUserMiddleware</code> (user area) or <code>NewAdminMiddleware</code> (admin area) plus <code>NewEmailAllowlistMiddleware</code>, matching the scaffold convention. Unauthenticated → 303 flash redirect to login; non-admin on <code>/admin/*</code> → redirect away. The static fallback only ever serves public areas (<code>/product/shared</code>, <code>/shared</code>, <code>/auth</code>, <code>/website</code>, root assets).</li>
+  <li><strong>Scaffold reconciliation:</strong> <code>/user/profile</code> and other scaffold user routes keep working; the scaffold <code>/user</code> home is shadowed by the product home (intended — the product page replaces it). Scaffold admin sections (<code>/admin/blog|cms|files|logs|media|shop|stats|tasks|users</code>) are untouched and still reachable; <code>/admin</code> itself now 308s to <code>/admin/home</code>. The scaffold catch-alls remain last so they only see non-product paths.</li>
+  <li><code>/api/*</code> and <code>/auth/*</code> paths unchanged; <code>/</code> still serves only the public site (static <code>index.html</code> redirecting to <code>/website/home</code>).</li>
+</ul>
+
+<h3>Verification</h3>
+<ul>
+  <li>ai-browser sandbox (auto-login admin): <code>/user</code>, <code>/user/chats</code>, <code>/user/chat</code>, <code>/user/personas</code>, <code>/user/prompts</code>, <code>/admin</code>→<code>/admin/home</code>, <code>/admin/providers|models|mcps</code> all 200 with correct titles; <code>/user/chat/script.js</code> → 200 <code>application/javascript</code>; <code>/user/index.html</code>, <code>/admin/providers/index.html</code> → 200; <code>/dashboard/chat</code> → 308 → <code>/user/chat</code>; <code>/</code>, <code>/website/home</code>, <code>/auth/authknight/login</code>, <code>/shared/theme.js</code>, <code>/product/shared/api.js</code> all 200.</li>
+  <li>Non-admin sandbox user: <code>/admin/home</code> and <code>/admin/providers</code> → 303 flash redirects; <code>/admin</code> → 308 → <code>/admin/home</code>; <code>/user</code>, <code>/user/personas</code> → 200 with <code>"admin":false</code> bootstrap.</li>
+  <li><code>go build ./...</code> clean; <code>go test ./...</code> — all packages pass including <code>project/e2e/chromedp</code> (fresh run, admin lands on <code>/admin/home</code> and stays, user sees <code>dashboard-layout</code>, non-admin bounced from <code>/admin</code>).</li>
+</ul>
+
+<h2>Review Feedback</h2>
+<p><strong>Verdict: PASS</strong> — MD, 2026-12-05. Independently verified against the working tree and the running ai-browser sandbox; all eight acceptance criteria hold.</p>
+<ul>
+  <li><strong>Scope discipline:</strong> <code>git status</code> confirms no changes under <code>internal/controllers/api</code> or <code>internal/controllers/auth</code>; the only auth-adjacent edits are the AuthKnight post-login redirect target and the website-home CTA. The 41-endpoint contract is untouched.</li>
+  <li><strong>Protection is real, not cosmetic:</strong> product page and file routes carry <code>NewUserMiddleware</code>/<code>NewAdminMiddleware</code> + <code>NewEmailAllowlistMiddleware</code> (a no-op when the allowlist is empty, matching scaffold convention). <code>routes_test.go</code> covers unauthenticated → login redirect, non-admin → redirect, and the bootstrap flag.</li>
+  <li><strong>Scaffold reconciliation verified:</strong> walking the embed FS to register every <code>public/user</code>/<code>public/admin</code> file is the correct fix for the catch-all shadowing; scaffold routes remain last for non-product paths. A repo-wide grep shows <code>dashboard/</code> references only inside the redirect map itself.</li>
+  <li><strong>Sandbox spot-check:</strong> all canonical paths (<code>/user*</code>, <code>/admin*</code>, <code>/product/shared/*</code>, <code>/user/chat/script.js</code>, <code>/</code>, <code>/website/home</code>, <code>/auth/authknight/login</code>) return 200 under the auto-login admin sandbox; 200s are expected there because the sandbox authenticates every request — the unauthenticated/non-admin cases are covered by the unit tests above.</li>
+  <li><strong>Tests:</strong> <code>go test ./internal/controllers/product ./internal/routes ./public</code> green; DEV reports full <code>go test ./...</code> including fresh <code>e2e/chromedp</code> green.</li>
+  <li><strong>Notes (non-blocking):</strong> the CMS catch-all fix is defensive only since <code>cmsStoreUsed</code> is compile-time <code>false</code> — correctly disclosed in Evidence. 308 is a reasonable permanent-migration choice and is documented. A non-admin hitting <code>/admin</code> takes two hops (308 → <code>/admin/home</code> → 303 to login/home); acceptable.</li>
+</ul>
+</main>
+</body>
+</html>

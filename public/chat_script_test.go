@@ -6,14 +6,14 @@ import (
 	"testing"
 )
 
-// readChatScript loads the embedded dashboard chat script for invariant
+// readChatScript loads the embedded user chat script for invariant
 // checks. The script is embedded, so the tested bytes are exactly the bytes
 // the binary serves.
 func readChatScript(t *testing.T) string {
 	t.Helper()
-	data, err := fs.ReadFile(PublicFS(), "dashboard/chat/script.js")
+	data, err := fs.ReadFile(PublicFS(), "user/chat/script.js")
 	if err != nil {
-		t.Fatalf("expected embedded dashboard/chat/script.js: %v", err)
+		t.Fatalf("expected embedded user/chat/script.js: %v", err)
 	}
 	return string(data)
 }

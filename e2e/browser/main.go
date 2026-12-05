@@ -10,6 +10,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -89,8 +90,17 @@ func main() {
 		return
 	}
 
-	if _, err := seedFixtures(appInstance, withUser, isAdmin); err != nil {
+	sessionKeys, _, err := seedFixtures(appInstance, withUser, isAdmin)
+	if err != nil {
 		fmt.Printf("Failed to seed users and sessions: %v\n", err)
+		return
+	}
+
+	// The chromedp suite reads this file to inject the product UI's
+	// localStorage session (swiftai.session.v1) — the product pages
+	// authenticate with a bearer token, not the session cookie.
+	if err := writeSessionKeys(sessionKeys); err != nil {
+		fmt.Printf("Failed to write session keys: %v\n", err)
 		return
 	}
 
@@ -140,10 +150,24 @@ func main() {
 	}
 }
 
+// sessionKeysFile is the disposable credential hand-off consumed by
+// e2e/chromedp helpers. It lives under tmp/ like the database.
+const sessionKeysFile = "tmp/e2e-browser-session.json"
+
+// writeSessionKeys persists the seeded bearer tokens so browser tests can
+// authenticate the token-based product UI without the AuthKnight flow.
+func writeSessionKeys(keys map[string]string) error {
+	payload, err := json.Marshal(keys)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(sessionKeysFile, payload, 0o600)
+}
+
 // resetDatabase deletes the disposable e2e SQLite files so the next start
 // runs migrations and seeding from scratch.
 func resetDatabase() {
-	for _, f := range []string{"tmp/e2e-browser.db", "tmp/e2e-browser.db-shm", "tmp/e2e-browser.db-wal"} {
+	for _, f := range []string{"tmp/e2e-browser.db", "tmp/e2e-browser.db-shm", "tmp/e2e-browser.db-wal", sessionKeysFile} {
 		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
 			fmt.Printf("Failed to remove %s: %v\n", f, err)
 			return

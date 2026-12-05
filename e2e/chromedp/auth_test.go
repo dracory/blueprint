@@ -40,17 +40,38 @@ func TestHomePageLoads(t *testing.T) {
 }
 
 func TestSeededAdminLandsOnAdmin(t *testing.T) {
-	ctx := login(t, seedAdminEmail)
-	waitForPath(t, ctx, "/admin")
+	ctx := productSession(t, seedAdminEmail)
+	navigate(t, ctx, baseURL+"/admin")
+
+	// /admin redirects to the product admin dashboard.
+	waitForPath(t, ctx, "/admin/home")
+
+	// The product page must actually render, not bounce to the AuthKnight
+	// login: a valid localStorage token keeps apiPost calls authenticated.
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		if strings.Contains(location(t, ctx), "/admin/home") {
+			break
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	if got := location(t, ctx); !strings.Contains(got, "/admin/home") {
+		t.Fatalf("admin product page did not stay loaded, on %s", got)
+	}
 }
 
 func TestSeededUserLandsOnUser(t *testing.T) {
-	ctx := login(t, seedUserEmail)
+	ctx := productSession(t, seedUserEmail)
+	navigate(t, ctx, baseURL+"/user")
 	waitForPath(t, ctx, "/user")
+
+	// The user product home renders the dashboard layout.
+	mustExist(t, ctx, "dashboard-layout")
 }
 
 func TestSeededUserCannotAccessAdmin(t *testing.T) {
-	ctx := login(t, seedUserEmail)
+	ctx := productSession(t, seedUserEmail)
+	navigate(t, ctx, baseURL+"/user")
 	waitForPath(t, ctx, "/user")
 
 	// AdminMiddleware redirects non-admins away from /admin.

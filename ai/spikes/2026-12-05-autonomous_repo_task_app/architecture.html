@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Current System Integration Diagram</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container-fluid py-4">
+<h1>Current System Integration Diagram</h1>
+<p>Recommended custom-control-plane path for the autonomous repository task app, integrated into the current SwiftAI Go modular monolith. This is a POC architecture diagram, not implementation authorization.</p>
+
+<svg viewBox="0 0 1320 850" width="100%" height="auto" role="img" aria-labelledby="title desc" style="max-width: 1320px; border: 1px solid #dee2e6; background: #fff;">
+<title id="title">Autonomous repository task app integrated with SwiftAI</title>
+<desc id="desc">Diagram showing users, GitHub, model providers, the trusted SwiftAI control plane, and the untrusted per-run MicroVM execution environment.</desc>
+<defs>
+  <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+    <path d="M0,0 L0,6 L9,3 z" fill="#334155" />
+  </marker>
+  <marker id="arrowRed" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+    <path d="M0,0 L0,6 L9,3 z" fill="#b42318" />
+  </marker>
+  <style>
+    .zoneTrusted { fill: #f0f9ff; stroke: #0284c7; stroke-width: 2; stroke-dasharray: 8 5; }
+    .zoneUntrusted { fill: #fff7ed; stroke: #ea580c; stroke-width: 2; stroke-dasharray: 8 5; }
+    .box { fill: #ffffff; stroke: #475569; stroke-width: 1.5; rx: 8; }
+    .existing { fill: #ecfeff; stroke: #0891b2; }
+    .new { fill: #f5f3ff; stroke: #7c3aed; }
+    .external { fill: #f8fafc; stroke: #64748b; }
+    .danger { fill: #fef2f2; stroke: #dc2626; }
+    .approval { fill: #fffbeb; stroke: #d97706; }
+    .zoneLabel { font: 700 17px sans-serif; fill: #0f172a; }
+    .boxTitle { font: 700 13px sans-serif; fill: #0f172a; }
+    .boxText { font: 11px sans-serif; fill: #334155; }
+    .small { font: 10px sans-serif; fill: #475569; }
+    .flow { stroke: #334155; stroke-width: 1.7; fill: none; marker-end: url(#arrow); }
+    .flowRed { stroke: #b42318; stroke-width: 1.7; fill: none; marker-end: url(#arrowRed); }
+    .flowDash { stroke: #334155; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; marker-end: url(#arrow); }
+    .num { font: 700 10px sans-serif; fill: #ffffff; }
+    .numCircle { fill: #0f172a; }
+  </style>
+</defs>
+
+<text x="30" y="35" class="zoneLabel">Trusted actors and external services</text>
+<text x="245" y="35" class="zoneLabel">TRUSTED SWIFTAI CONTROL PLANE</text>
+<text x="880" y="35" class="zoneLabel">UNTRUSTED EXECUTION ENVIRONMENT</text>
+
+<!-- Zones -->
+<rect x="185" y="58" width="610" height="755" class="zoneTrusted" rx="14" />
+<text x="205" y="82" class="zoneLabel">SwiftAI control plane: existing Go modular monolith + new coding-run module</text>
+<rect x="825" y="58" width="460" height="755" class="zoneUntrusted" rx="14" />
+<text x="845" y="82" class="zoneLabel">Provider-managed isolation boundary</text>
+
+<!-- External actors/services -->
+<rect x="25" y="115" width="130" height="72" class="box external" rx="8" />
+<text x="90" y="140" text-anchor="middle" class="boxTitle">GOD / Customer</text>
+<text x="90" y="157" text-anchor="middle" class="boxText">create task</text>
+<text x="90" y="172" text-anchor="middle" class="boxText">approve plan / publish</text>
+
+<rect x="25" y="280" width="130" height="92" class="box external" rx="8" />
+<text x="90" y="304" text-anchor="middle" class="boxTitle">GitHub</text>
+<text x="90" y="321" text-anchor="middle" class="boxText">App installation</text>
+<text x="90" y="336" text-anchor="middle" class="boxText">clone / branch / PR</text>
+<text x="90" y="351" text-anchor="middle" class="boxText">webhooks later</text>
+
+<rect x="25" y="480" width="130" height="84" class="box external" rx="8" />
+<text x="90" y="504" text-anchor="middle" class="boxTitle">LLM Providers</text>
+<text x="90" y="521" text-anchor="middle" class="boxText">Anthropic / OpenAI</text>
+<text x="90" y="536" text-anchor="middle" class="boxText">Google / others</text>
+<text x="90" y="551" text-anchor="middle" class="boxText">control plane only</text>
+
+<!-- Control plane boxes -->
+<rect x="215" y="115" width="170" height="82" class="box existing" rx="8" />
+<text x="300" y="137" text-anchor="middle" class="boxTitle">Existing Web/API</text>
+<text x="300" y="154" text-anchor="middle" class="boxText">controllers, sessions,</text>
+<text x="300" y="169" text-anchor="middle" class="boxText">users, dashboard</text>
+<text x="300" y="184" text-anchor="middle" class="boxText">rtr.GetHTML/PostJSON</text>
+
+<rect x="430" y="115" width="180" height="82" class="box new" rx="8" />
+<text x="520" y="137" text-anchor="middle" class="boxTitle">NEW Coding Runs API</text>
+<text x="520" y="154" text-anchor="middle" class="boxText">tasks, runs, approvals,</text>
+<text x="520" y="169" text-anchor="middle" class="boxText">artifacts, environments,</text>
+<text x="520" y="184" text-anchor="middle" class="boxText">pull request records</text>
+
+<rect x="215" y="235" width="170" height="78" class="box existing" rx="8" />
+<text x="300" y="257" text-anchor="middle" class="boxTitle">Existing agentstore</text>
+<text x="300" y="274" text-anchor="middle" class="boxText">providers, models,</text>
+<text x="300" y="289" text-anchor="middle" class="boxText">personas, prompts</text>
+
+<rect x="430" y="235" width="180" height="78" class="box new" rx="8" />
+<text x="520" y="257" text-anchor="middle" class="boxTitle">NEW Coding Orchestrator</text>
+<text x="520" y="274" text-anchor="middle" class="boxText">agent brain, planner,</text>
+<text x="520" y="289" text-anchor="middle" class="boxText">tool policy, state machine</text>
+
+<rect x="215" y="350" width="170" height="84" class="box existing" rx="8" />
+<text x="300" y="372" text-anchor="middle" class="boxTitle">Existing taskstore</text>
+<text x="300" y="389" text-anchor="middle" class="boxText">durable queue,</text>
+<text x="300" y="404" text-anchor="middle" class="boxText">worker runner,</text>
+<text x="300" y="419" text-anchor="middle" class="boxText">retry / unstuck recovery</text>
+
+<rect x="430" y="350" width="180" height="84" class="box approval" rx="8" />
+<text x="520" y="372" text-anchor="middle" class="boxTitle">Mandatory approvals</text>
+<text x="520" y="389" text-anchor="middle" class="boxText">plan approval first</text>
+<text x="520" y="404" text-anchor="middle" class="boxText">publish approval / high-risk</text>
+<text x="520" y="419" text-anchor="middle" class="boxText">no auto-merge in POC</text>
+
+<rect x="215" y="480" width="170" height="84" class="box existing" rx="8" />
+<text x="300" y="502" text-anchor="middle" class="boxTitle">Existing vaultstore</text>
+<text x="300" y="519" text-anchor="middle" class="boxText">GitHub App private key,</text>
+<text x="300" y="534" text-anchor="middle" class="boxText">provider credentials,</text>
+<text x="300" y="549" text-anchor="middle" class="boxText">secret custody</text>
+
+<rect x="430" y="480" width="180" height="84" class="box new" rx="8" />
+<text x="520" y="502" text-anchor="middle" class="boxTitle">NEW Credential Broker</text>
+<text x="520" y="519" text-anchor="middle" class="boxText">mints installation tokens</text>
+<text x="520" y="534" text-anchor="middle" class="boxText">for control-plane clone/push</text>
+<text x="520" y="549" text-anchor="middle" class="boxText">never enters workspace</text>
+
+<rect x="215" y="610" width="170" height="84" class="box new" rx="8" />
+<text x="300" y="632" text-anchor="middle" class="boxTitle">NEW Patch Validator</text>
+<text x="300" y="649" text-anchor="middle" class="boxText">forbidden/high-risk paths,</text>
+<text x="300" y="664" text-anchor="middle" class="boxText">secret scan, policy checks,</text>
+<text x="300" y="679" text-anchor="middle" class="boxText">test evidence required</text>
+
+<rect x="430" y="610" width="180" height="84" class="box new" rx="8" />
+<text x="520" y="632" text-anchor="middle" class="boxTitle">NEW PR Publisher</text>
+<text x="520" y="649" text-anchor="middle" class="boxText">apply patch to clean checkout,</text>
+<text x="520" y="664" text-anchor="middle" class="boxText">push bot branch,</text>
+<text x="520" y="679" text-anchor="middle" class="boxText">open draft pull request</text>
+
+<rect x="245" y="725" width="430" height="60" class="box existing" rx="8" />
+<text x="460" y="747" text-anchor="middle" class="boxTitle">Existing persistence + audit stores</text>
+<text x="460" y="764" text-anchor="middle" class="boxText">SQLite-compatible repositories, auditstore, run_events, artifacts, usage/cost records</text>
+
+<!-- Sandbox boundary and environment -->
+<rect x="860" y="115" width="180" height="80" class="box new" rx="8" />
+<text x="950" y="137" text-anchor="middle" class="boxTitle">SandboxProvider interface</text>
+<text x="950" y="154" text-anchor="middle" class="boxText">fake/local first</text>
+<text x="950" y="169" text-anchor="middle" class="boxText">Fly / Modal / DO / AWS later</text>
+
+<rect x="1070" y="250" width="180" height="245" class="box" rx="10" />
+<text x="1160" y="275" text-anchor="middle" class="boxTitle">One MicroVM per run</text>
+<text x="1160" y="292" text-anchor="middle" class="boxText">customer/task isolated</text>
+<line x1="1085" y1="306" x2="1235" y2="306" stroke="#cbd5e1" />
+<text x="1160" y="328" text-anchor="middle" class="boxText">source archive copy</text>
+<text x="1160" y="348" text-anchor="middle" class="boxText">repo environment/toolchain</text>
+<text x="1160" y="368" text-anchor="middle" class="boxText">narrow tools only:</text>
+<text x="1160" y="386" text-anchor="middle" class="boxText">read/write/list/exec/stream</text>
+<text x="1160" y="414" text-anchor="middle" class="boxText">tests / lint / build evidence</text>
+<text x="1160" y="442" text-anchor="middle" class="boxText">export patch or artifact bundle</text>
+<text x="1160" y="470" text-anchor="middle" class="boxText">destroy/pause after run</text>
+
+<rect x="860" y="250" width="175" height="100" class="box approval" rx="8" />
+<text x="947" y="274" text-anchor="middle" class="boxTitle">External network policy</text>
+<text x="947" y="291" text-anchor="middle" class="boxText">provider-enforced egress</text>
+<text x="947" y="306" text-anchor="middle" class="boxText">package registries + allowlist</text>
+<text x="947" y="321" text-anchor="middle" class="boxText">not model instructions</text>
+
+<rect x="860" y="410" width="175" height="122" class="box danger" rx="8" />
+<text x="947" y="434" text-anchor="middle" class="boxTitle">NEVER inside workspace</text>
+<text x="947" y="452" text-anchor="middle" class="boxText">model API keys</text>
+<text x="947" y="467" text-anchor="middle" class="boxText">GitHub App private key</text>
+<text x="947" y="482" text-anchor="middle" class="boxText">vault/control-plane access</text>
+<text x="947" y="497" text-anchor="middle" class="boxText">long-lived git credentials</text>
+<text x="947" y="512" text-anchor="middle" class="boxText">other customer data</text>
+
+<rect x="860" y="610" width="390" height="96" class="box external" rx="8" />
+<text x="1055" y="635" text-anchor="middle" class="boxTitle">OpenComputer comparison branch</text>
+<text x="1055" y="653" text-anchor="middle" class="boxText">POC first assesses build versus fork versus reference-only.</text>
+<text x="1055" y="670" text-anchor="middle" class="boxText">Benchmark per-task MicroVMs against organization-VM/rootless-container isolation</text>
+<text x="1055" y="687" text-anchor="middle" class="boxText">for startup latency, cost, security, and operations.</text>
+
+<!-- Flow arrows -->
+<path d="M155 145 C180 145 185 145 212 145" class="flow" />
+<circle cx="174" cy="132" r="9" class="numCircle"/><text x="174" y="136" text-anchor="middle" class="num">1</text>
+<text x="180" y="124" class="small">task</text>
+
+<path d="M385 150 L428 150" class="flow" />
+<circle cx="406" cy="137" r="9" class="numCircle"/><text x="406" y="141" text-anchor="middle" class="num">2</text>
+
+<path d="M520 197 C520 214 520 218 520 232" class="flow" />
+<path d="M385 274 L428 274" class="flow" />
+<path d="M300 313 C300 330 300 333 300 348" class="flow" />
+<path d="M385 392 L428 392" class="flow" />
+<circle cx="405" cy="379" r="9" class="numCircle"/><text x="405" y="383" text-anchor="middle" class="num">3</text>
+
+<path d="M430 265 C270 205 145 290 112 478" class="flowDash" />
+<circle cx="242" cy="259" r="9" class="numCircle"/><text x="242" y="263" text-anchor="middle" class="num">4</text>
+<text x="195" y="245" class="small">model calls only</text>
+
+<path d="M430 520 C260 470 145 420 112 374" class="flow" />
+<circle cx="252" cy="470" r="9" class="numCircle"/><text x="252" y="474" text-anchor="middle" class="num">5</text>
+<text x="220" y="456" class="small">clone using scoped token</text>
+
+<path d="M610 274 C710 274 760 150 858 150" class="flow" />
+<circle cx="724" cy="204" r="9" class="numCircle"/><text x="724" y="208" text-anchor="middle" class="num">6</text>
+<text x="665" y="190" class="small">provision + copy source</text>
+
+<path d="M1040 155 C1095 160 1150 195 1160 248" class="flow" />
+<circle cx="1102" cy="181" r="9" class="numCircle"/><text x="1102" y="185" text-anchor="middle" class="num">7</text>
+
+<path d="M1070 390 C900 390 730 330 612 292" class="flow" />
+<circle cx="836" cy="353" r="9" class="numCircle"/><text x="836" y="357" text-anchor="middle" class="num">8</text>
+<text x="775" y="340" class="small">narrow actions + observations</text>
+
+<path d="M1070 455 C850 510 650 610 388 646" class="flowRed" />
+<circle cx="735" cy="548" r="9" class="numCircle"/><text x="735" y="552" text-anchor="middle" class="num">9</text>
+<text x="675" y="535" class="small">patch export only</text>
+
+<path d="M385 650 L428 650" class="flow" />
+<circle cx="406" cy="637" r="9" class="numCircle"/><text x="406" y="641" text-anchor="middle" class="num">10</text>
+
+<path d="M520 610 C520 520 360 405 157 335" class="flow" />
+<circle cx="405" cy="504" r="9" class="numCircle"/><text x="405" y="508" text-anchor="middle" class="num">11</text>
+<text x="358" y="490" class="small">draft PR after validation</text>
+
+<path d="M300 564 L300 608" class="flowDash" />
+<path d="M520 564 L520 608" class="flowDash" />
+<path d="M460 694 L460 723" class="flowDash" />
+
+<!-- Approval return path -->
+<path d="M155 172 C210 210 360 330 428 382" class="flowDash" />
+<text x="220" y="224" class="small">plan/publish decisions</text>
+
+<!-- Boundary label -->
+<line x1="812" y1="58" x2="812" y2="813" stroke="#b42318" stroke-width="3" stroke-dasharray="10 6" />
+<text x="812" y="825" text-anchor="middle" style="font:700 12px sans-serif;fill:#b42318;">TRUST BOUNDARY: only source archive, narrow commands, output, and patches cross</text>
+</svg>
+
+<h2>Numbered flow</h2>
+<ol>
+  <li>GOD or a customer creates a coding task through the SwiftAI web/API surface.</li>
+  <li>The task is recorded in new coding-run domain tables and queued through the existing taskstore.</li>
+  <li>The existing worker picks up the run and invokes the new coding orchestrator/state machine.</li>
+  <li>The orchestrator, outside the workspace, makes model calls using existing provider/model configuration. Model credentials never enter the workspace.</li>
+  <li>The credential broker uses the GitHub App private key in vaultstore to mint a repository-scoped installation token for trusted control-plane clone/push operations.</li>
+  <li>The orchestrator provisions one isolated workspace through a provider-independent <code>SandboxProvider</code> interface and copies in a source archive.</li>
+  <li>The workspace runs as one MicroVM per task attempt in the recommended custom path.</li>
+  <li>The agent brain sends only narrow actions — read/write/list/exec/stream — and receives observations, test output, and diffs back.</li>
+  <li>The workspace exports a patch or artifact bundle. It does not directly publish with broad credentials.</li>
+  <li>The patch validator checks policy, high-risk paths, secrets, and test evidence.</li>
+  <li>The PR publisher applies the patch to a clean checkout, pushes a bot branch, and opens a draft pull request. Initial releases require approval and never auto-merge.</li>
+</ol>
+
+<h2>What is reused versus new</h2>
+<table class="table">
+  <thead><tr><th>Area</th><th>Reuse from current SwiftAI</th><th>New for coding runs</th></tr></thead>
+  <tbody>
+    <tr><td>HTTP/API</td><td>Controller conventions, sessions, user auth, dashboard shell</td><td>Coding task/run/approval/artifact endpoints and UI</td></tr>
+    <tr><td>Models</td><td>agentstore providers, models, personas, prompts</td><td>Coding orchestrator, run state machine, coding-specific tool policy</td></tr>
+    <tr><td>Async work</td><td>taskstore queue, worker runner, recovery patterns</td><td>Coding-run orchestration job types</td></tr>
+    <tr><td>Secrets/audit</td><td>vaultstore, auditstore, persistence conventions</td><td>GitHub credential broker, run event audit, artifact/cost records</td></tr>
+    <tr><td>Execution</td><td>Go service architecture and tests</td><td>SandboxProvider interface, fake/local provider, cloud provider adapters, workspace tool protocol</td></tr>
+    <tr><td>GitHub</td><td>None found yet</td><td>GitHub App installation, repository ingestion, patch validation, branch/PR publishing</td></tr>
+  </tbody>
+</table>
+
+<h2>OpenComputer comparison branch</h2>
+<p>Before implementation commitment, the POC compares this custom path with OpenComputer-style reuse. OpenComputer's normal model is an organization VM with rootless containers per session; SwiftAI's stricter default remains one MicroVM per customer task until benchmark evidence justifies a different isolation unit.</p>
+</main>
+</body>
+</html>

@@ -114,7 +114,7 @@
       }
 
       setSession(new Session().setAuthToken(token).setEmail(email).setCreatedAt(new Date().toISOString()));
-      redirectTo('/dashboard/home');
+      redirectTo('/user');
     } catch (err) {
       showError(err instanceof Error ? err.message : String(err));
     }

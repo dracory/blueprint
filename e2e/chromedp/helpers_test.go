@@ -2,7 +2,10 @@ package chromedp
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -91,4 +94,52 @@ func waitForPathGone(t *testing.T, ctx context.Context, path string) {
 		time.Sleep(200 * time.Millisecond)
 	}
 	t.Fatalf("expected to leave %q, still on %s", path, location(t, ctx))
+}
+
+// sessionKeys returns the bearer tokens seeded by e2e/browser, keyed by
+// fixture email. The product UI (/user/*, /admin/*) authenticates API calls
+// with a localStorage token rather than the session cookie, so tests inject
+// it directly instead of driving the AuthKnight OAuth flow.
+func sessionKeys(t *testing.T) map[string]string {
+	t.Helper()
+
+	path := filepath.Join("..", "..", "tmp", "e2e-browser-session.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("reading seeded session keys failed: %v", err)
+	}
+
+	var keys map[string]string
+	if err := json.Unmarshal(data, &keys); err != nil {
+		t.Fatalf("parsing seeded session keys failed: %v", err)
+	}
+	return keys
+}
+
+// productSession opens a tab, injects the seeded product-UI session for the
+// given fixture email into localStorage, and returns the tab context.
+func productSession(t *testing.T, email string) context.Context {
+	t.Helper()
+
+	token, ok := sessionKeys(t)[email]
+	if !ok || token == "" {
+		t.Fatalf("no seeded session key for %q", email)
+	}
+
+	ctx := newTab(t)
+	// The product pages need both credentials: the session cookie for the
+	// server-side route middleware and the localStorage bearer token for
+	// the /api/* calls the pages make.
+	err := chromedp.Run(ctx,
+		chromedp.Navigate(baseURL+"/auth/login"),
+		chromedp.WaitReady("body", chromedp.ByQuery),
+		chromedp.Evaluate(fmt.Sprintf(
+			`localStorage.setItem('swiftai.session.v1', JSON.stringify({auth_token: %q, email: %q, createdAt: new Date().toISOString()}));`+
+				`document.cookie = 'authtoken=%s; path=/';`,
+			token, email, token), nil),
+	)
+	if err != nil {
+		t.Fatalf("injecting product session for %s failed: %v", email, err)
+	}
+	return ctx
 }

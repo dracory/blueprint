@@ -1,5 +1,24 @@
 import { getTheme, initTheme, toggleTheme } from '../../../shared/theme.js';
 
+const USER_ITEMS = [
+  { href: '/user', label: 'Home' },
+  { href: '/user/personas', label: 'Personas' },
+  { href: '/user/chats', label: 'Chats' },
+  { href: '/user/prompts', label: 'Prompts' },
+];
+
+const ADMIN_ITEMS = [
+  { href: '/admin/home', label: 'Admin Home' },
+  { href: '/admin/providers', label: 'Providers' },
+  { href: '/admin/models', label: 'Models' },
+  { href: '/admin/mcps', label: 'MCPs' },
+];
+
+function isAdmin() {
+  const bootstrap = window.__SWIFTAI_BOOTSTRAP__;
+  return !!(bootstrap && bootstrap.admin === true);
+}
+
 export class DashboardNavigation extends HTMLElement {
   connectedCallback() {
     if (this._isInitialized) return;
@@ -25,19 +44,20 @@ export class DashboardNavigation extends HTMLElement {
     const path = window.location.pathname;
     const theme = getTheme();
 
-    const items = [
-      { href: '/dashboard/home', label: 'Home' },
-      { href: '/dashboard/personas', label: 'Personas' },
-      { href: '/dashboard/chats', label: 'Chats' },
-      { href: '/dashboard/providers', label: 'Providers' },
-      { href: '/dashboard/models', label: 'Models' },
-      { href: '/dashboard/mcps', label: 'MCPs' },
-      { href: '/dashboard/prompts', label: 'Prompts' },
-    ];
+    const adminArea = path === '/admin' || path.startsWith('/admin/');
+    const items = adminArea ? ADMIN_ITEMS.slice() : USER_ITEMS.slice();
+
+    // Cross-area links: admins reach the user area from admin pages, and the
+    // admin area from user pages only when the server marked them admin.
+    if (adminArea) {
+      items.push({ href: '/user', label: 'User Area' });
+    } else if (isAdmin()) {
+      items.push({ href: '/admin/home', label: 'Admin' });
+    }
 
     const linksHtml = items
       .map((i) => {
-        const isCurrent = path === i.href || (i.href === '/dashboard/chats' && path === '/dashboard/chat');
+        const isCurrent = path === i.href || (i.href === '/user/chats' && path === '/user/chat');
         const style = isCurrent
           ? 'border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.05);'
           : 'border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.03);';
@@ -52,10 +72,12 @@ export class DashboardNavigation extends HTMLElement {
         ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12Z" stroke="currentColor" stroke-width="1.7" /><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>'
         : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M21 13.2A8.2 8.2 0 0 1 10.8 3a6.9 6.9 0 1 0 10.2 10.2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /></svg>';
 
+    const brandHref = adminArea ? '/admin/home' : '/user';
+
     this.innerHTML = `
       <nav class="navbar navbar-expand-lg navbar-dark py-3" aria-label="Primary navigation" style="background: rgba(11, 16, 32, 0.35); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255, 255, 255, 0.06);">
         <div class="container">
-          <a class="navbar-brand fw-semibold" href="/dashboard/home">SwiftAI</a>
+          <a class="navbar-brand fw-semibold" href="${brandHref}">SwiftAI</a>
 
           <button
             class="navbar-toggler"

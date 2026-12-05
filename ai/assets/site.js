@@ -17,6 +17,7 @@
     ['Tasks', 'tasks/index.html'],
     ['Escalations', 'escalations/index.html'],
     ['Memory', 'memory/index.html'],
+    ['Diagrams', 'diagrams/index.html'],
     ['Tools', 'tools/index.html']
   ];
 
@@ -68,7 +69,9 @@
     '.font-size-badge{font-size:.85rem;font-weight:700;font-variant-numeric:tabular-nums;padding:.2rem .5rem;min-width:52px;text-align:center}',
     '.theme-toggle-btn{width:48px;height:38px;border-radius:9999px;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 8px;background-color:' + mix(12) + ';border:1px solid ' + mix(30) + ';color:inherit}',
     '.theme-toggle-btn:hover,.theme-toggle-btn:focus{background-color:' + mix(22) + ';color:inherit}',
-    '.form-check-input:disabled~.form-check-label{opacity:1}' // read-only task checkboxes keep readable labels
+    '.form-check-input:disabled~.form-check-label{opacity:1}', // read-only task checkboxes keep readable labels
+    'body{font-size:1.125rem;line-height:1.7}', // readability: body text was too small on long pages (spikes)
+    '.container p,.container li{max-width:75ch}' // keep long-form lines readable
   ].join('\n');
   document.head.appendChild(css);
 

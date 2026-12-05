@@ -16,7 +16,7 @@
 </dl>
 
 <h2>Conclusion</h2>
-<p><a href="conclusion.html">Read the recommendation</a>: yes, validate it as a separate product vertical, but only through a bounded proof of concept after GOD approval. Build a Go control plane with a provider-independent sandbox boundary, keep the agent brain and credentials outside the MicroVM, export patches instead of trusting in-VM git credentials, and create draft PRs only after verification. Fly.io Sprites is the leading first cloud POC candidate; Modal is the strongest fallback, while DigitalOcean and AWS remain useful comparators from the earlier MicroVM spike.</p>
+<p><a href="conclusion.html">Read the recommendation</a> or <a href="architecture.html">view the current-system integration diagram</a>: yes, validate it as a separate product vertical, but only through a bounded proof of concept after GOD approval. Build a Go control plane with a provider-independent sandbox boundary, keep the agent brain and credentials outside the MicroVM, export patches instead of trusting in-VM git credentials, and create draft PRs only after verification. Fly.io Sprites is the leading first cloud POC candidate; Modal is the strongest fallback, while DigitalOcean and AWS remain useful comparators from the earlier MicroVM spike.</p>
 
 <h2>Resources</h2>
 <ul class="list-group mb-4">
@@ -33,6 +33,9 @@
   <li class="list-group-item"><a href="resources/github_apps.html">GitHub Apps</a><div class="small">Installation tokens, repository scoping, git access, pull-request permissions, and credential traps</div></li>
   <li class="list-group-item"><a href="resources/swiftai_codebase.html">SwiftAI codebase reuse</a><div class="small">Existing agentstore, MCP client, task queue, harness proposal, and missing domain pieces</div></li>
   <li class="list-group-item"><a href="resources/awesome_devins.html">Awesome Devins landscape</a><div class="small">Open-source Devin alternatives, OpenHands architecture, ACI lessons, and stale-list caveats</div></li>
+  <li class="list-group-item"><a href="resources/opencomputer.html">OpenComputer</a><div class="small">Active Apache-2.0 Devin alternative, gateway/host/runner architecture, rootless-container isolation, and build-versus-fork implications</div></li>
+  <li class="list-group-item"><a href="resources/unkernel.html">unkernel</a><div class="small">Real Linux kernel compiled to WebAssembly; high-upside experimental workspace candidate with security, licensing, and maturity caveats</div></li>
+  <li class="list-group-item"><a href="resources/funcstore.html">funcstore</a><div class="small">Internal Go function registry/execution project; useful asset but not a coding workspace or untrusted-code sandbox</div></li>
 </ul>
 
 <h2>Notes</h2>

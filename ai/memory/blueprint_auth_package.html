@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blueprint dracory/auth Architecture</title>
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Blueprint dracory/auth Architecture</h1>
+<p>2026-12-05 — How <code>D:\PROJECTs\dracory.com\blueprint</code> uses the external <code>github.com/dracory/auth</code> package (v0.53.0), and where SwiftAI deliberately differs. Verified by direct file comparison against the SwiftAI tree.</p>
+
+<h2>Migration History</h2>
+<ul>
+  <li>Blueprint v0.55.0 (commit <code>c961784f</code>) replaced ~5k lines of hand-built per-method auth controllers with the <code>dracory/auth</code> multi-method package. Upgrade guide: <code>docs/upgrade_guides/upgrade-v0.54.0-to-v0.55.0.md</code> (removed from tree, recoverable from git history).</li>
+  <li>Blueprint has <strong>no <code>public/</code> directory</strong> — auth pages are embedded in the package.</li>
+</ul>
+
+<h2>How Blueprint Uses It</h2>
+<ul>
+  <li><code>internal/controllers/auth/routes.go</code> builds one package auth instance per enabled method and composes them via <code>authpkg.NewMultiMethodAuth("/auth", methods)</code>, mounted on <code>/auth</code> and <code>/auth/*</code> behind a 30 req/min IP rate limit.</li>
+  <li>Methods come from <code>AUTH_LOGIN_METHODS</code> (comma-separated: <code>password</code>, <code>otp</code>, <code>magiclink</code>, <code>authknight</code>). First entry is primary at <code>/auth/login</code>; others mount at <code>/auth/login-&lt;method&gt;</code>. Callbacks: <code>/auth/magiclink-callback</code>, <code>/auth/authknight-callback</code>.</li>
+  <li><code>internal/authadapters/</code> bridges app stores into the package contract: session store (session ID = auth token), temp keys in memory cache, vault + blind-index-aware user lookup, email via opaque delivery keys enqueued to the generic <code>AuthEmailDeliveryTask</code> (credentials never enter the task queue), post-auth hooks (allowlist → find-or-create → active → session → cookie → redirect; admins → <code>/admin</code>, incomplete registration → <code>/auth/register</code>), remember-me delegation, vault-aware profile/email hooks.</li>
+  <li>Middleware delegates too: <code>AuthMiddleware</code> wraps <code>rtr/middlewares</code> shared auth; <code>remember_me_middleware</code> wraps the package's <code>RememberMeMiddleware</code>.</li>
+  <li>The package serves login, register, registration-completion, password restore/reset, and logout pages itself, inside the app layout via <code>authadapters.NewAuthLayoutFunc</code>.</li>
+</ul>
+
+<h2>SwiftAI Status and Differences</h2>
+<ul>
+  <li>SwiftAI is on Blueprint v0.61.0 and already contains the full migration: <code>internal/controllers/auth/routes.go</code>, <code>internal/authadapters/builder.go</code>, <code>internal/middlewares/auth_middleware.go</code>, <code>internal/layouts/auth_layout.go</code>, and <code>internal/tasks/email_delivery/</code> are file-identical to blueprint.</li>
+  <li>SwiftAI-only additions (v1 API compatibility from T04): <code>internal/authadapters/authknight_verifier.go</code>, <code>internal/authadapters/verified_email_auth.go</code>, <code>internal/controllers/auth/shared/api_auth_cache.go</code>, <code>internal/controllers/auth/shared/api_authorization.go</code>.</li>
+  <li>SwiftAI has a <code>public/</code> tree (ported static frontend). Its <code>public/auth/</code> is <strong>not</strong> vestigial: it holds the v1 product's AuthKnight login/logout pages and <code>auth/shared/auth.js</code>, the localStorage session helper the dashboard imports for <code>getSession</code>/<code>logoutAndRedirectToLogin</code>. It runs parallel to the package auth (which is configured via <code>AUTH_LOGIN_METHODS</code>, unset in the current <code>.env</code>). Do not delete it — it is product code.</li>
+  <li>Route changes to remember: old per-method paths (<code>/auth/otp-login</code>, <code>/auth/forgot-password</code>, …) are gone; canonical paths are <code>/auth/login</code>, <code>/auth/login-&lt;method&gt;</code>, <code>/auth/password-restore</code>.</li>
+</ul>
+</main>
+</body>
+</html>

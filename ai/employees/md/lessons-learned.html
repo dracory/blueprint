@@ -29,7 +29,6 @@
   <li><strong>Status reports must separate company operations, product implementation, technical health, and repository hygiene.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>Before declaring product code missing, inspect branch topology and deployed behavior; main is not necessarily the live product lineage.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>When porting deployed systems, migration signatures, table names, endpoint paths, and payload shapes are compatibility contracts even if internal names are modernized.</strong> <small>(learned 2026-12-03)</small></li>
-  <li><strong>Employee aliases should be short, memorable, and broad enough for the company stage; prefer DEV/REV-style function names and elite full-stack generalists before narrow specialists.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>Infrastructure spikes must end with an adoption verdict, unit economics, hard limits, security traps, poor fits, and a re-evaluation trigger.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>Subagent orchestration must respect employee workload limits, use disjoint file ownership, and centralize task-index transitions in MD.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>Reviewer subagents should be explicitly authorized to write Review Feedback in the task page while MD alone controls moves and index updates.</strong> <small>(learned 2026-12-03)</small></li>
@@ -45,12 +44,24 @@
   <li><strong>For UI restructuring directives, confirm the exact page-to-area mapping with GOD before writing the decision; one clarifying round is cheaper than rework.</strong> <small>(learned 2026-12-05)</small></li>
   <li><strong>Product-specific sandbox selection must re-evaluate generic infrastructure conclusions because SDK support, command streaming, persistence, credential custody, and network policy can outweigh hourly compute cost.</strong> <small>(learned 2026-12-05)</small></li>
   <li><strong>Autonomous coding execution must keep the agent brain, model keys, SCM private keys, vault access, and publishing authority outside the untrusted workspace.</strong> <small>(learned 2026-12-05)</small></li>
+  <li><strong>When a permissively licensed project directly implements a proposed product, the spike must frame build-versus-fork explicitly instead of treating it as just another reference.</strong> <small>(learned 2026-12-05)</small></li>
+  <li><strong>Do not reject an entire runtime category from first principles when a new implementation may have changed the abstraction; verify the exact project's execution, security, license, and operational model.</strong> <small>(learned 2026-12-05)</small></li>
+  <li><strong>The ai-browser sandbox auto-authenticates every request, so curl spot-checks there can never exercise unauthenticated or non-admin paths; verify protection claims via unit tests or the non-auto-login e2e/browser instance.</strong> <small>(learned 2026-12-05)</small></li>
+  <li><strong>A bare GOD instruction like "review" means process the review queue: independently verify the evidence, write Review Feedback on the task page, then move it to completed/ or back to in_progress/ and update ai/tasks/index.html.</strong> <small>(learned 2026-12-05)</small></li>
 </ul>
 </section>
 
 <section id="entries">
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
+<article class="mb-4">
+  <h3>unkernel: Verify the implementation before dismissing the category (2026-12-05)</h3>
+  <p><strong>Do not reject an entire runtime category from first principles when a new implementation may have changed the abstraction; verify the exact project's execution, security, license, and operational model.</strong> I initially treated WASM containers as unsuitable for full coding workspaces because ordinary Linux binaries, shells, compilers, and package managers do not fit the normal WASI model. GOD pointed out unkernel, which is materially different: a real Linux kernel compiled to WASM with an MMU and aarch64 userland emulation. That does not make it production-ready — it is new, unaudited, operationally immature, potentially slow for builds, Go-integration awkward, and GPL-sensitive — but it is a legitimate experimental provider candidate. The durable lesson is to correct the category judgment without overcorrecting into adoption.</p>
+</article>
+<article class="mb-4">
+  <h3>Direct open-source implementations: Force the build-versus-fork branch (2026-12-05)</h3>
+  <p><strong>When a permissively licensed project directly implements a proposed product, the spike must frame build-versus-fork explicitly instead of treating it as just another reference.</strong> OpenComputer is Apache-2.0, actively developed, self-hostable, and close to the proposed Devin-style repository task product. It also conflicts with important SwiftAI constraints: Slack-first operation, Cloudflare/VM infrastructure, rootless-container rather than per-task MicroVM isolation, direct GitHub tokens inside sessions, and bypass permissions by default. The correct response was neither adoption nor dismissal: the decision and escalation were amended so the POC begins with a bounded build-versus-fork assessment.</p>
+</article>
 <article class="mb-4">
   <h3>Landscape lists: Treat curated indexes as leads, not truth (2026-12-05)</h3>
   <p><strong>Cloud and open-source landscape research must date-stamp lifecycle status, GA/maintenance status, region availability, and project currency because offerings and community lists can become stale within weeks.</strong> The Awesome Devins list was useful for finding OpenHands, SWE-agent, Plandex, and AutoCodeRover, but parts of it reflected 2024-era state: OpenDevin had evolved into OpenHands, SWE-agent had moved into maintenance behind mini-swe-agent, Plandex Cloud had wound down, and benchmark/star claims were stale. The durable lesson is to use such lists as discovery indexes and then validate current repository, license, maintenance, and product status before allowing them to affect architecture.</p>

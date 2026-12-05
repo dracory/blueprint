@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>unkernel</title>
+<script src="../../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>unkernel</h1>
+<p>Investigated on 2026-12-05 after GOD asked whether WASM-based Linux execution could be relevant to the autonomous repository task app. Repository: <a href="https://github.com/pithings/unkernel">pithings/unkernel</a>.</p>
+
+<h2>What it is</h2>
+<p>unkernel is not a conventional WASM container runtime. It is a real Linux 7.x kernel compiled to WebAssembly with a real MMU, plus an aarch64 CPU emulator/JIT for user programs. It can boot Alpine or Debian userlands in Node.js or a browser, run unmodified aarch64 Linux binaries, use package managers, persist disks, save/restore machines, expose terminals, mount host files, and communicate with the host through vsock/shared memory/host commands.</p>
+
+<h2>Why it matters</h2>
+<ul>
+  <li>It invalidates the simple claim that “WASM cannot run a full Linux workspace.” unkernel demonstrably aims to do exactly that.</li>
+  <li>The project reports extremely fast startup: kernel init in roughly 70 ms and an Alpine prompt roughly 0.3 seconds after Node launch.</li>
+  <li>It can run real development tools and coding agents; public examples show OpenCode and Claude Code-style agent workflows inside the guest.</li>
+  <li>It is potentially attractive for high-density, fast-start, disposable coding workspaces if the security and performance claims survive independent benchmarking.</li>
+  <li>The SDK is designed for embedding in JavaScript/TypeScript applications, with network off by default in the SDK and policy-based network filtering appearing in release materials.</li>
+</ul>
+
+<h2>Important caveats</h2>
+<h3>Security is not proven</h3>
+<ul>
+  <li>No documented production threat model or independent security audit was found.</li>
+  <li>The outer boundary is the host WebAssembly engine plus the embedding process/browser origin model. That is meaningful isolation, but not automatically equivalent to a Firecracker-style hardware-virtualization boundary.</li>
+  <li>The guest kernel is real Linux code compiled to WASM. WASM constrains memory and host access, but a large C kernel still carries a large bug surface, and host functions/devices can become attack surface.</li>
+  <li>Guest programs can generally become root inside the guest; distro images use passwordless sudo. Treat the guest as fully attacker-controlled.</li>
+  <li>If evaluated server-side, unkernel should itself run inside an outer disposable container/VM with least privilege, resource limits, no sensitive mounts, and controlled egress.</li>
+</ul>
+
+<h3>Performance is uneven</h3>
+<ul>
+  <li>Kernel operations such as syscall/fork paths may be very fast because the kernel itself is compiled to WASM.</li>
+  <li>User programs are still emulated aarch64 code. Short-lived or numerically heavy workloads can remain on the slower interpreter, and floating point/SIMD paths have documented limitations.</li>
+  <li>Package installation, dependency compilation, large test suites, browsers, and builds — exactly the workloads coding agents trigger — must be benchmarked before drawing cost conclusions.</li>
+  <li>The primary userland is aarch64. x86-64 binaries may require box64/qemu-user compatibility layers with additional friction or overhead.</li>
+</ul>
+
+<h3>Operational maturity is low</h3>
+<ul>
+  <li>The project is extremely new: created in November 2026 and less than one month old when checked.</li>
+  <li>It requires Node 24+ or very recent browser versions with JSPI support.</li>
+  <li>Documented limits include no IPv6, limited UDP behavior, no general inbound network connections, no ptrace, no seccomp, and kernel wasm traps ending the session.</li>
+  <li>SwiftAI is Go-first. unkernel would require a Node.js sidecar/executor or browser-based execution path rather than direct in-process integration.</li>
+</ul>
+
+<h3>Licensing needs review before commercial embedding</h3>
+<ul>
+  <li>The SDK/page are MIT-licensed, but the kernel-side artifacts are GPL-2.0 and the distributed npm package is documented as carrying both MIT and GPL-2.0 components.</li>
+  <li>Server-side internal use, browser distribution, and bundled redistribution may have different obligations. Do not make a commercial licensing decision without explicit review.</li>
+</ul>
+
+<h2>Fit for the autonomous repository task app</h2>
+<table class="table">
+  <thead><tr><th>Use case</th><th>Fit</th><th>Assessment</th></tr></thead>
+  <tbody>
+    <tr><td>Primary customer-facing execution sandbox</td><td>Not yet</td><td>Too new, unproven security boundary, licensing review required, Node integration mismatch, unknown heavy-build performance.</td></tr>
+    <tr><td>Local development POC provider</td><td>Potential</td><td>Worth a timeboxed experiment after the basic Docker path because startup/density could be excellent.</td></tr>
+    <tr><td>High-density inner workspace inside a stronger outer sandbox</td><td>Interesting future direction</td><td>Could combine MicroVM/container outer isolation with fast disposable unkernel guests inside, if security and performance validate.</td></tr>
+    <tr><td>Browser-based execution</td><td>Interesting but not v1</td><td>Attractive for user-owned/local execution, but customer source custody, asynchronous operation, credentialing, and audit become complicated.</td></tr>
+    <tr><td>WASM plugin/tool sandbox</td><td>Good future fit</td><td>Better suited to narrow tools than whole-repo builds, but unkernel is much more capable than a simple WASM function runtime.</td></tr>
+  </tbody>
+</table>
+
+<h2>Recommended treatment in the POC</h2>
+<p>Do not replace the local Docker baseline with unkernel. Instead, add a small optional experimental branch after the fake provider and Docker provider work:</p>
+<ol>
+  <li>Boot Alpine or Debian through the Node SDK with network disabled by default.</li>
+  <li>Copy or mount a disposable repository archive into the guest using the safest available host-file mechanism.</li>
+  <li>Run representative commands: shell edits, Python tests, npm install/test, Go test if available, patch generation.</li>
+  <li>Measure boot time, command latency, memory use, disk overhead, CPU use, package-install time, test/build time, output streaming, cancellation, and patch export fidelity.</li>
+  <li>Run the unkernel host process inside an outer disposable container/VM even during experiments; no real customer repositories or secrets.</li>
+  <li>Document license obligations before any redistribution or customer-facing use.</li>
+</ol>
+
+<h2>Impact on the spike recommendation</h2>
+<p>unkernel does not overturn the recommendation to use local Docker for the first real provider and benchmark MicroVMs for customer-facing isolation. It does deserve a timeboxed experimental provider probe because its startup/density characteristics could be strategically important. Treat it as a high-risk, high-upside research branch, not as the base execution architecture.</p>
+
+<h2>Sources</h2>
+<ul>
+  <li><a href="https://github.com/pithings/unkernel">unkernel repository</a></li>
+  <li><a href="https://unkernel.dev/">unkernel browser demo</a></li>
+  <li><a href="https://docs.unkernel.dev/">unkernel documentation</a></li>
+  <li><a href="https://docs.unkernel.dev/raw/sdk.md">JavaScript SDK</a></li>
+  <li><a href="https://unkernel.dev/licenses.md">License and third-party components</a></li>
+  <li><a href="https://dev.to/ishank-dev/unkernel-hands-on-a-real-linux-kernel-in-webassembly-as-a-throwaway-machine-for-coding-agents-3ai">Coding-agent hands-on report</a></li>
+</ul>
+</main>
+</body>
+</html>

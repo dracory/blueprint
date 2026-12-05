@@ -12,7 +12,7 @@
 <p><span class="badge text-bg-success">Complete</span> 2026-12-05</p>
 
 <h2>TL;DR</h2>
-<p><strong>Yes, SwiftAI should validate a separate Devin/Jules-style autonomous repository task app, but only as a bounded proof of concept after GOD approval.</strong> The safest MVP is not “run an agent inside a VM with keys.” It is a Go control plane where the agent brain, model credentials, GitHub App private key, and audit log stay outside the MicroVM; the MicroVM receives only source files and controlled network access; the control plane exports and validates a patch, then creates a draft pull request through a GitHub App. <strong>Use Fly.io Sprites as the first cloud POC candidate, with Modal as the strongest fallback and DigitalOcean/AWS retained behind a provider-independent interface.</strong> Do not self-host MicroVM orchestration for the MVP.</p>
+<p><strong>Yes, SwiftAI should validate a separate Devin/Jules-style autonomous repository task app, but only as a bounded proof of concept after GOD approval.</strong> The safest MVP is not “run an agent inside a VM with keys.” It is a Go control plane where the agent brain, model credentials, GitHub App private key, and audit log stay outside the MicroVM; the MicroVM receives only source files and controlled network access; the control plane exports and validates a patch, then creates a draft pull request through a GitHub App. <strong>The POC must now begin with an explicit build-versus-fork assessment of OpenComputer</strong>, because it is an active Apache-2.0 implementation of much of this product shape. If custom execution isolation proceeds, <strong>use Fly.io Sprites as the first cloud POC candidate, with Modal as the strongest fallback and DigitalOcean/AWS retained behind a provider-independent interface.</strong> Do not self-host MicroVM orchestration for the MVP.</p>
 
 <h2>Decision question</h2>
 <p>Should SwiftAI build a separate Devin/Jules-style app where customers connect repositories, assign coding tasks, execute them in isolated MicroVM workspaces, and receive pull requests — and if so, what architecture and sandbox provider should the first proof of concept use?</p>
@@ -27,6 +27,7 @@
   <li>The core objects are installation, repository, environment, task/run, plan, event/transcript, sandbox, artifact/patch, approval, and pull request.</li>
   <li>The visible product is the control loop: assign, plan, approve, execute, observe, intervene, verify, publish, review.</li>
   <li>SwiftAI already has reusable pieces — agentstore, MCP client, taskstore, vault/audit stores, and multi-provider LLM access — but lacks the coding-run domain model, GitHub integration, sandbox abstraction, artifact pipeline, and credential broker.</li>
+  <li>The internal <a href="resources/funcstore.html">funcstore</a> project is a useful Go-native function registry with versioning and pluggable runtimes, but it is not a sandbox and does not fit the long-lived shell/git/toolchain workspace shape. It may later complement the product as a trusted helper/tool registry if execution is separated into isolated workers.</li>
 </ul>
 
 <h3>2. The trusted brain must stay outside the untrusted workspace</h3>
@@ -40,9 +41,10 @@
 </ol>
 <p>This avoids placing model keys, vault keys, the GitHub App private key, or long-lived customer credentials inside the MicroVM. Running the whole agent inside the VM is simpler but is the wrong production trust boundary.</p>
 
-<h3>3. MicroVMs are necessary but not sufficient</h3>
+<h3>3. Strong isolation is necessary but not sufficient — and the isolation unit needs benchmarking</h3>
 <ul>
-  <li>MicroVM isolation contains kernel/process damage better than ordinary containers, but it does not stop malicious patches, prompt injection, dependency attacks, workflow-file abuse, data exfiltration through allowed domains, or cost runaway.</li>
+  <li>MicroVM isolation contains kernel/process damage better than ordinary containers and remains the default candidate for customer-facing per-task isolation, but it does not stop malicious patches, prompt injection, dependency attacks, workflow-file abuse, data exfiltration through allowed domains, or cost runaway.</li>
+  <li>OpenComputer demonstrates a cheaper/faster organization-VM plus rootless-container model, but acknowledges that a kernel or Podman escape can affect every session on that computer. Treat this as a benchmarked architectural branch, not as a reason to weaken isolation by default.</li>
   <li>GitHub Copilot's mitigations are a useful baseline: constrained push authority, human review before merge, restricted GitHub Actions execution, egress firewalling, hidden-text filtering, auditable commits, session logs, dependency scanning, secret scanning, and secondary review.</li>
   <li>Network policy must be enforced outside the VM. Model instructions are not a security boundary.</li>
   <li>PR-created workflow changes and dependency files deserve high-risk flags and explicit human approval before CI or publish.</li>
@@ -58,14 +60,33 @@
   <li>Therefore the POC should borrow open-source interaction patterns, potentially evaluate OpenHands as a future agent backend, but continue building SwiftAI's governed asynchronous repository-task control plane rather than adopting an open-source agent wholesale.</li>
 </ul>
 
-<h3>5. Environment snapshots are the productivity lever</h3>
+<h3>5. OpenComputer is close enough to require an explicit build-versus-fork assessment</h3>
+<ul>
+  <li>OpenComputer is an active Apache-2.0, self-hostable Devin alternative with the exact broad workflow: connect repositories, assign work through Slack/web/API surfaces, run coding-agent sessions on dedicated computers, steer them live, and produce pull requests.</li>
+  <li>Its architecture usefully separates gateway, host agent, and runner; keeps model credentials in a model proxy; uses outbound-only host connectivity; has scoped secret entry/redaction; and provides a sophisticated live steering/approval UX.</li>
+  <li>It challenges the per-task MicroVM assumption: OpenComputer normally uses one organization VM with one rootless Podman container per session because per-session sandboxes were slow and cost-scaled linearly. Heavy build offload to AWS Lambda MicroVMs exists only as a draft, untested path.</li>
+  <li>That model is weaker than one MicroVM per customer task because containers share the host kernel, but it may be much faster and cheaper when scoped to one organization VM. The cloud benchmark should measure this trade-off rather than assume it away.</li>
+  <li>OpenComputer also conflicts with SwiftAI's stricter credential boundary because direct short-lived <code>GH_TOKEN</code>/<code>GITHUB_TOKEN</code> values are available inside sessions, and its default permission mode is bypass/yolo rather than mandatory plan approval.</li>
+  <li>Wholesale adoption is unproven because the stack is Slack-first and operationally different from SwiftAI's Go/SQLite direction, but the project is too close and too permissively licensed to ignore. The POC must assess custom-build versus fork/reuse versus reference-only before implementation commitment.</li>
+</ul>
+
+<h3>6. unkernel is a high-upside experimental branch, not the baseline</h3>
+<ul>
+  <li>GOD's WASM question exposed an important correction: unkernel is not a conventional WASM container. It is a real Linux kernel compiled to WebAssembly with a real MMU, capable of booting Alpine/Debian aarch64 userlands and running ordinary Linux development tools.</li>
+  <li>This makes it strategically interesting for fast-start, high-density disposable coding workspaces, with public examples of coding agents running inside it.</li>
+  <li>It is not yet an acceptable primary customer-facing sandbox: the project is only weeks old, no production threat model or independent security audit was found, heavy user-space build performance is uncertain, aarch64 compatibility can bite, Node 24+/JSPI integration does not match SwiftAI's Go-first stack, and GPL-licensed kernel artifacts require licensing review before commercial embedding or redistribution.</li>
+  <li>The correct treatment is a timeboxed experimental provider probe after the fake and local Docker providers: benchmark boot, command streaming, package installation, tests/builds, memory/CPU use, cancellation, patch export, and network-policy enforcement using only disposable repositories.</li>
+  <li>Even during experiments, run the unkernel host process inside an outer disposable container/VM with no secrets. Do not confuse WASM confinement with a proven multi-tenant security boundary.</li>
+</ul>
+
+<h3>7. Environment snapshots are the productivity lever</h3>
 <ul>
   <li>Devin and Jules both treat environment setup as a first-class product surface. If dependencies are not installed and tests cannot run, the agent cannot verify its work.</li>
   <li>The MVP should support a per-repository setup script plus validation output, then cache either a provider snapshot or a prepared base image.</li>
   <li><code>AGENTS.md</code>, README files, and repository instructions improve performance but are untrusted input. They must be clearly separated from system instructions.</li>
 </ul>
 
-<h3>6. Fly.io Sprites is currently the best first cloud POC candidate</h3>
+<h3>8. Fly.io Sprites is currently the best first cloud POC candidate</h3>
 <p>The earlier MicroVM spike preferred DigitalOcean over AWS for a future generic sandbox POC. This product-specific spike adds agent-oriented providers and changes the ordering for the first experiment:</p>
 <ul>
   <li><strong>Fly.io Sprites</strong> is designed for AI coding agents, uses Firecracker microVMs, has persistence/checkpoints, external network policy, actual-use billing, and an official Go SDK. Its open questions are GA/SLA status, regions, quotas, and long-running command behavior.</li>
@@ -108,6 +129,7 @@
 <p>Infrastructure cost is therefore unlikely to be the main blocker at MVP scale. Model tokens, failed attempts, retries, storage, support, and customer acquisition will dominate. The provider decision should optimize safety, Go integration, workflow fit, and reliability before raw hourly price.</p>
 
 <h2>Target MVP architecture</h2>
+<p><a href="architecture.html">View the current-system integration diagram</a> showing how existing SwiftAI components, new coding-run components, GitHub, model providers, and the untrusted workspace fit together.</p>
 <h3>Control plane</h3>
 <ul>
   <li>Go modular monolith, consistent with current SwiftAI architecture; no microservices initially.</li>
@@ -186,7 +208,7 @@
 <h2>Recommendation</h2>
 <p><strong>Approve a two-stage proof of concept.</strong></p>
 <ol>
-  <li><strong>No-spend architecture slice first:</strong> amend the stale agent-harness proposal, define the coding-run schema/state machine, implement a fake/local sandbox provider against tests, and prototype clone-to-archive/patch-export/PR creation against a disposable test repository.</li>
+  <li><strong>No-spend assessment and architecture slice first:</strong> perform a focused OpenComputer build-versus-fork assessment; amend the stale agent-harness proposal; define the coding-run schema/state machine; implement a fake provider and then a local Docker provider against tests; optionally run a tightly bounded unkernel provider probe; and prototype clone-to-archive/patch-export/PR creation against a disposable test repository if the custom-control-plane path remains preferred.</li>
   <li><strong>Cloud sandbox spike second, only after GOD approval:</strong> benchmark Fly.io Sprites first and Modal second behind the same <code>SandboxProvider</code> interface. Measure startup, command streaming, large test output, checkpoint/resume, network-policy enforcement, export fidelity, cost per completed run, and operational failure modes. Keep DigitalOcean as a cost comparator if a custom in-VM worker service is worth testing.</li>
 </ol>
 <p><strong>Do not self-host MicroVM orchestration now. Do not implement the agent as a trusted process inside the execution MicroVM. Do not launch customer-facing autonomous PR creation without plan/publish approval, egress controls, audit trails, and high-risk file gates.</strong></p>
@@ -219,6 +241,9 @@
   <li><a href="resources/github_apps.html">GitHub Apps</a></li>
   <li><a href="resources/swiftai_codebase.html">SwiftAI codebase reuse</a></li>
   <li><a href="resources/awesome_devins.html">Awesome Devins landscape</a></li>
+  <li><a href="resources/opencomputer.html">OpenComputer</a></li>
+  <li><a href="resources/unkernel.html">unkernel</a></li>
+  <li><a href="resources/funcstore.html">funcstore</a></li>
 </ul>
 </main>
 </body>

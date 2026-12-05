@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task: T20 Adopt dracory/auth Headless with Bearer Tokens</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Task: T20 Adopt dracory/auth Headless with Bearer Tokens</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_05_t20_headless_dracory_auth</dd>
+  <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">DEV</dd>
+  <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">High</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-warning">Pending</span></dd>
+  <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-05</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-19</dd>
+</dl>
+
+<h2>Description</h2>
+<p>Per <a href="../../decisions/2026_12_05_static_frontend_api_decoupling.html">decision 2026_12_05_static_frontend_api_decoupling</a>, adopt <code>github.com/dracory/auth</code> (already v0.53.0 in go.mod) in headless mode: use its post-auth pipeline, user find-or-create, vault/blind-index lookup, rate limits, and AuthKnight callback handling — but issue and validate the v1 Bearer token contract instead of cookie sessions, and serve none of the package's built-in pages. Background: <a href="../../memory/blueprint_auth_package.html">memory: Blueprint dracory/auth Architecture</a>.</p>
+
+<h2>Requirements</h2>
+<ol>
+  <li>Wire the package auth instances headlessly: <code>UseCookies=false</code>, Bearer-token issuance via <code>FuncUserStoreAuthToken</code>/<code>FuncUserFindByAuthToken</code> hooks mapped onto the existing v1 token store/validation (<code>internal/controllers/api/auth/shared</code>, <code>internal/middlewares/api_auth_middleware.go</code>).</li>
+  <li>Mount only the needed method handlers: the AuthKnight callback route (token exchange → post-auth pipeline → return token JSON compatible with the existing <code>/api/auth/login</code> contract) and, if feasible without scope creep, OTP/magiclink ajax endpoints behind the same token contract. No package page handlers in production paths.</li>
+  <li>Preserve the v1 login UX: <code>public/auth/authknight/*</code> pages and <code>auth.js</code> localStorage session flow keep working unchanged; the callback may return JSON for the static page to consume.</li>
+  <li>Keep the existing Blueprint session-cookie auth (<code>/auth/*</code> package mux) working as-is for scaffold/admin flows — headless adoption must not break it. Document how the two coexist.</li>
+  <li>Rate limiting, email-allowlist, registration-completion, and vault/blind-index behavior from the package post-auth hooks must be preserved or consciously adapted; document any deviations.</li>
+  <li>Do NOT change the 41-endpoint <code>/api/*</code> contract or token format visible to clients.</li>
+</ol>
+
+<h2>Acceptance Criteria</h2>
+<ul class="list-unstyled">
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">AuthKnight login end-to-end works in the ai-browser sandbox: static login page → callback → Bearer token stored → authenticated <code>/api/*</code> call succeeds.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">No package-built auth pages are reachable; <code>/auth/*</code> behavior for scaffold flows is unchanged or documented.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Token issuance/validation path demonstrably goes through the dracory/auth post-auth pipeline (evidence: code path + test or sandbox log).</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>go build ./...</code> and <code>go test ./...</code> pass; existing auth tests updated, not deleted.</label></li>
+</ul>
+
+<h2>Dependencies</h2>
+<ul>
+  <li><a href="../../decisions/2026_12_05_static_frontend_api_decoupling.html">Decision: Decouple Static Frontend from Go API Backend</a></li>
+  <li>T04 API auth reconciliation (v1-compatible login/logout, <code>verified_email_auth</code>, <code>authknight_verifier</code>)</li>
+  <li><a href="../pending/2026_12_05_t19_api_portable_static_hosting.html">T19</a> (CORS) is complementary; not a hard blocker.</li>
+</ul>
+
+<h2>Notes</h2>
+<p>This is the risky task of the pair — the package's post-auth pipeline is session-oriented, so the Bearer-token mapping needs care (token lifetime, revocation on logout, session-store vs token-store semantics). If full adoption proves disproportionate, an acceptable fallback is adopting only the AuthKnight callback + user pipeline pieces and documenting what remains custom. Escalate to MD before descope.</p>
+
+<h2>Evidence</h2>
+<p>Filled in by the assignee before moving to review.</p>
+
+<h2>Review Feedback</h2>
+<p>Filled in by the reviewer.</p>
+</main>
+</body>
+</html>

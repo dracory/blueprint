@@ -1,6 +1,6 @@
-import '/dashboard/shared/components/dashboard-layout.js';
-import { apiPost } from '/dashboard/shared/api.js';
-import { createApiErrorHandlers } from '/dashboard/shared/alerts.js';
+import '/product/shared/components/dashboard-layout.js';
+import { apiPost } from '/product/shared/api.js';
+import { createApiErrorHandlers } from '/product/shared/alerts.js';
 
 function copyIconSvg() {
 return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 8V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -472,7 +472,7 @@ return '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
       return;
     }
 
-    window.location.replace('/dashboard/chat?id=' + encodeURIComponent(newChatId));
+    window.location.replace('/user/chat?id=' + encodeURIComponent(newChatId));
   });
 
   btnRefresh.addEventListener('click', function () {

@@ -31,7 +31,10 @@ const e2ePassword = "password123"
 
 // seedFixtures creates the standard admin + regular user (and an optional
 // extra user) and returns the emails that must be on the auth allowlist.
-func seedFixtures(app app.AppInterface, withUser string, isAdmin bool) ([]string, error) {
+// It also returns each fixture's session key: the product UI
+// authenticates with a localStorage bearer token rather than the session
+// cookie, so tests need the raw keys to drive /user/* and /admin/* pages.
+func seedFixtures(app app.AppInterface, withUser string, isAdmin bool) (map[string]string, []string, error) {
 	fixtures := []struct {
 		email   string
 		id      string
@@ -49,34 +52,37 @@ func seedFixtures(app app.AppInterface, withUser string, isAdmin bool) ([]string
 	}
 
 	emails := []string{}
+	sessionKeys := map[string]string{}
 	for _, f := range fixtures {
-		if err := seedUserAndSession(app, f.email, f.id, f.isAdmin); err != nil {
-			return nil, err
+		key, err := seedUserAndSession(app, f.email, f.id, f.isAdmin)
+		if err != nil {
+			return nil, nil, err
 		}
 		emails = append(emails, f.email)
+		sessionKeys[f.email] = key
 	}
-	return emails, nil
+	return sessionKeys, emails, nil
 }
 
-func seedUserAndSession(app app.AppInterface, email string, userID string, isAdmin bool) error {
+func seedUserAndSession(app app.AppInterface, email string, userID string, isAdmin bool) (string, error) {
 	ctx := context.Background()
 
 	if app.IsDisabledUserStore() {
-		return fmt.Errorf("user store is not initialized")
+		return "", fmt.Errorf("user store is not initialized")
 	}
 	if app.IsDisabledSessionStore() {
-		return fmt.Errorf("session store is not initialized")
+		return "", fmt.Errorf("session store is not initialized")
 	}
 
 	user, err := findUserByEmail(ctx, app, email)
 	if err != nil {
-		return fmt.Errorf("failed to find user: %w", err)
+		return "", fmt.Errorf("failed to find user: %w", err)
 	}
 
 	if user == nil {
 		user, err = createUser(ctx, app, email, userID, isAdmin)
 		if err != nil {
-			return fmt.Errorf("failed to create user: %w", err)
+			return "", fmt.Errorf("failed to create user: %w", err)
 		}
 		cfmt.Successln("Created new user:", email)
 	} else {
@@ -85,13 +91,13 @@ func seedUserAndSession(app app.AppInterface, email string, userID string, isAdm
 
 	if app.IsEnabledSubscriptionStore() {
 		if err := seedSubscription(ctx, app, user.GetID()); err != nil {
-			return fmt.Errorf("failed to seed subscription: %w", err)
+			return "", fmt.Errorf("failed to seed subscription: %w", err)
 		}
 	}
 
 	session, err := findOrCreateSession(ctx, app, user)
 	if err != nil {
-		return fmt.Errorf("failed to ensure session: %w", err)
+		return "", fmt.Errorf("failed to ensure session: %w", err)
 	}
 
 	roleNames := []string{}
@@ -120,7 +126,7 @@ func seedUserAndSession(app app.AppInterface, email string, userID string, isAdm
 	cfmt.Infoln("Dashboard:  ", appURL+links.USER_HOME)
 	cfmt.Infoln("==================================================")
 
-	return nil
+	return session.GetKey(), nil
 }
 
 func findUserByEmail(ctx context.Context, app app.AppInterface, email string) (userstore.UserInterface, error) {
