@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task: T14 Harden Catalog and MCP Authorization</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Task: T14 Harden Catalog and MCP Authorization</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_04_t14_harden_catalog_mcp_authorization</dd>
+  <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">DEV</dd>
+  <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">Critical</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Completed</span></dd>
+  <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-04</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-07</dd>
+</dl>
+
+<h2>Description</h2>
+<p>Implement GOD's release authorization model: providers and models are administrator responsibilities; MCP server management is administrator-only; prompts and personas are user-owned, with administrator-managed global prompts/personas visible to all users but not editable by ordinary users.</p>
+
+<h2>Requirements</h2>
+<ol>
+  <li>Providers and models: keep list/read availability needed by authenticated product workflows, but restrict create/update/delete/soft-delete mutation to administrators or superusers.</li>
+  <li>MCP servers: restrict create/update/delete/soft-delete management to administrators or superusers. Direct list/read/tool-use behavior may remain authenticated only where needed for product operation, because server configuration is now admin-controlled.</li>
+  <li>Prompts and personas: add an additive ownership/global visibility model. Ordinary users can create and manage their own records; administrators can create and manage global records; global records are visible/usable by all users but not editable or deletable by ordinary users.</li>
+  <li>Existing v1/shared prompts and personas must remain available after migration. Classify them as global unless evidence shows a better deployed-data mapping; document the migration choice.</li>
+  <li>Preserve endpoint paths and existing request field names. Add response fields such as <code>owner_id</code>/<code>is_global</code> only additively where needed by the frontend.</li>
+  <li>Enforce the same visibility rules in completion/regeneration: a user must not select another user's private persona or prompt; global or own records are allowed.</li>
+  <li>Update the static dashboard so ordinary users cannot edit/delete global records and administrator users can manage global/shared resources clearly. Do not break the current localStorage/session contract.</li>
+  <li>Keep migration signatures and table names for existing deployed migrations unchanged; add only new additive migration signatures.</li>
+</ol>
+
+<h2>Acceptance Criteria</h2>
+<ul class="list-unstyled">
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Cross-user API tests prove users cannot read private prompts/personas belonging to other users through list/find, cannot mutate them, and cannot use them in completion/regeneration.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">API tests prove ordinary users cannot mutate providers, models, or MCP server configuration while administrators can.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">API tests prove users can see and use global prompts/personas but cannot update or delete them; administrator global management works.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Migration tests prove existing shared prompt/persona rows remain visible as global after migration and repeat migration is idempotent.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Browser evidence shows the dashboard remains usable for an ordinary user and does not offer ineffective edit/delete controls for global records.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Relevant package tests pass, including agentstore, catalog API, MCP API, chat completion, routes, and public regression tests.</label></li>
+</ul>
+
+<h2>Dependencies</h2>
+<ul>
+  <li>Arises from GOD direction during <a href="../in_progress/2026_12_03_t12_verify_harden_port.html">T12 Verify and Harden Port</a>.</li>
+  <li>Builds on completed T05, T06, T07, T09, T10, and T11.</li>
+</ul>
+
+<h2>Notes</h2>
+<p>This intentionally departs from v1 shared-catalog behavior by GOD direction. Do not weaken chat/message ownership. Coordinate schema/API changes carefully because completion depends on personas and prompts.</p>
+
+<h2>Evidence</h2>
+<ul>
+  <li>Implemented additive migration <code>2026_12_04_0001_swiftai_prompt_persona_visibility_migrate</code> for <code>snv_swiftai_prompt</code> and <code>snv_swiftai_persona</code>. It adds <code>owner_id</code>/<code>is_global</code>, classifies existing NULL/empty rows as global, leaves explicit private rows unchanged, and is idempotent. Registered in <code>database/migrations/migrate.go</code>.</li>
+  <li>Provider/model create, update, and soft-delete now require administrator or superuser. MCP create/update/soft-delete require administrator or superuser; list/tool use remains authenticated for product operation.</li>
+  <li>Prompts/personas now persist owner/global metadata. Create assigns the authenticated owner; ordinary users cannot create global rows; list/count/find visibility is own-plus-global; private cross-user rows return not found; global rows return <code>can_update:false</code>/<code>can_delete:false</code> for ordinary users and are mutable by administrators.</li>
+  <li>Completion/regeneration context resolution rejects cross-user private personas and prompts while allowing own or global records. Chat persona assignment uses the same visibility guard.</li>
+  <li>Dashboard prompts/personas pages now map <code>owner_id</code>, <code>is_global</code>, <code>can_update</code>, and <code>can_delete</code>; global rows display a Global badge; edit/delete buttons render only when permitted.</li>
+  <li>Browser evidence from the disposable AI-browser sandbox as an ordinary non-admin session: <code>/dashboard/prompts</code> displayed "Evidence prompt Global" with only the Versions action and no Edit/Delete buttons; <code>/dashboard/personas</code> displayed "Evidence persona Global" with no action buttons. The pages remained usable and rendered without script failure.</li>
+  <li>Key regression tests added: <code>TestSwiftaiPromptPersonaVisibilityMigrate_ClassifiesExistingRowsGlobalAndIsIdempotent</code>, <code>TestOwnedGlobalVisibilityQueries</code>, <code>TestPromptOwnershipVisibilityAndMutationGuards</code>, <code>TestPersonaOwnershipVisibilityAndMutationGuards</code>, <code>TestProviderMutationsRequireAdministrator</code>, <code>TestModelMutationsRequireAdministrator</code>, <code>TestMcpCreateAndUpdateRequireAdmin</code>, <code>TestCompleteRejectsPrivatePersonaOwnedByAnotherUser</code>, <code>TestCompleteAllowsGlobalPersonaAndRejectsPrivatePrompt</code>, and <code>TestCatalogDashboardsHonorMutationPermissions</code>.</li>
+</ul>
+<p>Validation command:</p>
+<pre><code>go test -count=1 ./pkg/agentstore ./internal/controllers/api/persona ./internal/controllers/api/prompt ./internal/controllers/api/provider ./internal/controllers/api/model ./internal/controllers/api/mcp ./internal/controllers/api/chat ./internal/services/chatcompletion ./internal/routes ./public ./database/migrations</code></pre>
+<p>Result: all listed packages passed. A broader <code>go test -count=1 ./internal/controllers/api/...</code> also passed.</p>
+
+<h3>Remediation update after REV feedback</h3>
+<ul>
+  <li>Soft-deleted personas, prompts, models, and providers are now rejected in the shared completion context before LLM/MCP execution, using the existing safe not-found public errors. Regeneration inherits the protection because it uses the same completion pipeline.</li>
+  <li>Chat create/update persona assignment now rejects soft-deleted personas, including global personas.</li>
+  <li>Permanent adversarial coverage added in <code>internal/services/chatcompletion/softdelete_adversarial_test.go</code> for private/global persona and prompt cases plus model/provider cases across completion and regeneration; tests assert the LLM is never invoked and failed regeneration does not delete the original assistant message. <code>internal/controllers/api/chat/chat_softdelete_assignment_test.go</code> covers private/global soft-deleted persona assignment on create and update.</li>
+  <li>Focused remediation tests passed: <code>go test -count=1 ./internal/services/chatcompletion -run 'Test(Complete|Regenerate)RejectsSoftDeletedCatalogRecordsBeforeLLM' -v</code> and <code>go test -count=1 ./internal/controllers/api/chat -run TestChatCreateAndUpdateRejectSoftDeletedPersona -v</code>.</li>
+  <li>Full relevant T14 test set re-run and passed: <code>go test -count=1 ./pkg/agentstore ./internal/controllers/api/persona ./internal/controllers/api/prompt ./internal/controllers/api/provider ./internal/controllers/api/model ./internal/controllers/api/mcp ./internal/controllers/api/chat ./internal/services/chatcompletion ./internal/routes ./public ./database/migrations</code>.</li>
+</ul>
+
+<h2>Review Feedback</h2>
+<p><strong>Verdict: FAIL</strong> — REV, 2026-12-04. The main authorization model is largely implemented and the committed tests pass, but one release-blocking authorization invariant is still false: soft-deleted catalog records remain usable.</p>
+
+<h3>Blockers</h3>
+<ol>
+  <li><strong>Soft-deleted prompts/personas can still be used for completion and regeneration, and soft-deleted personas can still be assigned to chats.</strong> <code>internal/services/chatcompletion/context.go:40-56</code> checks only owner/global visibility for persona and prompt; it never rejects their soft-deleted state. The model/provider chain at <code>context.go:66-84</code> has the same missing active-record check. Regeneration reaches the same pipeline through <code>internal/services/chatcompletion/regenerate.go:63-70</code>. Independently, chat create/update call <code>findUsablePersona</code> (<code>internal/controllers/api/chat/chat_create_controller.go:51-59</code>, <code>chat_update_controller.go:70-79</code>), and that helper at <code>internal/controllers/api/chat/helpers.go:72-79</code> checks ownership/global visibility but not <code>soft_deleted_at</code>. I verified this dynamically with a temporary throwaway test (removed afterwards): after <code>PersonaSoftDeleteByID</code>, <code>Complete</code> still succeeded; after <code>PromptSoftDeleteByID</code>, <code>Complete</code> also still succeeded. This makes delete ineffective for existing or newly assigned chats and violates the explicit requirement that soft-deleted records cannot be abused. Completion/regeneration and chat assignment must reject soft-deleted persona/prompt/model/provider records, with regression tests.</li>
+</ol>
+
+<h3>Independent verification that passed</h3>
+<ul>
+  <li>Provider/model create, update, and soft-delete are gated by <code>authz.RequireAdministrator</code>; MCP create/update/soft-delete use an equivalent administrator/superuser guard. Administrator and superuser detection is correct in principle (<code>internal/controllers/api/authz/authz.go:27-47</code>, <code>internal/controllers/api/mcp/helpers.go:53-68</code>). List/read/tool-use remain authenticated as allowed by GOD policy.</li>
+  <li>Prompt/persona owner/global visibility is consistently applied to the examined list/count/find and mutation paths. Private cross-user rows are indistinguishable from missing rows, while global rows are visible but not mutable by ordinary users. Create payloads cannot forge <code>owner_id</code>, and ordinary users cannot forge <code>is_global</code>; response additions are additive.</li>
+  <li>Persona list/count visibility uses the same query for items and totals, so filters, IDs, pagination, and include-soft-deleted do not cross the owner/global boundary (<code>pkg/agentstore/store_agent_methods.go:12-45,163-205</code>). Prompt visible listing and lookup apply the same boundary (<code>pkg/agentstore/store_prompt_methods.go:103-147</code>).</li>
+  <li>The formal migration <code>database/migrations/2026_12_04_0001_swiftai_prompt_persona_visibility_migrate.go:27-66</code> is additive, preserves existing rows by classifying NULL/empty <code>is_global</code> as <code>yes</code>, leaves explicit private rows alone on repeat runs, is registered in <code>database/migrations/migrate.go</code>, and has a non-destructive no-op down migration.</li>
+  <li>T13 secret interaction: MCP plaintext API keys/headers remain write-only vault-backed values in responses; no new plaintext secret exposure was found in the authorization changes. Provider API keys also remain write-only in list/read responses.</li>
+  <li>Browser verification was repeated independently in the disposable sandbox using an ordinary non-admin user. <code>/dashboard/prompts</code> displayed the seeded <code>REV Global Prompt</code> with a Global badge and only the Versions button; <code>/dashboard/personas</code> displayed <code>REV Global Persona</code> with no action buttons. Direct API output for both rows was <code>is_global:true</code>, <code>can_update:false</code>, <code>can_delete:false</code>. The existing <code>swiftai.session.v1</code> localStorage contract still worked.</li>
+</ul>
+
+<h3>Commands run independently</h3>
+<ul>
+  <li><code>go test -count=1 ./pkg/agentstore ./internal/controllers/api/persona ./internal/controllers/api/prompt ./internal/controllers/api/provider ./internal/controllers/api/model ./internal/controllers/api/mcp ./internal/controllers/api/chat ./internal/services/chatcompletion ./internal/routes ./public ./database/migrations</code> — PASS for every listed package.</li>
+  <li><code>go test -count=1 ./internal/controllers/api/... ./internal/services/mcptools ./cmd/ai-browser</code> — PASS for every package.</li>
+  <li>Temporary adversarial soft-delete probe in <code>internal/services/chatcompletion</code> — FAILED exactly as described in the blocker, proving the exploit; the temporary file was deleted and is not part of the working tree.</li>
+</ul>
+
+<h3>Notes (non-blocking relative to the FAIL above)</h3>
+<ol>
+  <li>The same ownership schema migration exists in two places: the formal tracked migration and <code>pkg/agentstore/store.go:143,319-350</code>; fresh table creation also embeds the columns at <code>store.go:171-172,271-272</code>. The end state is additive and idempotent, but this duplicates migration authority inside the public store and the tracked migration system. It should be reconciled or explicitly justified so future schema changes have one authoritative path.</li>
+  <li>The static dashboard has no administrator control to mark a new prompt/persona global: prompt creation sends only name/content (<code>public/dashboard/prompts/index.html:455-465</code>) and persona creation has no <code>is_global</code> field (<code>public/dashboard/personas/index.html:876-887</code>). The backend supports administrator global creation, so this is a UI completeness gap in “manage global/shared resources clearly,” not an authorization bypass.</li>
+  <li>Provider/model/MCP dashboards still render create/edit/delete controls unconditionally for ordinary users even though the server now correctly rejects those mutations (examples: <code>public/dashboard/providers/index.html:430-431</code>, <code>public/dashboard/models/index.html:664-665</code>, <code>public/dashboard/mcps/index.html:476-478</code>). This is ineffective UX rather than a security bypass; the returned additive <code>can_manage</code> fields are currently unused.</li>
+  <li>Permanent coverage should be added for soft-deleted completion/chat-assignment rejection and for visibility under ID filters, pagination, counts, prompt version/history exposure, and include-soft-deleted. The current tests prove the happy owner/global boundary but did not catch the blocker.</li>
+  <li>Pre-existing outside-T14 observation, not a verdict factor: the persona dashboard sends/reads <code>mcps</code> while the persona API expects/returns <code>mcp_server_ids</code>, so MCP assignment does not round-trip through that page. This predates the T14 diff and should be triaged separately.</li>
+</ol>
+
+<h3>Re-review after soft-delete remediation (REV, 2026-12-04)</h3>
+<p><strong>Re-review verdict: PASS WITH NOTES</strong>. The prior release blocker is fixed. I independently re-inspected the remediation, adversarially checked the failure ordering and error mapping, and re-ran the focused and full T14 package tests. No new blocker was found.</p>
+
+<h4>Blocker resolution verified</h4>
+<ul>
+  <li><strong>Completion now rejects deleted catalog records before LLM construction/invocation.</strong> <code>internal/services/chatcompletion/context.go:40-56</code> rejects soft-deleted personas and prompts while preserving the owner/global visibility check; <code>context.go:66-84</code> rejects soft-deleted models and providers. All of these checks occur before generator construction at <code>context.go:97-107</code>, so a rejected record cannot invoke the LLM or use the provider credential.</li>
+  <li><strong>Regeneration inherits the protection and preserves the original on rejection.</strong> regeneration calls the same completion pipeline at <code>internal/services/chatcompletion/regenerate.go:63-72</code> and returns before the destructive soft-delete at <code>regenerate.go:79-84</code>.</li>
+  <li><strong>Chat assignment now rejects deleted personas.</strong> <code>internal/controllers/api/chat/helpers.go:72-80</code> combines the immediate soft-delete check with the existing owner/global check, covering private and global personas on both create and update.</li>
+  <li><strong>Error mapping remains safe and compatibility-shaped.</strong> deleted or inaccessible rows use the existing public not-found errors (<code>agent not found</code>, <code>prompt not found</code>, <code>model not found</code>, <code>provider not found</code>) rather than exposing store errors, soft-delete internals, credentials, or distinguishing cross-user private rows unnecessarily.</li>
+</ul>
+
+<h4>Regression-test quality</h4>
+<ul>
+  <li><code>internal/services/chatcompletion/softdelete_adversarial_test.go</code> is meaningful rather than tautological: it covers private/global personas, private/global prompts, models, and providers for both completion and regeneration; asserts exact public errors; asserts <code>generator.calls == 0</code>; and verifies the original assistant message remains active when regeneration is rejected.</li>
+  <li><code>internal/controllers/api/chat/chat_softdelete_assignment_test.go</code> covers create and update assignment of both private and global soft-deleted personas and verifies the chat assignment is not changed.</li>
+  <li>Focused ownership/global tests still pass, confirming the remediation did not weaken the previous visibility model: prompt and persona ownership/mutation guards, cross-user private persona rejection, global persona allowance, and cross-user private prompt rejection.</li>
+</ul>
+
+<h4>Commands re-run independently</h4>
+<ul>
+  <li><code>go test -count=1 ./internal/services/chatcompletion -run 'Test(Complete|Regenerate)RejectsSoftDeletedCatalogRecordsBeforeLLM' -v</code> — PASS, all 12 subtests.</li>
+  <li><code>go test -count=1 ./internal/controllers/api/chat -run TestChatCreateAndUpdateRejectSoftDeletedPersona -v</code> — PASS, private and global cases.</li>
+  <li><code>go test -count=1 ./internal/controllers/api/prompt -run TestPromptOwnershipVisibilityAndMutationGuards -v</code> — PASS.</li>
+  <li><code>go test -count=1 ./internal/controllers/api/persona -run TestPersonaOwnershipVisibilityAndMutationGuards -v</code> — PASS.</li>
+  <li><code>go test -count=1 ./internal/services/chatcompletion -run 'TestComplete(RejectsPrivatePersonaOwnedByAnotherUser|AllowsGlobalPersonaAndRejectsPrivatePrompt)' -v</code> — PASS.</li>
+  <li><code>go test -count=1 ./pkg/agentstore ./internal/controllers/api/persona ./internal/controllers/api/prompt ./internal/controllers/api/provider ./internal/controllers/api/model ./internal/controllers/api/mcp ./internal/controllers/api/chat ./internal/services/chatcompletion ./internal/routes ./public ./database/migrations</code> — PASS for every listed package.</li>
+</ul>
+
+<h4>Remaining notes from the initial review still applicable</h4>
+<p>The prior non-blocking notes remain applicable: duplicated migration authority in the agentstore/fresh-install path, no dashboard control for administrators to designate new prompts/personas as global, unconditional ineffective provider/model/MCP mutation controls for ordinary users, and the pre-existing persona MCP field-name mismatch. These do not invalidate the targeted soft-delete remediation, but they should still be triaged before final release polish.</p>
+
+</main>
+</body>
+</html>

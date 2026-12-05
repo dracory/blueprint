@@ -73,7 +73,8 @@ func findUsablePersona(
 	if err != nil || persona == nil {
 		return persona, err
 	}
-	if !agentstore.OwnedGlobalVisible(persona.GetOwnerID(), persona.IsGlobal(), userID) {
+	if isSoftDeletedRecord(persona.GetSoftDeletedAt()) ||
+		!agentstore.OwnedGlobalVisible(persona.GetOwnerID(), persona.IsGlobal(), userID) {
 		return nil, nil
 	}
 	return persona, nil

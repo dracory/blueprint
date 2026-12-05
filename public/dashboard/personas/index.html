@@ -459,6 +459,13 @@
         return escapeHtml(str).replaceAll('`', '');
       }
 
+      function parseMcpServerIds(value) {
+        if (Array.isArray(value)) {
+          return parseMcps(value.join(','));
+        }
+        return parseMcps(String(value || ''));
+      }
+
       function mapApiAgentToUi(a) {
         if (!a || typeof a !== 'object') return null;
         return {
@@ -469,7 +476,7 @@
           openingMessage: String(a.opening_message || ''),
           modelId: String(a.model_id || ''),
           promptId: String(a.prompt_id || ''),
-          mcps: String(a.mcps || ''),
+          mcpServerIds: parseMcpServerIds(a.mcp_server_ids),
           isSoftDeleted: Boolean(a.is_soft_deleted),
           ownerId: String(a.owner_id || ''),
           isGlobal: Boolean(a.is_global),
@@ -880,7 +887,7 @@
           description: String(fd.get('description') || '').trim(),
           prompt_id: String(fd.get('promptId') || '').trim(),
           opening_message: String(fd.get('openingMessage') || '').trim(),
-          mcps: getFormMcps('create'),
+          mcp_server_ids: parseMcps(getFormMcps('create')),
         };
 
         try {
@@ -931,7 +938,7 @@
           await loadPrompts();
           fillPromptSelect(document.getElementById('editPromptId'), agent.promptId || '');
           document.getElementById('editOpeningMessage').value = agent.openingMessage || '';
-          setFormMcps('edit', agent.mcps || '');
+          setFormMcps('edit', agent.mcpServerIds || []);
           new bootstrap.Modal(document.getElementById('editModal')).show();
           return;
         }
@@ -961,7 +968,7 @@
           description: String(fd.get('description') || '').trim(),
           prompt_id: String(fd.get('promptId') || '').trim(),
           opening_message: String(fd.get('openingMessage') || '').trim(),
-          mcps: getFormMcps('edit'),
+          mcp_server_ids: parseMcps(getFormMcps('edit')),
         };
 
         try {

@@ -56,7 +56,8 @@
   <li><a href="2026_12_03_t01_port_agentstore_core.html">T01</a>, <a href="2026_12_03_t02_wire_agentstore_blueprint.html">T02</a>, <a href="2026_12_03_t03_port_mcp_http_client.html">T03</a>, <a href="2026_12_03_t04_reconcile_api_auth.html">T04</a></li>
   <li><a href="2026_12_03_t05_port_catalog_apis.html">T05</a>, <a href="2026_12_03_t06_port_chat_apis.html">T06</a>, <a href="2026_12_03_t07_port_mcp_apis.html">T07</a>, <a href="2026_12_03_t08_port_openrouter_sync.html">T08</a></li>
   <li><a href="2026_12_03_t09_port_chat_completion.html">T09</a>, <a href="2026_12_03_t10_integrate_static_frontend.html">T10</a>; DES findings from <a href="2026_12_03_t11_dashboard_ux_review.html">T11</a> should be considered if available.</li>
-  <li>Release-gate implementation now depends on <a href="2026_12_04_t13_enable_vault_swiftai_secrets.html">T13</a> and <a href="2026_12_04_t14_harden_catalog_mcp_authorization.html">T14</a>; approved follow-ups are tracked in <a href="../pending/2026_12_04_t15_consolidate_e2e_chromedp.html">T15</a> and <a href="../pending/2026_12_04_t16_purge_ai_browser_binary.html">T16</a>.</li>
+  <li>Release-gate implementation now depends on <a href="../completed/2026_12_04_t13_enable_vault_swiftai_secrets.html">T13</a> and <a href="../completed/2026_12_04_t14_harden_catalog_mcp_authorization.html">T14</a>; approved follow-ups are tracked in <a href="../completed/2026_12_04_t15_consolidate_e2e_chromedp.html">T15</a> and <a href="../pending/2026_12_04_t16_purge_ai_browser_binary.html">T16</a>.</li>
+  <li>Persona MCP contract correction is tracked in <a href="../completed/2026_12_04_t17_fix_persona_mcp_integration.html">T17</a> after discovery during T14 review.</li>
 </ul>
 
 <h2>Notes</h2>
@@ -100,10 +101,10 @@
 <h3>GOD release-gate decisions and implementation status</h3>
 <p>GOD resolved the open policy questions on 2026-12-04. The decision is recorded in <a href="../../decisions/2026_12_04_approve_swiftai_release_hardening_model.html">Approve SwiftAI Release Hardening Model</a>.</p>
 <ol>
-  <li><strong>Vault operation:</strong> enable vault-backed secret storage and require a backed-up production <code>VAULT_STORE_KEY</code>. Implementation task: <a href="2026_12_04_t13_enable_vault_swiftai_secrets.html">T13</a>.</li>
-  <li><strong>Catalog/MCP trust model:</strong> providers and models are administrator responsibilities; MCP server management is administrator-only; prompts/personas are user-owned with administrator-managed global records visible to all. Implementation task: <a href="2026_12_04_t14_harden_catalog_mcp_authorization.html">T14</a>.</li>
+  <li><strong>Vault operation:</strong> enable vault-backed secret storage and require a backed-up production <code>VAULT_STORE_KEY</code>. Implementation task: <a href="../completed/2026_12_04_t13_enable_vault_swiftai_secrets.html">T13</a>.</li>
+  <li><strong>Catalog/MCP trust model:</strong> providers and models are administrator responsibilities; MCP server management is administrator-only; prompts/personas are user-owned with administrator-managed global records visible to all. Implementation task: <a href="../completed/2026_12_04_t14_harden_catalog_mcp_authorization.html">T14</a>.</li>
   <li><strong>Repository binary:</strong> GOD approved purging the tracked root <code>ai-browser</code> binary from history and adding ignore protection. Coordination task: <a href="../pending/2026_12_04_t16_purge_ai_browser_binary.html">T16</a>. This satisfies the T12 requirement for an explicit GOD-approved remediation path, but the purge itself remains pending.</li>
-  <li><strong>E2E infrastructure:</strong> consolidate on chromedp only and retire rod. Implementation task: <a href="../pending/2026_12_04_t15_consolidate_e2e_chromedp.html">T15</a>.</li>
+  <li><strong>E2E infrastructure:</strong> consolidate on chromedp only and retire rod. Implementation task: <a href="../completed/2026_12_04_t15_consolidate_e2e_chromedp.html">T15</a>.</li>
 </ol>
 <p>T12 therefore remains open not because the audit evidence is missing, but because T13/T14 must be implemented and re-verified before the port can be considered release-quality. T15/T16 are approved follow-up release-readiness work and must not be lost.</p>
 

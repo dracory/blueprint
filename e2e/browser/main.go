@@ -1,5 +1,5 @@
 // e2e-browser runs a sandboxed instance of the app on a dedicated port with a
-// disposable database, intended to be driven by the Playwright suite in /e2e.
+// disposable database, intended to be driven by the chromedp suite in /e2e.
 //
 // Unlike cmd/ai-browser it uses the regular router (no auto-login middleware),
 // so tests exercise the real authentication flows. A seeded user is always

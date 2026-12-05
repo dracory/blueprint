@@ -41,7 +41,7 @@ func (s *Service) prepareContext(
 	if err != nil {
 		s.logError("failed to load agent", err)
 	}
-	if err != nil || persona == nil ||
+	if err != nil || persona == nil || isSoftDeleted(persona.GetSoftDeletedAt()) ||
 		!agentstore.OwnedGlobalVisible(persona.GetOwnerID(), persona.IsGlobal(), input.OwnerID) {
 		return nil, publicError("agent not found")
 	}
@@ -50,7 +50,7 @@ func (s *Service) prepareContext(
 	if err != nil {
 		s.logError("failed to load prompt", err)
 	}
-	if err != nil || prompt == nil ||
+	if err != nil || prompt == nil || isSoftDeleted(prompt.GetSoftDeletedAt().Format("2006-01-02 15:04:05")) ||
 		!agentstore.OwnedGlobalVisible(prompt.GetOwnerID(), prompt.IsGlobal(), input.OwnerID) {
 		return nil, publicError("prompt not found")
 	}
@@ -67,7 +67,7 @@ func (s *Service) prepareContext(
 	if err != nil {
 		s.logError("failed to load model", err)
 	}
-	if err != nil || agentModel == nil {
+	if err != nil || agentModel == nil || isSoftDeleted(agentModel.GetSoftDeletedAt()) {
 		return nil, publicError("model not found")
 	}
 
@@ -80,7 +80,7 @@ func (s *Service) prepareContext(
 	if err != nil {
 		s.logError("failed to load provider", err)
 	}
-	if err != nil || provider == nil {
+	if err != nil || provider == nil || isSoftDeleted(provider.GetSoftDeletedAt()) {
 		return nil, publicError("provider not found")
 	}
 
