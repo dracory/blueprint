@@ -41,12 +41,17 @@
   <li><strong>For GOD-blocked coordination tasks, complete every non-destructive prep step (ignore rules, runbooks, evidence) before escalating only the irreversible step.</strong> <small>(learned 2026-12-05)</small></li>
   <li><strong>Cloud capability research must date-stamp lifecycle status, GA status, and region availability because preview offerings can change materially within weeks.</strong> <small>(learned 2026-12-05)</small></li>
   <li><strong>git filter-repo strips GPG signatures and rewrites every signed ancestor; for removing a file from a bounded set of commits, use git filter-branch on that range only.</strong> <small>(learned 2026-12-05)</small></li>
+  <li><strong>Research spikes use the spikes skill layout under ai/spikes; ai/memory is for durable facts, not spike deliverables.</strong> <small>(learned 2026-12-05)</small></li>
 </ul>
 </section>
 
 <section id="entries">
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
+<article class="mb-4">
+  <h3>Spikes: Use the dedicated spike structure (2026-12-05)</h3>
+  <p><strong>Research spikes use the spikes skill layout under ai/spikes; ai/memory is for durable facts, not spike deliverables.</strong> For the MicroVM provider comparison, I initially wrote AWS and DigitalOcean reports directly into ai/memory as if they were long-term memory pages. GOD corrected the process: spikes belong in a dated ai/spikes folder with a cover page, one resources page per source, a conclusion page, and registration in ai/spikes/index.html. I moved the research into ai/spikes/2026-12-05-microvm_sandbox_providers and removed the incorrect memory duplicates.</p>
+</article>
 <article class="mb-4">
   <h3>History surgery: Match the tool to the blast radius (2026-12-05)</h3>
   <p><strong>git filter-repo strips GPG signatures and rewrites every signed ancestor; for removing a file from a bounded set of commits, use git filter-branch on that range only.</strong> During T16, the runbook prescribed filter-repo for the whole repo. A trial run showed it rewrote all 737 commits of shared history (identical trees, new SHAs) because GitHub web-flow signatures were stripped — silently diverging every local branch from origin. The discarded run was replaced with <code>git filter-branch --index-filter</code> scoped to <code>origin/main..port</code> (16 commits), preserving all shared ancestry. Verify remote containment first: the binary turned out to be local-only, so no force-push was needed at all.</p>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conclusion: MicroVM sandbox providers</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Conclusion: MicroVM sandbox providers</h1>
+<p><span class="badge text-bg-success">Complete</span> 2026-12-05</p>
+
+<h2>TL;DR</h2>
+<p><strong>Do not adopt a MicroVM sandbox provider now. If the roadmap later adds hosted agent workspaces, untrusted code execution, sandboxed MCP tools, eval/RL runs, or per-tenant CI-like jobs, run a bounded proof of concept with DigitalOcean MicroVMs first and AWS Lambda MicroVMs as the enterprise-governance comparator.</strong> DigitalOcean is cheaper, has no documented lifetime ceiling, and provides stronger sandbox ergonomics; AWS is stronger for multi-region availability, ARM choice, automatic vertical scaling, and IAM/KMS/CloudTrail governance.</p>
+
+<h2>Decision question</h2>
+<p>Which MicroVM sandbox provider should SwiftAI evaluate first for future isolated code execution: AWS Lambda MicroVMs or DigitalOcean MicroVMs?</p>
+
+<h2>Key findings</h2>
+<h3>Both solve the same core problem</h3>
+<ul>
+  <li>Both provide Firecracker-isolated Linux environments with dedicated endpoints and explicit lifecycle control.</li>
+  <li>Both can support one MicroVM per tenant, session, or job for untrusted or AI-generated code.</li>
+  <li>Neither is a fit for the main SwiftAI web/API server or simple LLM calls.</li>
+</ul>
+
+<h3>DigitalOcean is the better future POC candidate</h3>
+<ul>
+  <li>Comparable compute is roughly one third of AWS cost: 1 vCPU/2 GiB is <strong>$0.039/hour</strong> versus about <strong>$0.1261/hour</strong> for AWS's 2 GB/1 vCPU baseline.</li>
+  <li>No documented maximum lifetime; paused MicroVMs bill storage only and do not expire.</li>
+  <li>First-class exec, file transfer, console, checkpoint, and fork APIs reduce custom worker protocol work.</li>
+  <li>Platform-injected outbound credentials keep API keys out of the MicroVM.</li>
+  <li>Official Go client support already exists in <code>godo</code>.</li>
+</ul>
+
+<h3>AWS is the stronger enterprise/governance option</h3>
+<ul>
+  <li>GA since 2026-06-22 and available in 21 regions by 2026-11-20.</li>
+  <li>ARM64 default plus x86_64 support on newer base images.</li>
+  <li>Automatic 4x vertical burst within a MicroVM.</li>
+  <li>IAM execution roles, KMS in supported regions, CloudTrail, CloudWatch, VPC connectors, and port-scoped JWE auth.</li>
+  <li>Explicit HTTP/2, gRPC, and WebSocket endpoint support.</li>
+</ul>
+
+<h3>Hard constraints</h3>
+<ul>
+  <li>DigitalOcean is MKC1-only and x86_64-only; this is a major data-residency and latency limitation for a UK/EU-facing product.</li>
+  <li>AWS has a hard 8-hour total lifetime including suspended time.</li>
+  <li>DigitalOcean auto-pause is mandatory; CPU-only background work does not count as activity.</li>
+  <li>AWS lifecycle API rates are low by default and endpoint bandwidth is limited per vCPU.</li>
+  <li>DigitalOcean outbound policies support HTTP/HTTPS only through the platform proxy.</li>
+  <li>No MicroVM provider should be adopted without a provider-independent <code>SandboxProvider</code> boundary in SwiftAI.</li>
+</ul>
+
+<h2>Comparison</h2>
+<table class="table">
+  <thead>
+    <tr><th>Dimension</th><th>DigitalOcean MicroVMs</th><th>AWS Lambda MicroVMs</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Availability</td><td>GA in MKC1 only, 2026-11-17</td><td>GA since 2026-06-22, 21 regions</td></tr>
+    <tr><td>Isolation/runtime</td><td>Firecracker, <code>linux/amd64</code> OCI image</td><td>Firecracker, Amazon Linux 2023 snapshot image</td></tr>
+    <tr><td>Architecture</td><td>x86_64 only</td><td>ARM64 default; x86_64 on newer bases</td></tr>
+    <tr><td>Lifetime</td><td>No documented maximum; paused does not expire</td><td>8 hours total including suspended time</td></tr>
+    <tr><td>Idle model</td><td>Mandatory auto-pause; storage-only billing when paused</td><td>Optional idle policy; suspended bills snapshot storage</td></tr>
+    <tr><td>Warm starts</td><td>Checkpoints and fork from memory/disk state</td><td>Image snapshots; no general checkpoint/fork API found</td></tr>
+    <tr><td>Endpoint/auth</td><td>HTTPS URLs, HTTP/HTTP2, team or per-MicroVM tokens</td><td>Dedicated HTTPS endpoint, JWE scoped to MicroVM/ports/expiry, HTTP/2/gRPC/WebSockets</td></tr>
+    <tr><td>In-VM operations</td><td>Exec, file transfer, console, checkpoints, fork</td><td>Application-defined APIs/hooks; shell ingress is dev-oriented</td></tr>
+    <tr><td>Network controls</td><td>Public or VPC; outbound allowlist; proxy credential injection</td><td>Public or VPC connector; IAM/VPC governance; port-scoped ingress</td></tr>
+    <tr><td>Enterprise controls</td><td>DO secrets store, scoped tokens, Insights telemetry</td><td>IAM, KMS, CloudTrail, CloudWatch</td></tr>
+    <tr><td>Go support</td><td><code>godo</code> MicroVMs service</td><td><code>aws-sdk-go-v2/service/lambdamicrovms</code></td></tr>
+    <tr><td>Indicative cost</td><td>1 vCPU/2 GiB <strong>$0.039/hour</strong></td><td>2 GB/1 vCPU <strong>~$0.1261/hour</strong> plus snapshot charges</td></tr>
+  </tbody>
+</table>
+
+<h2>Recommendation</h2>
+<p><strong>Defer adoption.</strong> The v1 port remains the priority, and adding a cloud sandbox dependency is a technical architecture change requiring GOD approval.</p>
+<p><strong>If a sandbox experiment is approved later, start with DigitalOcean MicroVMs as the primary POC candidate and AWS Lambda MicroVMs as the governance/multi-region comparator.</strong> Keep the product boundary provider-independent so either provider can be replaced.</p>
+
+<h2>Concrete next step</h2>
+<p>Create a separate implementation task only if GOD approves a sandbox experiment. That task should define a minimal Go worker image and measure:</p>
+<ol>
+  <li>Cold start, warm resume, checkpoint restore, fork latency, and cost per completed session on DigitalOcean.</li>
+  <li>The same image on AWS Lambda MicroVMs for latency and governance comparison.</li>
+  <li>WebSocket/SSE/gRPC behavior, outbound policy behavior, credential injection, token scoping, quotas, and MKC1 latency from the expected user base.</li>
+  <li>Whether provider-specific primitives are sufficient or whether SwiftAI needs its own <code>SandboxProvider</code> abstraction first.</li>
+</ol>
+
+<h2>Sources</h2>
+<ul>
+  <li><a href="resources/aws_lambda_microvms.html">AWS Lambda MicroVMs resource page</a></li>
+  <li><a href="resources/digitalocean_microvms.html">DigitalOcean MicroVMs resource page</a></li>
+  <li><a href="https://aws.amazon.com/lambda/lambda-microvms/">AWS Lambda MicroVMs product page</a></li>
+  <li><a href="https://www.digitalocean.com/products/microvms">DigitalOcean MicroVMs product page</a></li>
+</ul>
+</main>
+</body>
+</html>

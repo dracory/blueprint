@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike: MicroVM sandbox providers</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Spike: MicroVM sandbox providers</h1>
+<dl class="row">
+  <dt class="col-sm-3">Date</dt><dd class="col-sm-9">2026-12-05</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Complete</span></dd>
+  <dt class="col-sm-3">Question</dt><dd class="col-sm-9">Which MicroVM sandbox provider should SwiftAI evaluate first for future isolated code execution: AWS Lambda MicroVMs or DigitalOcean MicroVMs?</dd>
+</dl>
+
+<h2>Conclusion</h2>
+<p><a href="conclusion.html">Read the recommendation</a>: DigitalOcean MicroVMs are the leading candidate for a future bounded POC because they are cheaper, have no documented lifetime ceiling, and provide stronger sandbox ergonomics; AWS Lambda MicroVMs remain stronger for multi-region availability and enterprise governance. Do not adopt either now.</p>
+
+<h2>Resources</h2>
+<ul class="list-group mb-4">
+  <li class="list-group-item"><a href="resources/aws_lambda_microvms.html">AWS Lambda MicroVMs</a><div class="small">Firecracker-backed serverless MicroVMs with snapshot startup, suspend/resume, port-scoped auth, and an 8-hour lifecycle ceiling</div></li>
+  <li class="list-group-item"><a href="resources/digitalocean_microvms.html">DigitalOcean MicroVMs</a><div class="small">GA Firecracker MicroVMs in MKC1 with auto-pause/resume, checkpoints, fork, exec, file transfer, console, and injected outbound credentials</div></li>
+</ul>
+
+<h2>Notes</h2>
+<p>This spike answers a future architecture question only. It does not change the v1 port priority and does not authorize provisioning, spending, or adoption.</p>
+</main>
+</body>
+</html>

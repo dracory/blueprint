@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWS Lambda MicroVMs</title>
+<script src="../../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>AWS Lambda MicroVMs</h1>
+<p>Resource page for the MicroVM sandbox provider spike.</p>
+
+<h2>What it is</h2>
+<p>AWS Lambda MicroVMs are generally available Firecracker-backed execution environments for isolated workloads. Each MicroVM runs Amazon Linux 2023, gets a dedicated HTTPS endpoint, supports HTTP/2, gRPC, and WebSockets, and can be launched, suspended, resumed, and terminated through the AWS API. AWS launched the service on 2026-06-22 and expanded it to 21 regions by 2026-11-20.</p>
+<ul>
+  <li>Images are versioned snapshots built from a zip containing a Dockerfile and artifacts in S3.</li>
+  <li>Lifecycle states include <code>PENDING</code>, <code>RUNNING</code>, <code>SUSPENDING</code>, <code>SUSPENDED</code>, <code>TERMINATING</code>, and <code>TERMINATED</code>.</li>
+  <li>Maximum total lifetime is 8 hours, including suspended time.</li>
+  <li>Baseline sizes range from 0.5 GB/0.25 vCPU to 8 GB/4 vCPU, with automatic vertical burst up to 4x.</li>
+  <li>ARM64 is the default architecture; x86_64 is supported on newer base images with regional exceptions.</li>
+  <li>Go support exists through <code>github.com/aws/aws-sdk-go-v2/service/lambdamicrovms</code>.</li>
+</ul>
+
+<h2>Relevance to SwiftAI</h2>
+<p>Potential future uses include hosted agent workspaces, sandboxed execution of AI-generated code, isolated MCP-adjacent tools, per-tenant security scans, repository analysis, and ephemeral CI-like jobs.</p>
+<p>AWS is strongest when SwiftAI wants isolation inside an AWS account with IAM-scoped access, VPC egress, CloudTrail audit, CloudWatch logs, KMS controls, and direct SDK integration.</p>
+
+<h2>Costs and limits</h2>
+<ul>
+  <li>Default 2 GB/1 vCPU baseline costs about <strong>$0.1261/hour</strong> in us-east-1 before snapshot charges.</li>
+  <li>Full 8 GB/4 vCPU peak costs about <strong>$0.5044/hour</strong>.</li>
+  <li>Snapshot storage is <code>$0.08/GB-month</code>; snapshot writes and reads add per-GB charges.</li>
+  <li>Independent measurements found roughly 1.8 seconds to <code>RUNNING</code> and 2.3 seconds to first response for a small worker; AWS publishes no latency SLA.</li>
+  <li>Endpoint bandwidth scales at 2 MB/s per vCPU sustained with 10 MB per vCPU burst.</li>
+  <li>Lifecycle API rates are low by default: 5 TPS for run/resume, 2 TPS for suspend, 10 TPS for terminate.</li>
+</ul>
+
+<h2>What SwiftAI can borrow</h2>
+<ul>
+  <li>One MicroVM per tenant, session, or job; never share a MicroVM across customers.</li>
+  <li>A provider-independent <code>SandboxProvider</code> interface rather than AWS-specific product code.</li>
+  <li>Lifecycle hooks on dedicated ports, excluded from caller tokens.</li>
+  <li>Short-lived JWE tokens scoped to MicroVM, ports, and expiry.</li>
+  <li>Aggressive suspend/terminate policies and durable state externalized outside the 8-hour lifecycle.</li>
+</ul>
+
+<h2>What SwiftAI must avoid</h2>
+<ul>
+  <li>Do not use <code>SHELL_INGRESS</code> in production.</li>
+  <li>Do not put secrets, unique IDs, PRNG state, or machine identity in the image; snapshot clones share build-time state.</li>
+  <li>Do not rely on default public internet egress for untrusted code; use VPC connectors, security groups, and explicit egress controls.</li>
+  <li>Do not treat endpoint traffic as the only activity signal when background work matters; idle suspension is traffic-based.</li>
+  <li>Do not use it for the main SwiftAI web/API server; endpoints are per-MicroVM and not load-balanced.</li>
+</ul>
+
+<h2>Sources</h2>
+<ul>
+  <li><a href="https://aws.amazon.com/lambda/lambda-microvms/">AWS Lambda MicroVMs product page</a></li>
+  <li><a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-microvms-guide.html">AWS Lambda MicroVMs developer guide</a></li>
+  <li><a href="https://aws.amazon.com/lambda/pricing/">AWS Lambda pricing</a></li>
+  <li><a href="https://github.com/aws/aws-sdk-go-v2/service/lambdamicrovms">AWS Go SDK: lambdamicrovms</a></li>
+  <li><a href="https://github.com/aws-samples/sample-serverless-ai-sandbox">AWS sample: serverless AI sandbox</a></li>
+</ul>
+</main>
+</body>
+</html>

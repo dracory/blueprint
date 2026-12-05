@@ -25,19 +25,17 @@
 <h2>Active Rules</h2>
 <p>Short one-line rules, each with the date learned, maximum about 20. This is the only section read every session.</p>
 <ul>
-  <!-- <li><strong>Rule in one line.</strong> <small>(learned YYYY-MM-DD)</small></li> -->
+  <li><strong>Check evidence artifact timestamps against the commits they claim to cover; matrices and audits generated before later hardening tasks are stale even when mechanically correct.</strong> <small>(learned 2026-12-05)</small></li>
 </ul>
 </section>
 
 <section id="entries">
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
-<!--
 <article class="mb-4">
-  <h3>Topic: Context (YYYY-MM-DD)</h3>
-  <p><strong>Lesson in bold.</strong> What happened, what was learned, what to do differently next time.</p>
+  <h3>Stale audit artifacts: T12 endpoint matrix vs T14 (2026-12-05)</h3>
+  <p><strong>Check evidence artifact timestamps against the commits they claim to cover; matrices and audits generated before later hardening tasks are stale even when mechanically correct.</strong> T12's endpoint matrix (41/41 path parity) was generated at 06:07 UTC, before T13/T14 authorization hardening landed at 07:26/07:50. Its AuthZ column still described the pre-T14 "shared catalog" model while the code already enforced admin gating. Path parity stayed valid, but the classification column would have misled the cutover checklist. When a task accumulates follow-up hardening tasks, re-verify or annotate every evidence artifact whose claims the hardening changed.</p>
 </article>
--->
 </section>
 </main>
 </body>
