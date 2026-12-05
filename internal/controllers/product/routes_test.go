@@ -179,7 +179,7 @@ func TestProductUserPage_ServesEmbeddedPage(t *testing.T) {
 	if !strings.Contains(rr.Body.String(), `"admin":false`) {
 		t.Fatal("expected admin flag false for regular user")
 	}
-	if !strings.Contains(rr.Body.String(), "/product/shared/") {
+	if !strings.Contains(rr.Body.String(), "/shared/") {
 		t.Fatal("expected page content to reference shared product assets")
 	}
 }
@@ -239,8 +239,8 @@ func TestDashboardRedirects(t *testing.T) {
 		{"/dashboard/providers", "/admin/providers"},
 		{"/dashboard/models", "/admin/models"},
 		{"/dashboard/mcps", "/admin/mcps"},
-		{"/dashboard/shared/api.js", "/product/shared/api.js"},
-		{"/dashboard/shared/styles/theme.css", "/product/shared/styles/theme.css"},
+		{"/dashboard/shared/api.js", "/shared/api.js"},
+		{"/dashboard/shared/styles/theme.css", "/shared/styles/theme-product.css"},
 		{"/dashboard/unknown-thing", "/user"},
 	}
 

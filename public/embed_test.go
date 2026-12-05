@@ -23,12 +23,12 @@ func TestPublicFS_KeyFilesEmbedded(t *testing.T) {
 		"admin/providers/index.html",
 		"admin/models/index.html",
 		"admin/mcps/index.html",
-		"product/shared/api.js",
-		"product/shared/alerts.js",
-		"product/shared/components/dashboard-layout.js",
-		"product/shared/components/dashboard-navigation.js",
-		"product/shared/components/dashboard-footer.js",
-		"product/shared/styles/theme.css",
+		"shared/api.js",
+		"shared/alerts.js",
+		"shared/components/dashboard-layout.js",
+		"shared/components/dashboard-navigation.js",
+		"shared/components/dashboard-footer.js",
+		"shared/styles/theme-product.css",
 		"auth/authknight/login/index.html",
 		"auth/authknight/auth/index.html",
 		"auth/authknight/logout/index.html",
@@ -51,7 +51,7 @@ func TestPublicFS_KeyFilesEmbedded(t *testing.T) {
 func TestPublicFS_NoEmptyScaffoldDirectories(t *testing.T) {
 	t.Parallel()
 
-	dirs := []string{"website", "user", "admin", "product", "auth", "shared"}
+	dirs := []string{"website", "user", "admin", "auth", "shared"}
 
 	for _, dir := range dirs {
 		entries, err := fs.ReadDir(PublicFS(), dir)

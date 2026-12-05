@@ -76,10 +76,10 @@ const PRODUCT_ADMIN_PROVIDERS = ADMIN_HOME + "/providers"
 const PRODUCT_ADMIN_MODELS = ADMIN_HOME + "/models"
 const PRODUCT_ADMIN_MCPS = ADMIN_HOME + "/mcps"
 
-// PRODUCT_SHARED is the URL prefix for static assets shared by the user and
-// admin product areas (served from public/product/shared via the static
-// fallback; they carry no secrets and need no auth of their own).
-const PRODUCT_SHARED = "/product/shared"
+// SHARED_ASSETS is the URL prefix for static assets shared across the site,
+// including the user/admin product bundle (served from public/shared via
+// the static fallback; they carry no secrets and need no auth of their own).
+const SHARED_ASSETS = "/shared"
 
 // DASHBOARD_LEGACY is the retired dashboard prefix. Every path under it
 // redirects (308) to the matching /user/* or /admin/* canonical path.

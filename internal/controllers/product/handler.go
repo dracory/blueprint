@@ -76,7 +76,7 @@ func injectBootstrap(data []byte, admin bool) []byte {
 // Mapping (decision 2026_12_05_split_admin_user_interfaces):
 //   - user pages (home, chats, chat, personas, prompts) -> /user/*
 //   - admin-only pages (providers, models, mcps) -> /admin/*
-//   - shared assets -> /product/shared/*
+//   - shared assets -> /shared/*
 //   - anything else -> /user
 func dashboardRedirect(w http.ResponseWriter, r *http.Request) {
 	target := dashboardTarget(r.URL.Path)
@@ -92,9 +92,14 @@ func dashboardTarget(path string) string {
 
 	switch {
 	case rest == "shared":
-		return links.PRODUCT_SHARED
+		return links.SHARED_ASSETS
+	case rest == "shared/styles/theme.css":
+		// The old dashboard theme moved to theme-product.css when shared
+		// assets consolidated under /shared; /shared/styles/theme.css is the
+		// different site theme and must not be served for this legacy path.
+		return links.SHARED_ASSETS + "/styles/theme-product.css"
 	case strings.HasPrefix(rest, "shared/"):
-		return links.PRODUCT_SHARED + "/" + strings.TrimPrefix(rest, "shared/")
+		return links.SHARED_ASSETS + "/" + strings.TrimPrefix(rest, "shared/")
 	}
 
 	switch rest {

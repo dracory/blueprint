@@ -92,9 +92,9 @@ func TestStaticFallback_ServesSharedAssetsWithContentTypes(t *testing.T) {
 		{"/shared/theme.js", "application/javascript"},
 		{"/shared/styles/theme.css", "text/css"},
 		{"/shared/favicon.svg", "image/svg+xml"},
-		{"/product/shared/api.js", "application/javascript"},
+		{"/shared/api.js", "application/javascript"},
 		{"/auth/shared/auth.js", "application/javascript"},
-		{"/product/shared/styles/theme.css", "text/css"},
+		{"/shared/styles/theme-product.css", "text/css"},
 	}
 
 	for _, tc := range cases {
@@ -316,7 +316,7 @@ func TestStaticFallback_StaticPagesServedWithRealRouter(t *testing.T) {
 
 	paths := []string{
 		"/website/home",
-		"/product/shared/api.js",
+		"/shared/api.js",
 		"/shared/theme.js",
 	}
 
@@ -372,7 +372,7 @@ func TestStaticFallback_StaticResponsesCarrySecurityHeaders(t *testing.T) {
 
 	paths := []string{
 		"/website/home",
-		"/product/shared/api.js",
+		"/shared/api.js",
 		"/shared/theme.js",
 	}
 

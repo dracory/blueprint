@@ -11,7 +11,7 @@ import (
 // test files, and any future non-asset root files are never embedded or
 // served to clients.
 //
-//go:embed index.html website user admin product auth shared
+//go:embed index.html website user admin auth shared
 var staticFiles embed.FS
 
 func PublicFS() fs.FS {

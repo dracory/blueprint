@@ -65,7 +65,7 @@ func GetInstance(app app.AppInterface) cmsFrontend.FrontendInterface {
 				// Return a real 404 so the static fallback in
 				// internal/routes can serve embedded public/ files for
 				// paths the CMS does not own (e.g. /shared/*, /website/*,
-				// /auth/*, /product/*). Without this the catch-all answered
+				// /auth/*, /user/*, /admin/*). Without this the catch-all answered
 				// every unknown path with a 200 "Not found" body and shadowed
 				// the entire static site.
 				w.WriteHeader(http.StatusNotFound)

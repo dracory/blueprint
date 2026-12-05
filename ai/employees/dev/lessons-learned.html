@@ -31,6 +31,7 @@
   <li><strong>Verification evidence expires when the infrastructure it covers changes; re-run affected suites fresh rather than citing cached or superseded results.</strong> <small>(learned 2026-12-05)</small></li>
   <li><strong>Never place static assets under a URL prefix claimed by a scaffold <code>&lt;prefix&gt;/*</code> catch-all route; register explicit authenticated file routes first or the catch-all serves scaffold HTML to logged-in users.</strong> <small>(learned 2026-12-05)</small></li>
   <li><strong>The product UI has two credential systems — session cookie for page routes, localStorage bearer token for <code>/api/*</code>; browser tests must set both.</strong> <small>(learned 2026-12-05)</small></li>
+  <li><strong>When consolidating asset directories, diff same-named files before merging — two <code>theme.css</code> files had different content — and special-case legacy redirects for renamed assets so old URLs never resolve to a same-named but different file.</strong> <small>(learned 2026-12-05)</small></li>
 </ul>
 </section>
 
