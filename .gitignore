@@ -64,3 +64,9 @@ old/
 __debug_bin*
 .playwright-mcp/
 nul
+
+# Node / Playwright e2e artifacts
+node_modules/
+test-results/
+playwright-report/
+blob-report/
