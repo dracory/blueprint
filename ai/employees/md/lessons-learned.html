@@ -38,12 +38,22 @@
   <li><strong>Do not treat partially blocked work as review-ready merely because the owned portion is finished; rejection can return it to the workload queue and consume another slot.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>Security-critical acceptance criteria should name adversarial partial-failure cases up front; otherwise implementation and review can loop through progressively narrower edge cases.</strong> <small>(learned 2026-12-03)</small></li>
   <li><strong>Final verification can be evidence-complete but not release-ready; convert GOD policy answers into decision records and implementation tasks immediately instead of hiding new scope inside the audit.</strong> <small>(learned 2026-12-04)</small></li>
+  <li><strong>For GOD-blocked coordination tasks, complete every non-destructive prep step (ignore rules, runbooks, evidence) before escalating only the irreversible step.</strong> <small>(learned 2026-12-05)</small></li>
+  <li><strong>Cloud capability research must date-stamp lifecycle status, GA status, and region availability because preview offerings can change materially within weeks.</strong> <small>(learned 2026-12-05)</small></li>
 </ul>
 </section>
 
 <section id="entries">
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
+<article class="mb-4">
+  <h3>Cloud research: Treat GA and region availability as moving targets (2026-12-05)</h3>
+  <p><strong>Cloud capability research must date-stamp lifecycle status, GA status, and region availability because preview offerings can change materially within weeks.</strong> During the DigitalOcean MicroVMs check, the service had moved from public preview to general availability in MKC1 since the earlier AWS spike. The durable lesson is to record not only capability and pricing but also when the offering reached GA and which regions it covers, because a provider can become viable between two research sessions while still carrying a single-region constraint.</p>
+</article>
+<article class="mb-4">
+  <h3>GOD-blocked work: Front-load all reversible prep (2026-12-05)</h3>
+  <p><strong>For GOD-blocked coordination tasks, complete every non-destructive prep step (ignore rules, runbooks, evidence) before escalating only the irreversible step.</strong> When organizing the remaining port work, T16 (history purge) and T12 (cutover approval) were both blocked on GOD. Rather than escalating empty asks, MD added the .gitignore rules, drafted the full purge runbook inside the task page, and recorded prep evidence — then raised two focused escalations containing only the decisions GOD must make. This keeps GOD's queue short and makes each approval executable in one step.</p>
+</article>
 <article class="mb-4">
   <h3>Release verification: Separate evidence from policy approval (2026-12-04)</h3>
   <p><strong>Final verification can be evidence-complete but not release-ready; convert GOD policy answers into decision records and implementation tasks immediately instead of hiding new scope inside the audit.</strong> T12 proved endpoint parity, migrations, browser workflow, duplication fixes, redaction, and cutover evidence, but it also exposed policy questions: vault enablement, catalog ownership, MCP administration, binary history remediation, and browser e2e consolidation. The correct orchestration was to record GOD's answers as a decision and create T13-T16 rather than pretending the audit itself could implement or approve those policy changes.</p>

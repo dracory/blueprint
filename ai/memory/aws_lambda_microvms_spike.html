@@ -127,6 +127,9 @@
   <li>Does AWS capacity and the low default lifecycle API rate fit the expected burst shape?</li>
 </ol>
 
+<h2>Follow-up: DigitalOcean comparison (2026-12-05)</h2>
+<p>DigitalOcean now offers a generally available MicroVM primitive in MKC1. It is materially cheaper for comparable CPU/memory, has no documented 8-hour lifetime ceiling, and adds checkpoints, fork, exec, file transfer, and console APIs. AWS remains stronger for multi-region availability, ARM/x86 choice, automatic 4x vertical scaling, IAM/KMS/CloudTrail governance, and explicit WebSocket/gRPC support. See <a href="digitalocean_microvms_spike.html">Spike: DigitalOcean MicroVMs</a>.</p>
+
 <h2>Sources</h2>
 <ul>
   <li><a href="https://aws.amazon.com/lambda/lambda-microvms/">AWS Lambda MicroVMs product page</a></li>

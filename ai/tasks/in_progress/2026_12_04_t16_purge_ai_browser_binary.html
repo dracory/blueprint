@@ -13,7 +13,7 @@
   <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_04_t16_purge_ai_browser_binary</dd>
   <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">MD</dd>
   <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">High</dd>
-  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-warning">Pending</span></dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-primary">In progress</span></dd>
   <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-04</dd>
   <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-08</dd>
 </dl>
@@ -41,13 +41,33 @@
 <h2>Dependencies</h2>
 <ul>
   <li>GOD direction during T12 final verification.</li>
+  <li><a href="../../escalations/2026_12_05_execute_ai_browser_binary_purge.html">Escalation: Execute AI Browser Binary History Purge</a> — awaiting GOD execution window.</li>
 </ul>
 
 <h2>Notes</h2>
 <p>MD coordinates because only GOD commits/rewrites history in this repository. Do not mix this operation with product-code commits.</p>
 
+<h2>Purge Runbook (prepared 2026-12-05)</h2>
+<p>Prepared by MD; execution is GOD-only. Do not run any step without the approved maintenance window.</p>
+<ol>
+  <li><strong>Freeze.</strong> Announce a commit freeze; all agents stop work and confirm clean trees. Note the current HEAD of every branch that must survive (especially <code>feature/swiftai-v1-port</code>).</li>
+  <li><strong>Backup.</strong> Mirror-clone the repository: <code>git clone --mirror &lt;repo-url&gt; swiftai-backup.git</code>. This is the rollback path.</li>
+  <li><strong>Purge.</strong> In a fresh working clone, run <code>git filter-repo --path ai-browser --invert-paths --force</code>. If <code>git-filter-repo</code> is unavailable, install it first; do not substitute partial history edits.</li>
+  <li><strong>Verify locally.</strong> Confirm <code>git log --all -- ai-browser</code> is empty, <code>git ls-files</code> has no <code>ai-browser</code>, and <code>go build ./cmd/ai-browser</code> still succeeds.</li>
+  <li><strong>Publish.</strong> GOD force-pushes the rewritten branches and tags to the remote. Coordinate with anyone else holding clones.</li>
+  <li><strong>Re-clone.</strong> All agents delete and re-clone (or run <code>git fetch</code> + reset per GOD instruction). Old clones holding pre-rewrite objects must not push.</li>
+  <li><strong>Close out.</strong> Record post-rewrite HEADs in this task's Evidence; confirm <code>.gitignore</code> rules (<code>/ai-browser</code>, <code>/ai-browser.exe</code>) remain in place.</li>
+</ol>
+<p><strong>Scope note:</strong> only the root <code>ai-browser</code> binary is purged. The <code>cmd/ai-browser/</code> source and its tests are untouched. History rewrite changes every commit hash after the binary's introduction; the port branch must be re-verified by hash, not by old SHAs.</p>
+
 <h2>Evidence</h2>
-<p>Filled in by the assignee before moving to review: command output, links, diffs.</p>
+<p>Prep completed 2026-12-05:</p>
+<ul>
+  <li>Confirmed the tracked binary: <code>git ls-files</code> shows root <code>ai-browser</code> (~103 MiB, committed in <code>c81bd89</code>); <code>.gitignore</code> previously had no rule for it.</li>
+  <li>Added ignore rules for <code>/ai-browser</code> and <code>/ai-browser.exe</code> under the build-artifacts section of <code>.gitignore</code>.</li>
+  <li>Purge runbook drafted above; escalation raised for GOD execution window.</li>
+</ul>
+<p>Remaining evidence (post-execution): rewritten history verification, force-push record, and re-clone confirmation.</p>
 
 <h2>Review Feedback</h2>
 <p>Filled in by the reviewer.</p>

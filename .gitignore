@@ -18,6 +18,10 @@
 # Build artifacts
 bin/
 
+# Built ai-browser sandbox binary (~100MB, never commit)
+/ai-browser
+/ai-browser.exe
+
 # Dependency directories (remove the comment below to ignore)
 vendor/
 

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike: DigitalOcean MicroVMs</title>
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Spike: DigitalOcean MicroVMs</h1>
+<p><span class="badge text-bg-success">Completed</span> 2026-12-05</p>
+
+<h2>Spike question</h2>
+<p>Does DigitalOcean provide MicroVMs, and how does the service compare with AWS Lambda MicroVMs for SwiftAI's possible future agent-sandbox use case?</p>
+
+<h2>Executive summary</h2>
+<p>Yes. DigitalOcean MicroVMs are generally available in MKC1 (Kansas City) as of 2026-11-17, after a public preview beginning on 2026-10-09. They are Firecracker-backed virtual machines that run a <code>linux/amd64</code> OCI container image with its own kernel, pause when idle, resume with memory/files/processes intact, and can be checkpointed, forked, commanded, inspected, and destroyed through the Control Panel, <code>doctl</code>, REST API, or official Go client.</p>
+<p>DigitalOcean is now the most attractive candidate for a future SwiftAI sandbox spike on price, operational flexibility, and developer ergonomics. AWS Lambda MicroVMs remain the stronger choice for multi-region availability, ARM/x86 choice, enterprise IAM/KMS/CloudTrail governance, and automatic 4x vertical scaling.</p>
+
+<h2>Verdict</h2>
+<p><strong>Promising future infrastructure primitive; do not adopt now.</strong></p>
+<p>If the roadmap later adds hosted agent workspaces, sandboxed code execution, eval/RL runs, or untrusted MCP tool execution, DigitalOcean MicroVMs should be evaluated alongside AWS Lambda MicroVMs. The best architecture remains a provider-independent <code>SandboxProvider</code> interface rather than product code coupled directly to either cloud.</p>
+<p>No adoption or AWS/DO resource provisioning should happen yet because the v1 port remains the priority and adding a cloud sandbox dependency is a technical architecture change requiring GOD approval.</p>
+
+<h2>Service model</h2>
+<ul>
+  <li>Each MicroVM runs one OCI image in an isolated Firecracker VM with its own kernel.</li>
+  <li>Images can be public container images or private images in DigitalOcean Container Registry.</li>
+  <li>Each MicroVM has authenticated HTTPS URLs; requests require an <code>Authorization: Bearer</code> token in the header.</li>
+  <li>Public networking is the default. VPC networking can reach private DigitalOcean resources.</li>
+  <li>Auto-pause is mandatory. Idle timeout defaults to 5 minutes and can be configured up to an account-specific maximum between 1 and 4 hours.</li>
+  <li>HTTP requests, commands, console sessions, and file transfers count as activity. CPU-only background work does not, so long-running jobs need heartbeats, commands, or an appropriate idle timeout.</li>
+  <li>A paused MicroVM does not expire and bills storage only. No documented maximum lifetime was found in the current limits.</li>
+  <li>Checkpoints capture memory and disk and can be used to create warmed-up MicroVMs. Fork creates copies from a running or paused MicroVM.</li>
+  <li>The API exposes command execution, file upload/download, console access, checkpointing, forking, URL management, and microVM-scoped access tokens.</li>
+</ul>
+
+<h2>DigitalOcean pricing</h2>
+<p>DigitalOcean charges per second for compute only while running, per GiB-month for used disk/checkpoint storage, and per GiB for public outbound transfer. Paused MicroVMs incur storage only.</p>
+<ul>
+  <li>Compute: <code>$0.022</code> per vCPU-hour plus <code>$0.0085</code> per GiB-hour.</li>
+  <li>Storage: <code>$0.05</code> per GiB-month on actual used disk and checkpoint storage.</li>
+  <li>Outbound data transfer with public networking: <code>$0.01</code> per GiB.</li>
+  <li>There are no documented compute charges for creating, pausing, resuming, or checkpoint creation.</li>
+  <li>Size prices while running: 1 vCPU/2 GiB <strong>$0.039/hour</strong>; 2/4 <strong>$0.078/hour</strong>; 4/8 <strong>$0.156/hour</strong>; 8/16 <strong>$0.312/hour</strong>; 16/32 <strong>$0.624/hour</strong>.</li>
+  <li>DigitalOcean's own example: a 2 vCPU/4 GiB agent workspace active 44 hours/month with 14 GiB stored and 5 GiB outbound costs about <strong>$4.18/month</strong>.</li>
+</ul>
+
+<h2>Comparison with AWS Lambda MicroVMs</h2>
+<p>AWS's equivalent 2 GB/1 vCPU ARM baseline costs about <code>$0.1261/hour</code> in us-east-1 before snapshot read/write charges. DigitalOcean's comparable 1 vCPU/2 GiB size costs <code>$0.039/hour</code>, roughly one third of AWS compute cost, and adds no per-suspend/resume snapshot-transfer charge. DigitalOcean storage is also cheaper (<code>$0.05</code> versus AWS <code>$0.08</code> per GB-month), while AWS still charges snapshot data written and read.</p>
+<p>DigitalOcean's 2 vCPU/4 GiB size costs <code>$0.078/hour</code>; AWS does not offer that exact ratio because it fixes memory at 2 GB per vCPU, so the equivalent AWS 4 GB/2 vCPU baseline is about <code>$0.2522/hour</code>.</p>
+<table class="table">
+  <thead>
+    <tr><th>Dimension</th><th>DigitalOcean MicroVMs</th><th>AWS Lambda MicroVMs</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Isolation</td><td>Firecracker microVM, own kernel</td><td>Firecracker microVM, own kernel</td></tr>
+    <tr><td>Maturity/availability</td><td>GA in MKC1 only as of 2026-11-17</td><td>GA since 2026-06-22, 21 regions by 2026-11-20</td></tr>
+    <tr><td>Image model</td><td>Standard OCI image, <code>linux/amd64</code>, public or DOCR</td><td>Dockerfile zip in S3 on Lambda-managed AL2023 base, snapshotted after initialization</td></tr>
+    <tr><td>Architecture</td><td>x86_64 only</td><td>ARM64 default; x86_64 on newer base images with regional exceptions</td></tr>
+    <tr><td>Compute scaling</td><td>Fixed sizes from 1 vCPU/2 GiB to 16 vCPU/32 GiB</td><td>Baseline 0.5-8 GB with automatic 4x vertical burst</td></tr>
+    <tr><td>Lifetime</td><td>No documented maximum lifetime; paused MicroVMs do not expire</td><td>Maximum 8 hours total, including suspended time</td></tr>
+    <tr><td>Idle model</td><td>Mandatory auto-pause; auto-resume optional; paused bills storage only</td><td>Optional idle policy; suspended bills snapshot storage only</td></tr>
+    <tr><td>Warm starts</td><td>Checkpoints and fork copies from memory/disk state</td><td>Image snapshots at build time; no general checkpoint/fork API found</td></tr>
+    <tr><td>Endpoint/auth</td><td>HTTPS URLs, HTTP or HTTP/2, team token or per-MicroVM access tokens</td><td>Dedicated HTTPS endpoint, JWE token scoped to MicroVM, ports, expiry; HTTP/2, gRPC, WebSockets</td></tr>
+    <tr><td>Control plane</td><td><code>doctl</code>, REST, godo Go client, Control Panel, DigitalOcean MCP tools</td><td>AWS API/CLI/SDK, IAM roles, CloudTrail, CloudWatch; Go SDK module exists</td></tr>
+    <tr><td>In-VM operations</td><td>Exec, file upload/download, console, checkpoints, fork</td><td>Application-defined APIs/hooks; shell ingress is development-oriented</td></tr>
+    <tr><td>Network controls</td><td>Public or VPC; public outbound allowlist; proxy credential injection for exact hosts</td><td>Public internet or VPC egress connector; port-scoped ingress; IAM/VPC governance</td></tr>
+    <tr><td>Enterprise controls</td><td>DigitalOcean secrets store, scoped API tokens, Insights telemetry</td><td>IAM build/execution roles, KMS in supported regions, CloudTrail, CloudWatch</td></tr>
+  </tbody>
+</table>
+
+<h2>DigitalOcean strengths for SwiftAI</h2>
+<ol>
+  <li><strong>Much lower compute cost.</strong> The base MicroVM shape is about one third of AWS's comparable baseline, with no snapshot read/write surcharge.</li>
+  <li><strong>No 8-hour lifecycle ceiling.</strong> A paused MicroVM can remain paused indefinitely, which better fits long-lived customer workspaces and durable agent sessions.</li>
+  <li><strong>Better sandbox ergonomics.</strong> First-class exec, file transfer, console, checkpoint, and fork APIs reduce the amount of custom worker protocol SwiftAI would need to build.</li>
+  <li><strong>Warm checkpoint/fork model.</strong> Checkpoints and forks are useful for evals, RL rollouts, parallel agent branches, and repeated environment setup.</li>
+  <li><strong>Strong outbound secret boundary.</strong> DigitalOcean can inject credentials at the platform proxy so code inside the MicroVM never holds the API key. This is directly relevant to agents that call model or tool APIs.</li>
+  <li><strong>Official Go support.</strong> <code>godo</code> already includes MicroVM create/list/get/update/pause/resume/delete, exec, console, files, URLs, access tokens, checkpoints, and fork operations.</li>
+</ol>
+
+<h2>DigitalOcean constraints and traps</h2>
+<ul>
+  <li>Only MKC1 is available, which is Kansas City, United States. This is a major latency and data-residency limitation for a UK/EU-facing product.</li>
+  <li>Only <code>linux/amd64</code> images are supported; no ARM option and no Docker-in-Docker.</li>
+  <li>Auto-pause cannot be disabled. CPU-only background work does not count as activity, so agents must heartbeat or use request/command activity.</li>
+  <li>Most creation settings are immutable: image, size, disk, environment variables, ports, networking, region, auto-resume, and outbound policy generally require a replacement MicroVM.</li>
+  <li>Outbound policies support only HTTP/HTTPS through the platform proxy; SSH, raw TCP/UDP, and direct database protocols fail under a policy. VPC networking supports private paths but uses different network controls.</li>
+  <li>Outbound credential injection requires clients to trust DigitalOcean's proxy CA; certificate-pinning clients fail.</li>
+  <li>Checkpoints inherit environment variables and outbound credentials. Deleting the source MicroVM can make its checkpoints unusable unless the platform retains the required stored values.</li>
+  <li>Fork is explicitly not idempotent; the control plane must record fork IDs and list copies before retrying.</li>
+  <li>Command execution is limited to 40 seconds and 4 MiB combined output; file transfers are limited to 64 MiB and 10 minutes.</li>
+  <li>MicroVM access tokens can reach only the MicroVM URL; they cannot run commands, open consoles, or transfer files. Team API tokens have broader power and must be tightly scoped.</li>
+  <li>I did not find MicroVMs listed on DigitalOcean's product SLA page. Treat production readiness as requiring explicit confirmation rather than assuming parity with Droplets or managed databases.</li>
+</ul>
+
+<h2>SwiftAI fit</h2>
+<p>Potential future uses are the same as for AWS: hosted agent workspaces, untrusted code execution, sandboxed MCP tools, eval/RL runs, repository analysis, and ephemeral CI-like jobs.</p>
+<p>DigitalOcean is especially interesting if SwiftAI wants:</p>
+<ul>
+  <li>Low-cost long-lived paused sessions.</li>
+  <li>Built-in exec/file/console primitives instead of a custom in-guest protocol.</li>
+  <li>Checkpoint/fork semantics for agent branching and evaluation.</li>
+  <li>Platform-injected outbound credentials for model/tool APIs.</li>
+</ul>
+<p>AWS remains preferable if SwiftAI needs:</p>
+<ul>
+  <li>Multi-region or EU/UK data residency now.</li>
+  <li>ARM workloads.</li>
+  <li>Automatic vertical burst within one MicroVM.</li>
+  <li>AWS IAM/KMS/CloudTrail/CloudWatch governance.</li>
+  <li>Explicit WebSocket/gRPC endpoint support.</li>
+  <li>A more mature quota and lifecycle API surface.</li>
+</ul>
+
+<h2>Strategic note</h2>
+<p>DigitalOcean is not only offering compute. Its Managed Agents preview combines Harness Runtime sandboxes with Action Gateway, a managed MCP-style tool gateway. That overlaps conceptually with SwiftAI's orchestration ambitions. If SwiftAI later offers hosted agent execution, DigitalOcean should be tracked both as a possible infrastructure provider and as a competitive product reference.</p>
+
+<h2>Recommended next step</h2>
+<p>Do not change the roadmap for the v1 port. If GOD later approves a sandbox experiment, run a bounded provider comparison rather than committing to one vendor:</p>
+<ol>
+  <li>Build a minimal Go worker image that exposes health, exec-equivalent behavior, file handling, streaming output, and graceful shutdown.</li>
+  <li>Measure cold start, warm resume, checkpoint restore, fork latency, and cost per completed session on DigitalOcean.</li>
+  <li>Repeat the same image on AWS Lambda MicroVMs for latency and governance comparison.</li>
+  <li>Verify WebSocket/SSE/gRPC behavior, outbound policy behavior, credential injection, token scoping, quotas, and MKC1 latency from the expected user base.</li>
+  <li>Only then decide whether to adopt a provider, keep both behind <code>SandboxProvider</code>, or remain provider-neutral.</li>
+</ol>
+
+<h2>Open questions</h2>
+<ol>
+  <li>What are DigitalOcean's measured cold-start, pause, resume, checkpoint-restore, and fork latencies for a Go worker?</li>
+  <li>What are the team-level MicroVM count, memory, disk, and idle-timeout limits on a paid plan?</li>
+  <li>Does MKC1 latency and data residency satisfy target customers, or is EU/UK residency mandatory?</li>
+  <li>Does the platform proxy credential injection work cleanly with Go HTTP clients and our chosen model/tool providers?</li>
+  <li>Are WebSockets or gRPC supported on MicroVM URLs beyond the console path?</li>
+  <li>What happens to paused MicroVMs and checkpoints during provider incidents or region maintenance?</li>
+</ol>
+
+<h2>Sources</h2>
+<ul>
+  <li><a href="https://www.digitalocean.com/products/microvms">DigitalOcean MicroVMs product page</a></li>
+  <li><a href="https://docs.digitalocean.com/products/microvms/">DigitalOcean MicroVMs documentation index and release notes</a></li>
+  <li><a href="https://docs.digitalocean.com/products/microvms/details/pricing/">DigitalOcean MicroVMs pricing</a></li>
+  <li><a href="https://docs.digitalocean.com/products/microvms/details/limits/">DigitalOcean MicroVMs limits</a></li>
+  <li><a href="https://docs.digitalocean.com/products/microvms/concepts/lifecycle/">DigitalOcean MicroVM lifecycle</a></li>
+  <li><a href="https://docs.digitalocean.com/products/microvms/concepts/networking-access/">DigitalOcean MicroVM networking and access</a></li>
+  <li><a href="https://docs.digitalocean.com/products/microvms/concepts/checkpoints/">DigitalOcean MicroVM checkpoints</a></li>
+  <li><a href="https://docs.digitalocean.com/products/microvms/how-to/restrict-outbound-traffic/">DigitalOcean outbound traffic restriction and credential injection</a></li>
+  <li><a href="https://docs.digitalocean.com/reference/godo/reference/microvms/">DigitalOcean godo MicroVMs Go client</a></li>
+  <li><a href="https://docs.digitalocean.com/reference/doctl/reference/compute/microvm/fork/">doctl MicroVM fork documentation</a></li>
+  <li><a href="https://www.digitalocean.com/blog/microvm-architecture">DigitalOcean MicroVM architecture blog</a></li>
+  <li><a href="https://www.digitalocean.com/blog/microvms-public-preview">DigitalOcean MicroVMs public preview announcement</a></li>
+  <li><a href="https://docs.digitalocean.com/products/managed-agents/">DigitalOcean Managed Agents documentation</a></li>
+  <li><a href="aws_lambda_microvms_spike.html">Related spike: AWS Lambda MicroVMs</a></li>
+</ul>
+</main>
+</body>
+</html>
