@@ -30,7 +30,7 @@
 <h2>Key Design Choices</h2>
 <ul>
   <li>Keep the agent brain, model credentials, GitHub App private key, vault access, audit state, and PR publishing in the trusted control plane.</li>
-  <li>Use one isolated workspace per task attempt; no sharing across customers or task attempts.</li>
+  <li>Use one isolated workspace per task attempt; no sharing across customers or task attempts. MicroVM isolation is the preferred customer-facing default because the measured unit cost is only cents per typical coding run; lightweight containers/WASM remain internal optimizations or funcstore backends rather than cost-driven replacements for the workspace boundary.</li>
   <li>Copy source into the workspace and export patches; do not place long-lived git credentials inside the workspace by default.</li>
   <li>Create draft PRs only after patch validation and verification evidence; no auto-merge in the proof of concept.</li>
   <li>Start the POC with an explicit OpenComputer build-versus-fork assessment; possible outcomes are custom build, selective reuse/fork, or reference-only.</li>

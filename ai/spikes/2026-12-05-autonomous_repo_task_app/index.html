@@ -18,6 +18,12 @@
 <h2>Conclusion</h2>
 <p><a href="conclusion.html">Read the recommendation</a> or <a href="architecture.html">view the current-system integration diagram</a>: yes, validate it as a separate product vertical, but only through a bounded proof of concept after GOD approval. Build a Go control plane with a provider-independent sandbox boundary, keep the agent brain and credentials outside the MicroVM, export patches instead of trusting in-VM git credentials, and create draft PRs only after verification. Fly.io Sprites is the leading first cloud POC candidate; Modal is the strongest fallback, while DigitalOcean and AWS remain useful comparators from the earlier MicroVM spike.</p>
 
+<h2>UI prototypes</h2>
+<ul>
+  <li><a href="../../../docs/prototype/autonomous-coding/index.html">v1 operations-console prototype</a> — detailed mission-control interface demonstrating the operations dashboard, task creation, plan approval, live transcript, MicroVM trust boundary, validation evidence, and draft-PR flow using fake data.</li>
+  <li><a href="../../../docs/prototype/autonomous-coding/v2/index.html">v2 simple Jules-inspired prototype</a> — deliberately minimal prompt-first interface focused on the POC workflow: describe task, review plan, approve execution, inspect result, publish draft PR.</li>
+</ul>
+
 <h2>Resources</h2>
 <ul class="list-group mb-4">
   <li class="list-group-item"><a href="resources/existing_microvm_spike.html">Existing MicroVM spike</a><div class="small">Prior AWS/DigitalOcean provider findings and constraints</div></li>

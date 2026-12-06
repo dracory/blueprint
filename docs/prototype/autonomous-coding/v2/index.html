@@ -1,0 +1,1205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwiftAI Code — Simple POC Prototype</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23171614'/%3E%3Cpath d='M20 36l9-18h15l-9 14h9L27 50l4-14z' fill='%23ffffff'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f7f6f1;
+  --surface: #fffefa;
+  --surface-soft: #f0eee7;
+  --ink: #191814;
+  --muted: #706e64;
+  --faint: #a09d92;
+  --line: #e4e1d7;
+  --line-strong: #d3cec0;
+  --accent: #146c54;
+  --accent-soft: #e4f3ed;
+  --accent-ink: #0c4a38;
+  --amber: #9a5b00;
+  --amber-soft: #fff2d7;
+  --blue: #245b9e;
+  --blue-soft: #e8f0fb;
+  --red: #a43b3b;
+  --red-soft: #fbe9e7;
+  --shadow: 0 20px 60px rgba(40, 37, 28, 0.08);
+  --radius-lg: 26px;
+  --radius-md: 18px;
+  --radius-sm: 12px;
+}
+
+* { box-sizing: border-box; }
+
+html {
+  min-height: 100%;
+  background: var(--bg);
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  color: var(--ink);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background:
+    radial-gradient(circle at top left, rgba(20, 108, 84, 0.08), transparent 34rem),
+    var(--bg);
+}
+
+button, input, textarea, select { font: inherit; }
+button { color: inherit; }
+
+button, a, textarea, select { -webkit-tap-highlight-color: transparent; }
+
+.app {
+  width: min(100%, 1080px);
+  margin: 0 auto;
+  padding: 20px clamp(16px, 4vw, 40px) 64px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0 28px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  color: white;
+  background: var(--ink);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.brand-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-copy strong {
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.prototype-badge {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  background: rgba(255,255,255,0.52);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.connection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.connection-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: #2f9b67;
+  box-shadow: 0 0 0 4px rgba(47, 155, 103, 0.12);
+}
+
+.view { display: none; }
+.view.active { display: block; }
+
+.hero {
+  max-width: 720px;
+  margin: 22px auto 28px;
+  text-align: center;
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: clamp(2.1rem, 6vw, 4.7rem);
+  line-height: 0.98;
+  letter-spacing: -0.075em;
+  font-weight: 760;
+}
+
+.hero p {
+  max-width: 560px;
+  margin: 18px auto 0;
+  color: var(--muted);
+  font-size: clamp(1rem, 2vw, 1.16rem);
+  line-height: 1.55;
+}
+
+.composer {
+  overflow: hidden;
+  margin: 0 auto;
+  max-width: 790px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.repository-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--line);
+}
+
+.repo-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  background: white;
+  cursor: pointer;
+}
+
+.repo-select svg { flex: 0 0 auto; }
+.repo-select span {
+  overflow: hidden;
+  max-width: 260px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.branch {
+  color: var(--muted);
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+
+.prompt-input {
+  display: block;
+  width: 100%;
+  min-height: 124px;
+  padding: 22px 22px 12px;
+  border: 0;
+  resize: vertical;
+  outline: none;
+  color: var(--ink);
+  background: transparent;
+  font-size: 1.08rem;
+  line-height: 1.5;
+}
+
+.prompt-input::placeholder { color: var(--faint); }
+
+.composer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px 14px;
+}
+
+.context-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--surface-soft);
+  font-size: 0.82rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.chip.secure {
+  color: var(--accent-ink);
+  border-color: rgba(20, 108, 84, 0.18);
+  background: var(--accent-soft);
+}
+
+.primary-button,
+.secondary-button,
+.quiet-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-weight: 720;
+  text-decoration: none;
+  transition: transform 150ms ease, background 150ms ease, border-color 150ms ease;
+}
+
+.primary-button {
+  padding: 11px 17px;
+  border: 1px solid var(--ink);
+  color: white;
+  background: var(--ink);
+}
+
+.primary-button:hover,
+.primary-button:focus-visible {
+  transform: translateY(-1px);
+  background: #000;
+  outline: none;
+}
+
+.secondary-button {
+  padding: 10px 15px;
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  background: white;
+}
+
+.secondary-button:hover,
+.secondary-button:focus-visible {
+  transform: translateY(-1px);
+  border-color: #aaa59a;
+  outline: none;
+}
+
+.quiet-button {
+  padding: 9px 11px;
+  border: 0;
+  color: var(--muted);
+  background: transparent;
+}
+
+.quiet-button:hover,
+.quiet-button:focus-visible {
+  color: var(--ink);
+  background: rgba(0,0,0,0.045);
+  outline: none;
+}
+
+.trust-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 14px auto 0;
+  max-width: 790px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  text-align: center;
+}
+
+.section-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 42px 0 14px;
+}
+
+.section-header h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+}
+
+.section-header span {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.task-list {
+  display: grid;
+  gap: 10px;
+}
+
+.task-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  color: inherit;
+  background: rgba(255, 254, 250, 0.76);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 150ms ease, background 150ms ease, border-color 150ms ease;
+}
+
+.task-card:hover,
+.task-card:focus-visible {
+  transform: translateY(-1px);
+  border-color: var(--line-strong);
+  background: var(--surface);
+  outline: none;
+}
+
+.status-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.status-approval .status-icon { color: var(--amber); background: var(--amber-soft); }
+.status-running .status-icon { color: var(--blue); background: var(--blue-soft); }
+.status-ready .status-icon { color: var(--accent); background: var(--accent-soft); }
+.status-failed .status-icon { color: var(--red); background: var(--red-soft); }
+
+.task-main { min-width: 0; }
+
+.task-title {
+  overflow: hidden;
+  margin: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.98rem;
+  font-weight: 720;
+  letter-spacing: -0.015em;
+}
+
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.task-state {
+  justify-self: end;
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 760;
+  white-space: nowrap;
+}
+
+.status-approval .task-state,
+.task-state.status-approval { color: var(--amber); background: var(--amber-soft); }
+.status-running .task-state,
+.task-state.status-running { color: var(--blue); background: var(--blue-soft); }
+.status-ready .task-state,
+.task-state.status-ready { color: var(--accent); background: var(--accent-soft); }
+.status-failed .task-state,
+.task-state.status-failed { color: var(--red); background: var(--red-soft); }
+
+.empty-hint {
+  margin: 18px 0 0;
+  padding: 18px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 18px;
+  color: var(--muted);
+  background: rgba(255,255,255,0.42);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 8px 0 22px;
+}
+
+.back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  font-weight: 680;
+}
+
+.back-button:hover,
+.back-button:focus-visible {
+  color: var(--ink);
+  background: rgba(0,0,0,0.045);
+  outline: none;
+}
+
+.detail-title-wrap {
+  max-width: 800px;
+}
+
+.detail-title-wrap h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 5vw, 3.4rem);
+  line-height: 1.04;
+  letter-spacing: -0.06em;
+}
+
+.detail-subtitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 13px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 18px;
+  align-items: start;
+  margin-top: 28px;
+}
+
+.card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: 0 12px 40px rgba(40, 37, 28, 0.045);
+}
+
+.card.pad { padding: 22px; }
+
+.card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.card-title h2 {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+}
+
+.card-title span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.plan-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-list li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 11px;
+  align-items: start;
+}
+
+.step-number {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.plan-list strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 0.94rem;
+}
+
+.plan-list p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.progress-shell {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--surface-soft);
+}
+
+.progress-bar {
+  width: 48%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--blue);
+  transition: width 400ms ease;
+}
+
+.activity-list {
+  display: grid;
+  gap: 0;
+  margin-top: 18px;
+}
+
+.activity-item {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.activity-item:first-child { border-top: 0; }
+.activity-item time {
+  color: var(--faint);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+.activity-item span { color: var(--muted); line-height: 1.45; }
+
+.diff-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.diff-stat strong {
+  font-size: 2rem;
+  letter-spacing: -0.06em;
+}
+
+.diff-stat span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.file-list {
+  display: grid;
+  gap: 8px;
+}
+
+.file-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: rgba(247,246,241,0.58);
+  font-size: 0.87rem;
+}
+
+.file-row code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.file-row span {
+  color: var(--muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.test-pass {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  color: var(--accent-ink);
+  font-size: 0.9rem;
+  font-weight: 680;
+}
+
+.side-stack {
+  display: grid;
+  gap: 14px;
+}
+
+.mini-card {
+  padding: 17px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: rgba(255,254,250,0.72);
+}
+
+.mini-card h3 {
+  margin: 0 0 12px;
+  font-size: 0.86rem;
+  letter-spacing: -0.01em;
+}
+
+.meta-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.meta-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 0.84rem;
+}
+
+.meta-list dt { color: var(--muted); }
+.meta-list dd { margin: 0; font-weight: 680; text-align: right; }
+
+.isolation-note {
+  display: grid;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.isolation-note strong {
+  color: var(--accent-ink);
+  font-size: 0.86rem;
+}
+
+.toast {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 20;
+  max-width: min(420px, calc(100vw - 36px));
+  padding: 13px 16px;
+  border: 1px solid rgba(20, 108, 84, 0.16);
+  border-radius: 16px;
+  color: var(--accent-ink);
+  background: #f2fbf7;
+  box-shadow: 0 18px 50px rgba(20, 108, 84, 0.12);
+  font-size: 0.9rem;
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: 180ms ease;
+}
+
+.toast.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.demo-note {
+  margin-top: 20px;
+  color: var(--faint);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+@media (max-width: 820px) {
+  .app { padding-top: 14px; }
+  .detail-grid { grid-template-columns: 1fr; }
+  .side-stack { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 620px) {
+  .topbar { align-items: flex-start; }
+  .connection span:last-child { display: none; }
+  .hero { margin-top: 10px; text-align: left; }
+  .hero p { margin-left: 0; }
+  .repository-bar { align-items: flex-start; flex-direction: column; }
+  .composer-footer { align-items: stretch; flex-direction: column; }
+  .composer-footer .primary-button { width: 100%; }
+  .trust-note { justify-content: flex-start; text-align: left; }
+  .task-card { grid-template-columns: auto minmax(0, 1fr); }
+  .task-state { grid-column: 2; justify-self: start; }
+  .section-header { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .detail-header { align-items: flex-start; }
+  .detail-header .prototype-badge { display: none; }
+  .activity-item { grid-template-columns: 1fr; gap: 4px; }
+  .action-row .primary-button,
+  .action-row .secondary-button { width: 100%; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand" aria-label="SwiftAI Code">
+      <div class="brand-mark">S</div>
+      <div class="brand-copy">
+        <strong>SwiftAI Code</strong>
+        <span class="prototype-badge">POC v2</span>
+      </div>
+    </div>
+    <div class="connection" aria-label="GitHub connected">
+      <span class="connection-dot" aria-hidden="true"></span>
+      <span>GitHub connected</span>
+    </div>
+  </header>
+
+  <main>
+    <section id="home-view" class="view active" aria-labelledby="home-title">
+      <div class="hero">
+        <h1 id="home-title">What should the agent work on?</h1>
+        <p>Describe the outcome. SwiftAI prepares a plan, works in an isolated MicroVM, and returns a draft pull request for review.</p>
+      </div>
+
+      <form class="composer" id="task-form">
+        <div class="repository-bar">
+          <button class="repo-select" type="button" aria-label="Choose repository">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38l-.01-1.49c-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z" fill="currentColor"/>
+            </svg>
+            <span>swiftai/platform</span>
+          </button>
+          <div class="branch">branch: <strong>main</strong></div>
+        </div>
+
+        <textarea class="prompt-input" id="prompt-input" aria-label="Task prompt" placeholder="Fix the expired session redirect loop and add regression tests."></textarea>
+
+        <div class="composer-footer">
+          <div class="context-chips" aria-label="Execution defaults">
+            <span class="chip secure">MicroVM isolated</span>
+            <span class="chip">Plan approval required</span>
+            <span class="chip">Draft PR only</span>
+          </div>
+          <button class="primary-button" type="submit">
+            Create task
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </form>
+
+      <div class="trust-note">
+        <span aria-hidden="true">ⓘ</span>
+        <span>Repositories enter the workspace; credentials stay in the control plane.</span>
+      </div>
+
+      <div class="section-header">
+        <h2>Recent tasks</h2>
+        <span>3 active</span>
+      </div>
+
+      <div class="task-list" id="task-list" aria-label="Recent tasks"></div>
+
+      <p class="empty-hint">No dashboards, queues, or configuration pages in the POC. The primary workflow is prompt → plan → review → draft PR.</p>
+    </section>
+
+    <section id="detail-view" class="view" aria-labelledby="detail-title">
+      <div class="detail-header">
+        <button class="back-button" id="back-button" type="button">← Tasks</button>
+        <span class="prototype-badge">Prototype demo</span>
+      </div>
+
+      <div class="detail-title-wrap">
+        <h1 id="detail-title"></h1>
+        <div class="detail-subtitle" id="detail-subtitle"></div>
+      </div>
+
+      <div class="detail-grid">
+        <div id="detail-main"></div>
+        <aside class="side-stack" aria-label="Task details">
+          <div class="mini-card">
+            <h3>Run details</h3>
+            <dl class="meta-list" id="detail-meta"></dl>
+          </div>
+          <div class="mini-card isolation-note">
+            <strong>Isolation is quiet by design.</strong>
+            <span>Execution happens in a disposable MicroVM. Source goes in; a patch comes out. Model keys and GitHub credentials never enter the workspace.</span>
+          </div>
+          <button class="quiet-button" id="simulate-button" type="button">Simulate progress</button>
+        </aside>
+      </div>
+
+      <p class="demo-note">Static prototype. Data is illustrative.</p>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const tasks = {
+  redirect: {
+    id: 'redirect',
+    title: 'Fix expired session redirect loop',
+    repo: 'swiftai/platform',
+    branch: 'main',
+    status: 'approval',
+    statusLabel: 'Plan ready',
+    icon: '!',
+    time: '2 minutes ago',
+    cost: '$0.00',
+    runtime: 'Not started',
+    progress: 18,
+    plan: [
+      ['Reproduce the redirect loop', 'Add a failing regression test around expired sessions and the login return path.'],
+      ['Trace session middleware', 'Inspect cookie expiry, redirect target validation, and the post-login return URL handling.'],
+      ['Patch the narrowest cause', 'Prefer a focused middleware fix over changing router behavior globally.'],
+      ['Validate and export patch', 'Run auth tests, then export only the workspace diff for control-plane review.']
+    ],
+    activity: [
+      ['09:41', 'Repository cloned into disposable MicroVM.'],
+      ['09:42', 'AGENTS.md and authentication middleware inspected.'],
+      ['09:43', 'Plan generated. Waiting for approval before editing files.']
+    ],
+    files: []
+  },
+  parser: {
+    id: 'parser',
+    title: 'Add tests for query string parser',
+    repo: 'swiftai/platform',
+    branch: 'main',
+    status: 'running',
+    statusLabel: 'Running',
+    icon: '…',
+    time: '14 minutes ago',
+    cost: '$0.02',
+    runtime: '11 min',
+    progress: 56,
+    plan: [
+      ['Map existing parser behavior', 'Read parser implementation and identify untested edge cases.'],
+      ['Add table-driven tests', 'Cover duplicate keys, encoding errors, empty values, and malformed input.'],
+      ['Run focused and full tests', 'Execute parser tests first, then the repository test suite.']
+    ],
+    activity: [
+      ['09:20', 'Plan approved. Workspace execution started.'],
+      ['09:24', 'Parser edge cases mapped.'],
+      ['09:27', 'Regression tests added.'],
+      ['09:31', 'Focused tests passing. Running full suite.']
+    ],
+    files: []
+  },
+  dependency: {
+    id: 'dependency',
+    title: 'Upgrade markdown renderer dependency',
+    repo: 'swiftai/docs',
+    branch: 'main',
+    status: 'ready',
+    statusLabel: 'Ready to publish',
+    icon: '✓',
+    time: '38 minutes ago',
+    cost: '$0.04',
+    runtime: '24 min',
+    progress: 100,
+    plan: [
+      ['Upgrade dependency', 'Move markdown renderer to the approved version and update lockfile.'],
+      ['Adapt breaking changes', 'Update renderer configuration for the new API.'],
+      ['Validate documentation rendering', 'Run tests and inspect representative output.']
+    ],
+    activity: [
+      ['08:52', 'Plan approved. Workspace execution started.'],
+      ['09:05', 'Dependency upgraded and API usage migrated.'],
+      ['09:12', 'Tests passed. Patch exported.'],
+      ['09:14', 'Draft pull request prepared. Waiting for publish approval.']
+    ],
+    files: [
+      ['go.mod', '+1 −1'],
+      ['go.sum', '+4 −4'],
+      ['internal/docs/renderer.go', '+18 −9'],
+      ['internal/docs/renderer_test.go', '+32 −0']
+    ]
+  }
+};
+
+let currentTaskId = 'redirect';
+let toastTimer;
+
+const homeView = document.getElementById('home-view');
+const detailView = document.getElementById('detail-view');
+const taskList = document.getElementById('task-list');
+const toast = document.getElementById('toast');
+const simulateButton = document.getElementById('simulate-button');
+
+function statusClass(task) {
+  return `status-${task.status}`;
+}
+
+function renderTaskList() {
+  taskList.innerHTML = Object.values(tasks).map(task => `
+    <button class="task-card ${statusClass(task)}" type="button" data-task-id="${task.id}">
+      <span class="status-icon" aria-hidden="true">${task.icon}</span>
+      <span class="task-main">
+        <span class="task-title">${task.title}</span>
+        <span class="task-meta">
+          <span>${task.repo}</span>
+          <span>·</span>
+          <span>${task.branch}</span>
+          <span>·</span>
+          <span>${task.time}</span>
+        </span>
+      </span>
+      <span class="task-state">${task.statusLabel}</span>
+    </button>
+  `).join('');
+
+  taskList.querySelectorAll('[data-task-id]').forEach(button => {
+    button.addEventListener('click', () => openTask(button.dataset.taskId));
+  });
+}
+
+function planTemplate(task) {
+  return `
+    <section class="card pad">
+      <div class="card-title">
+        <h2>Plan</h2>
+        <span>${task.plan.length} steps</span>
+      </div>
+      <ol class="plan-list">
+        ${task.plan.map((step, index) => `
+          <li>
+            <span class="step-number">${index + 1}</span>
+            <div><strong>${step[0]}</strong><p>${step[1]}</p></div>
+          </li>
+        `).join('')}
+      </ol>
+      ${task.status === 'approval' ? `
+        <div class="action-row">
+          <button class="primary-button" id="approve-plan" type="button">Approve plan</button>
+          <button class="secondary-button" type="button" data-demo-action="edit">Ask for changes</button>
+        </div>
+      ` : ''}
+    </section>
+  `;
+}
+
+function activityTemplate(task) {
+  return `
+    <div class="activity-list">
+      ${task.activity.map(item => `
+        <div class="activity-item">
+          <time>${item[0]}</time>
+          <span>${item[1]}</span>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function runningTemplate(task) {
+  return `
+    <section class="card pad">
+      <div class="card-title">
+        <h2>Working in MicroVM</h2>
+        <span>${task.progress}%</span>
+      </div>
+      <div class="progress-shell" aria-label="Run progress">
+        <div class="progress-bar" style="width: ${task.progress}%"></div>
+      </div>
+      ${activityTemplate(task)}
+    </section>
+  `;
+}
+
+function readyTemplate(task) {
+  return `
+    <section class="card pad">
+      <div class="card-title">
+        <h2>Review changes</h2>
+        <span>Draft PR ready</span>
+      </div>
+      <div class="diff-stat">
+        <strong>${task.files.length}</strong>
+        <span>files changed · patch exported from MicroVM</span>
+      </div>
+      <div class="file-list">
+        ${task.files.map(file => `
+          <div class="file-row"><code>${file[0]}</code><span>${file[1]}</span></div>
+        `).join('')}
+      </div>
+      <div class="test-pass">✓ Tests passed in isolated workspace</div>
+      <div class="action-row">
+        <button class="primary-button" id="publish-pr" type="button">Publish draft PR</button>
+        <button class="secondary-button" type="button" data-demo-action="inspect">Inspect patch</button>
+      </div>
+    </section>
+  `;
+}
+
+function detailMainTemplate(task) {
+  if (task.status === 'approval') return planTemplate(task);
+  if (task.status === 'running') return runningTemplate(task);
+  return readyTemplate(task);
+}
+
+function renderMeta(task) {
+  const rows = [
+    ['Repository', task.repo],
+    ['Branch', task.branch],
+    ['Workspace', 'Disposable MicroVM'],
+    ['Runtime', task.runtime],
+    ['Infra cost', task.cost],
+    ['Publishing', 'Draft PR only']
+  ];
+
+  document.getElementById('detail-meta').innerHTML = rows.map(row => `
+    <div><dt>${row[0]}</dt><dd>${row[1]}</dd></div>
+  `).join('');
+}
+
+function bindDetailActions(task) {
+  const approve = document.getElementById('approve-plan');
+  if (approve) {
+    approve.addEventListener('click', () => {
+      task.status = 'running';
+      task.statusLabel = 'Running';
+      task.icon = '…';
+      task.runtime = '1 min';
+      task.cost = '$0.01';
+      task.progress = 24;
+      task.activity.push(['now', 'Plan approved. File editing started in the isolated workspace.']);
+      showToast('Plan approved. Execution started in the MicroVM.');
+      openTask(task.id);
+    });
+  }
+
+  const publish = document.getElementById('publish-pr');
+  if (publish) {
+    publish.addEventListener('click', () => {
+      showToast('Draft PR published by the control plane. No credentials entered the workspace.');
+    });
+  }
+
+  document.querySelectorAll('[data-demo-action]').forEach(button => {
+    button.addEventListener('click', () => showToast('Prototype placeholder: this action is not implemented.'));
+  });
+}
+
+function openTask(taskId) {
+  const task = tasks[taskId];
+  currentTaskId = taskId;
+  document.getElementById('detail-title').textContent = task.title;
+  document.getElementById('detail-subtitle').innerHTML = `
+    <span class="task-state ${statusClass(task)}" style="padding: 5px 9px; border-radius: 999px;">${task.statusLabel}</span>
+    <span>${task.repo}</span>
+    <span>·</span>
+    <span>${task.branch}</span>
+    <span>·</span>
+    <span>${task.time}</span>
+  `;
+  document.getElementById('detail-main').innerHTML = detailMainTemplate(task);
+  renderMeta(task);
+  bindDetailActions(task);
+  simulateButton.style.display = task.status === 'running' ? 'inline-flex' : 'none';
+  homeView.classList.remove('active');
+  detailView.classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function showToast(message) {
+  toast.textContent = message;
+  toast.classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('visible'), 3200);
+}
+
+document.getElementById('back-button').addEventListener('click', () => {
+  detailView.classList.remove('active');
+  homeView.classList.add('active');
+  renderTaskList();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+document.getElementById('task-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = document.getElementById('prompt-input');
+  const title = input.value.trim() || 'Untitled repository task';
+  const id = `task-${Date.now()}`;
+  tasks[id] = {
+    id,
+    title,
+    repo: 'swiftai/platform',
+    branch: 'main',
+    status: 'approval',
+    statusLabel: 'Plan ready',
+    icon: '!',
+    time: 'just now',
+    cost: '$0.00',
+    runtime: 'Not started',
+    progress: 12,
+    plan: [
+      ['Understand the request', 'Inspect the relevant repository files and constraints before editing.'],
+      ['Implement the smallest safe change', 'Make focused changes and avoid unrelated refactors.'],
+      ['Validate and export patch', 'Run targeted tests, then return a patch for review.']
+    ],
+    activity: [['now', 'Task created. Repository analysis started in a disposable MicroVM.']],
+    files: []
+  };
+  input.value = '';
+  renderTaskList();
+  showToast('Task created. A plan is ready for review.');
+  openTask(id);
+});
+
+simulateButton.addEventListener('click', () => {
+  const task = tasks[currentTaskId];
+  if (!task || task.status !== 'running') return;
+  task.progress = Math.min(100, task.progress + 18);
+  task.activity.push(['now', task.progress >= 100 ? 'Tests passed. Patch exported for review.' : 'Execution progressed. Workspace state checkpointed.']);
+  if (task.progress >= 100) {
+    task.status = 'ready';
+    task.statusLabel = 'Ready to publish';
+    task.icon = '✓';
+    task.files = [
+      ['internal/auth/session.go', '+26 −11'],
+      ['internal/auth/session_test.go', '+48 −0']
+    ];
+    showToast('Execution complete. Patch is ready to review.');
+  } else {
+    showToast('Progress updated.');
+  }
+  openTask(task.id);
+});
+
+renderTaskList();
+</script>
+</body>
+</html>

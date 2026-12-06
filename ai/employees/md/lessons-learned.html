@@ -57,6 +57,10 @@
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
 <article class="mb-4">
+  <h3>Unit economics: State cost per single execution before aggregate cost (2026-12-06)</h3>
+  <p><strong>When discussing infrastructure cost, state the single-unit cost before thousand-unit aggregates; otherwise cheap units can sound expensive.</strong> MicroVM figures such as $20–$40 per 1,000 30-minute runs correspond to only about $0.02–$0.04 per run. GOD's conclusion was correct: at that unit cost, MicroVM isolation is the proper default for autonomous coding workspaces, while lightweight sandboxes remain performance/density optimizations rather than cost-driven substitutes.</p>
+</article>
+<article class="mb-4">
   <h3>Sandbox economics: Route isolation by trust tier, not one maximum-cost default (2026-12-06)</h3>
   <p><strong>Measure sandboxing as cost per successful outcome and route work by explicit trust tier: wazero for pure functions, lightweight native sandboxes for short executions, organization-scoped containers for lower-risk private work, and MicroVMs only where cross-tenant or high-risk isolation justifies the cost.</strong> GOD's concern about MicroVM cost is valid even when absolute MVP costs look small. The answer is neither to dismiss cost nor weaken all execution; it is to make isolation level a policy-controlled routing decision with budgets, runtime caps, snapshots, and retry limits.</p>
 </article>

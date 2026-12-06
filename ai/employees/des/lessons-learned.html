@@ -32,6 +32,18 @@
 <section id="entries">
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
+<article class="mb-4">
+  <h3>Agent UX prototypes: Show the current decision, not the whole system (2026-12-06)</h3>
+  <p><strong>For early agentic-product POCs, reduce the interface to the user's current decision rather than exposing the full operational system.</strong> The Jules-inspired autonomous coding prototype worked better as a prompt-first flow with only three moments: describe the task, approve the plan, and review/publish the result. Infrastructure details such as MicroVM isolation and credential boundaries can remain present as quiet reassurance instead of becoming another dashboard.</p>
+</article>
+<article class="mb-4">
+  <h3>Security architecture prototypes: Make the trust boundary visible (2026-12-06)</h3>
+  <p><strong>For security-heavy product concepts, the trust boundary should be a first-class UI object, not merely implementation documentation.</strong> The autonomous coding prototype worked best when the credentialless MicroVM boundary appeared in the sidebar, overview hero, live-run evidence, task creation summary, and a dedicated trust-boundary screen. Repetition is intentional in a prototype because it teaches the product's core safety model while users inspect ordinary workflow screens.</p>
+</article>
+<article class="mb-4">
+  <h3>Static prototypes: Verify small-viewport overflow explicitly (2026-12-06)</h3>
+  <p><strong>Static dashboard prototypes need explicit mobile scrollWidth checks because tables and grid children often force horizontal page overflow even when the desktop layout looks correct.</strong> The autonomous coding prototype initially overflowed at 375 px because table/grid children had implicit minimum widths. Adding min-width resets and moving horizontal scrolling into the table container fixed every screen; visual inspection alone would not have caught it reliably.</p>
+</article>
 </section>
 </main>
 </body>
