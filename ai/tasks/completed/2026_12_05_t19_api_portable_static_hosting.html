@@ -19,7 +19,7 @@
 </dl>
 
 <h2>Description</h2>
-<p>Per <a href="../../decisions/2026_12_05_static_frontend_api_decoupling.html">decision 2026_12_05_static_frontend_api_decoupling</a>, the product UI is a standalone static app and the Go app is the API backend. For now the Go binary keeps serving <code>public/</code> itself (easier development), but the API must be genuinely portable so the static app can be hosted anywhere later. This task makes the API cross-origin ready without changing the v1 contract.</p>
+<p>Per <a href="../../decisions/archive/2026_12_05_static_frontend_api_decoupling.html">decision 2026_12_05_static_frontend_api_decoupling</a>, the product UI is a standalone static app and the Go app is the API backend. For now the Go binary keeps serving <code>public/</code> itself (easier development), but the API must be genuinely portable so the static app can be hosted anywhere later. This task makes the API cross-origin ready without changing the v1 contract.</p>
 
 <h2>Requirements</h2>
 <ol>
@@ -40,8 +40,8 @@
 
 <h2>Dependencies</h2>
 <ul>
-  <li><a href="../../decisions/2026_12_05_static_frontend_api_decoupling.html">Decision: Decouple Static Frontend from Go API Backend</a></li>
-  <li><a href="../pending/2026_12_05_t18_split_admin_user_interfaces.html">T18</a> (UI split) is independent but shares the <code>public/</code> tree — sequence after or coordinate file moves.</li>
+  <li><a href="../../decisions/archive/2026_12_05_static_frontend_api_decoupling.html">Decision: Decouple Static Frontend from Go API Backend</a></li>
+  <li><a href="../completed/2026_12_05_t18_split_admin_user_interfaces.html">T18</a> (UI split) is independent but shares the <code>public/</code> tree — sequence after or coordinate file moves.</li>
 </ul>
 
 <h2>Notes</h2>

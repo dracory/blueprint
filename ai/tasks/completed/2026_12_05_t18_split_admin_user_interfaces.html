@@ -19,7 +19,7 @@
 </dl>
 
 <h2>Description</h2>
-<p>Split the product UI into a user area under <code>/user/*</code> and an admin area under <code>/admin/*</code>, per <a href="../../decisions/2026_12_05_split_admin_user_interfaces.html">decision 2026_12_05_split_admin_user_interfaces</a>. Today the entire dashboard is served statically at <code>/dashboard/*</code> via the embedded <code>public/</code> filesystem and <code>WithStaticFallback</code>, with admin-managed pages (providers, models, MCPs) mixed in with user pages (chats, personas, prompts).</p>
+<p>Split the product UI into a user area under <code>/user/*</code> and an admin area under <code>/admin/*</code>, per <a href="../../decisions/archive/2026_12_05_split_admin_user_interfaces.html">decision 2026_12_05_split_admin_user_interfaces</a>. Today the entire dashboard is served statically at <code>/dashboard/*</code> via the embedded <code>public/</code> filesystem and <code>WithStaticFallback</code>, with admin-managed pages (providers, models, MCPs) mixed in with user pages (chats, personas, prompts).</p>
 
 <h2>Requirements</h2>
 <ol>
@@ -56,7 +56,7 @@
 
 <h2>Dependencies</h2>
 <ul>
-  <li><a href="../../decisions/2026_12_05_split_admin_user_interfaces.html">Decision: Split Admin and User Interfaces</a></li>
+  <li><a href="../../decisions/archive/2026_12_05_split_admin_user_interfaces.html">Decision: Split Admin and User Interfaces</a></li>
   <li>T14 authorization model (admin-managed providers/models/MCP; user-owned prompts/personas)</li>
   <li><a href="../in_progress/2026_12_03_t12_verify_harden_port.html">T12</a> is awaiting the production cutover window; landing this before cutover keeps deployed smoke tests on the final URL scheme.</li>
 </ul>

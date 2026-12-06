@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Decision: Decouple Static Frontend from Go API Backend</title>
-<script src="../assets/site.js"></script>
+<script src="../../assets/site.js"></script>
 </head>
 <body>
 <main class="container py-4">
@@ -13,9 +13,9 @@
   <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_05_static_frontend_api_decoupling</dd>
   <dt class="col-sm-3">Date</dt><dd class="col-sm-9">2026-12-05</dd>
   <dt class="col-sm-3">Decided by</dt><dd class="col-sm-9">GOD (directive), recorded by MD</dd>
-  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Approved</span></dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-secondary">Superseded</span></dd>
   <dt class="col-sm-3">Supersedes</dt><dd class="col-sm-9">None</dd>
-  <dt class="col-sm-3">Superseded by</dt><dd class="col-sm-9">None</dd>
+  <dt class="col-sm-3">Superseded by</dt><dd class="col-sm-9"><a href="../2026_12_06_static_frontend_headless_auth_contract.html">2026_12_06_static_frontend_headless_auth_contract.html</a></dd>
 </dl>
 
 <h2>Context</h2>
@@ -41,7 +41,7 @@
   <li>Go backend: CORS middleware/config, headless auth wiring, optional static-fallback retention for dev.</li>
   <li>Static app: unchanged credential model; gains portability (any static host).</li>
   <li>Deployment: standalone static hosting is deferred — the Go binary serves the UI for now. The decoupling work is therefore limited to making the API genuinely portable (CORS, token auth, no UI-path assumptions), not to standing up a separate host.</li>
-  <li>Implementation tracked as <a href="../tasks/pending/2026_12_05_t19_decouple_frontend_api_backend.html">T19</a> (decoupling + CORS) and <a href="../tasks/pending/2026_12_05_t20_headless_dracory_auth.html">T20</a> (headless auth adoption).</li>
+  <li>Implementation tracked as <a href="../../tasks/completed/2026_12_05_t19_api_portable_static_hosting.html">T19</a> (decoupling + CORS) and <a href="../../tasks/in_progress/2026_12_05_t20_headless_dracory_auth.html">T20</a> (headless auth adoption).</li>
 </ul>
 
 <h2>GOD Approval Required</h2>

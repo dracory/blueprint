@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision: Static Frontend Headless Auth Contract</title>
+<script src="../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Decision: Static Frontend Headless Auth Contract</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_06_static_frontend_headless_auth_contract</dd>
+  <dt class="col-sm-3">Date</dt><dd class="col-sm-9">2026-12-06</dd>
+  <dt class="col-sm-3">Decided by</dt><dd class="col-sm-9">GOD, recorded by MD</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Approved</span></dd>
+  <dt class="col-sm-3">Supersedes</dt><dd class="col-sm-9">2026_12_05_static_frontend_api_decoupling; 2026_12_05_split_admin_user_interfaces</dd>
+  <dt class="col-sm-3">Superseded by</dt><dd class="col-sm-9">None</dd>
+</dl>
+
+<h2>Context</h2>
+<p>SwiftAI's product frontend is a standalone static application. It is currently embedded and served by the Go binary for development convenience, but it must remain portable to a static host such as Netlify. Verification for T20 exposed an architectural conflict: <code>/api/auth/login</code> issues only a Bearer token, while the embedded <code>/user/*</code> and <code>/admin/*</code> pages were still protected by cookie-based server middleware. A successful headless login therefore could not reach the Go-hosted product pages without a second cookie credential.</p>
+<p>The earlier static-frontend and UI-split decisions correctly established the static/API split and the <code>/user/*</code>, <code>/admin/*</code>, and <code>/dashboard/*</code> URL structure, but they also assumed server-side protection of static product pages and an unchanged frozen 41-endpoint API contract. Those assumptions are incompatible with portable static hosting and mandatory registration completion.</p>
+
+<h2>Decision</h2>
+<p>The product frontend is a public static shell. All real authentication, registration enforcement, and authorization are enforced by the JSON API through Bearer tokens. The static app may be hosted by the Go binary today or by a static host such as Netlify later; its security behavior must not depend on Go-hosted cookie-protected HTML routes.</p>
+<p>Authentication uses <code>dracory/auth</code> headlessly. Login still issues a session-key Bearer token when registration is incomplete, but the response exposes machine-readable user state. Protected API endpoints hard-block incomplete users until registration is completed. Registration completion means the existing userstore/package contract: non-empty first and last name.</p>
+
+<h2>Rationale</h2>
+<p>A portable static application cannot depend on server-side cookie middleware for its HTML shell. Static HTML and JavaScript are not secret; the sensitive boundary is the data API. Making the shell public removes the impossible dual-credential requirement, matches Bearer-token cross-origin hosting, and avoids weakening the API into cookie-dependent ambient authentication.</p>
+<p>Registration completion must be enforced at the API boundary rather than only in the browser UI. Otherwise an incomplete user could bypass the static flow and call protected APIs directly. Issuing the token while returning <code>needs_registration</code> preserves the login contract and gives the client enough state to complete registration without a package-page redirect.</p>
+
+<h2>Key Design Choices</h2>
+<ul>
+  <li>Static product pages and assets under <code>/user/*</code> and <code>/admin/*</code> are public shell files. Client-side guards remain UX only, not security.</li>
+  <li>All sensitive data and mutations remain behind <code>/api/*</code> Bearer-token authentication and existing role/ownership checks.</li>
+  <li><code>POST /api/auth/login</code> preserves the existing <code>token</code> and <code>email</code> fields and additively returns <code>needs_registration</code> and <code>is_admin</code>.</li>
+  <li>New <code>POST /api/auth/registration-complete</code> accepts <code>first_name</code> and <code>last_name</code>. It requires a valid Bearer token but is exempt from the incomplete-registration gate.</li>
+  <li>Incomplete users receive a machine-readable API error with <code>data.code = registration_incomplete</code> and <code>data.needs_registration = true</code>.</li>
+  <li>The static completion page lives under the product auth flow, not in the package page mux.</li>
+  <li>The old 41-endpoint v1 inventory remains the compatibility baseline, but this auth-completion endpoint and additive login fields are an approved deliberate expansion.</li>
+  <li><code>is_admin</code> is stored by the static client for navigation only. API authorization remains authoritative and role changes may require re-login for UI state to refresh.</li>
+  <li>The package <code>/auth/*</code> browser/cookie mux remains available for scaffold and legacy browser flows, but it is not the production static-auth flow.</li>
+  <li>CORS and <code>window.SWIFTAI_API_BASE</code> remain the mechanism for hosting the static app on a separate origin.</li>
+  <li>The URL structure remains: <code>/user/*</code> user area, <code>/admin/*</code> admin area, <code>/</code> public website, and <code>/dashboard/*</code> redirects.</li>
+</ul>
+
+<h2>Impact</h2>
+<ul>
+  <li>Go backend: product static routes stop requiring cookie authentication; API middleware gains active-user and registration enforcement; auth endpoints gain completion and rate limiting.</li>
+  <li>Static app: login stores the additive user state, incomplete users are routed through a static completion page, and admin navigation is driven by session data rather than server-injected bootstrap state.</li>
+  <li>Upstream <code>dracory/auth</code>: headless pipeline, provider verifier, and rate-limit primitives must be exported so SwiftAI can delete its duplicated pipeline and AuthKnight wire implementation.</li>
+  <li>Deployment: no separate static host is created by this decision. Netlify-style hosting becomes a valid future deployment mode without another auth redesign.</li>
+  <li>Implementation is tracked as <a href="../tasks/in_progress/2026_12_05_t20_headless_dracory_auth.html">T20</a>.</li>
+</ul>
+
+<h2>GOD Approval Required</h2>
+<p>Yes. Approved by GOD on 2026-12-06 through the T20 planning answers: the frontend is standalone and may be hosted on Netlify later; registration completion must be built and enforced; protected APIs must hard-block incomplete users; upstream should export a concrete AuthKnight verifier plus verifier interface; local workspace verification is acceptable until an upstream release.</p>
+
+<h2>Outcome</h2>
+<p>Pending implementation via T20.</p>
+</main>
+</body>
+</html>
