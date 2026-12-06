@@ -57,6 +57,10 @@
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
 <article class="mb-4">
+  <h3>Dependency release: Retire workaround documentation without rewriting history (2026-12-06)</h3>
+  <p><strong>When an upstream release resolves a documented blocker, update durable memory and add post-completion verification, while qualifying — rather than erasing — the original time-boxed review limitation.</strong> The dracory/auth v0.54.0 release made the temporary Go workspace obsolete. The correct documentation update was not to pretend the workspace had never been needed; it was to record the release/commit, bump evidence, fresh <code>GOWORK=off</code> verification, and explicitly mark the prior external-build blocker as resolved. This preserves audit history while preventing stale present-tense documentation from misleading deployment work.</p>
+</article>
+<article class="mb-4">
   <h3>Restricted review: State the evidence basis and separate implementation from release readiness (2026-12-06)</h3>
   <p><strong>When GOD prohibits rerunning tests or builds, review may still pass on independent source and evidence inspection, but the verdict must explicitly say nothing was re-executed; cross-repo work can be implementation-complete while remaining release-blocked on an upstream version bump.</strong> During the T20/T22 review, rerunning DEV's commands would have violated the instruction and wasted time. The useful independent checks were contract inspection, wiring inspection, test coverage inspection, acceptance-criteria mapping, and explicit separation of accepted release blockers (unreleased dracory/auth, Docker build args) from implementation defects. Non-blocking operational concerns belong in Review Feedback instead of being silently expanded into rejection criteria.</p>
 </article>

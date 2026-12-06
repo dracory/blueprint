@@ -9,7 +9,7 @@
 <body>
 <main class="container py-4">
 <h1>Blueprint dracory/auth Architecture</h1>
-<p>2026-12-05 — How <code>D:\PROJECTs\dracory.com\blueprint</code> uses the external <code>github.com/dracory/auth</code> package (v0.53.0), and where SwiftAI deliberately differs. Verified by direct file comparison against the SwiftAI tree.</p>
+<p>2026-12-05 — How <code>D:\PROJECTs\dracory.com\blueprint</code> uses the external <code>github.com/dracory/auth</code> package, and where SwiftAI deliberately differs. SwiftAI currently consumes <code>github.com/dracory/auth v0.54.0</code>. Verified by direct file comparison against the SwiftAI tree.</p>
 
 <h2>Migration History</h2>
 <ul>
@@ -37,7 +37,7 @@
 <h2>2026-12-06 Headless Static-Frontend Update</h2>
 <ul>
   <li>The production product shell is now public portable static content. Server middleware no longer protects <code>/user/*</code> or <code>/admin/*</code> HTML/JS files; client guards are UX only. The security boundary is exclusively the Bearer-token <code>/api/*</code> surface plus endpoint-level authorization.</li>
-  <li>SwiftAI now consumes exported upstream headless primitives through a temporary local Go workspace: <code>auth.PostAuth</code> for the transport-neutral pipeline, <code>authknight.Verifier</code> for the provider wire protocol, and <code>middlewares.RateLimitMiddleware</code> for endpoint throttling. The local workspace is not a release substitute; external builds still need a future upstream release and <code>go.mod</code> bump.</li>
+  <li>SwiftAI consumes exported upstream headless primitives from <code>github.com/dracory/auth v0.54.0</code>: <code>auth.PostAuth</code> for the transport-neutral pipeline, <code>authknight.Verifier</code> for the provider wire protocol, and <code>middlewares.RateLimitMiddleware</code> for endpoint throttling. No local workspace or replace directive is required.</li>
   <li><code>/api/auth/login</code> still returns <code>token</code> and <code>email</code>, plus additive <code>needs_registration</code> and <code>is_admin</code>. Incomplete users receive tokens but protected APIs hard-block them with <code>data.code=registration_incomplete</code>.</li>
   <li><code>POST /api/auth/registration-complete</code> accepts a Bearer token from an incomplete user, persists first/last names through the same vault-aware helper as package registration, and invalidates the positive auth cache for the presented token.</li>
   <li>The package <code>/auth/*</code> browser/cookie mux remains for scaffold and legacy browser flows. The production static AuthKnight flow uses <code>public/auth/authknight/*</code> and <code>/api/auth/*</code>, not the package pages.</li>

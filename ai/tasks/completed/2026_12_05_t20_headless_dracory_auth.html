@@ -59,7 +59,7 @@
 </ul>
 
 <h2>Notes</h2>
-<p>Revised 2026-12-06 after cross-repo inspection and GOD approval. SwiftAI currently consumes <code>github.com/dracory/auth v0.53.0</code>; Blueprint v0.55.0 is a framework version and must not be confused with the auth module version. The old 41/41 endpoint matrix remains the historical v1 compatibility baseline; <code>/api/auth/registration-complete</code> is an approved additive auth endpoint outside that inventory. Escalate to MD before descope.</p>
+<p>Revised 2026-12-06 after cross-repo inspection and GOD approval. SwiftAI now consumes <code>github.com/dracory/auth v0.54.0</code>; Blueprint v0.55.0 is a framework version and must not be confused with the auth module version. The old 41/41 endpoint matrix remains the historical v1 compatibility baseline; <code>/api/auth/registration-complete</code> is an approved additive auth endpoint outside that inventory. Escalate to MD before descope.</p>
 
 <h2>Evidence</h2>
 <p>Implemented across both repositories on 2026-12-06. No commits or pushes were made.</p>
@@ -83,7 +83,7 @@
 </ul>
 <h3>Dependency and contract caveats</h3>
 <ul>
-  <li>Verification used the temporary uncommitted workspace <code>/tmp/swiftai-auth.work</code> pointing at the two local checkouts. There is intentionally no committed <code>replace</code> directive. External consumers cannot compile SwiftAI against the new exported upstream API until a future <code>github.com/dracory/auth</code> release is published and SwiftAI's <code>go.mod</code> is bumped.</li>
+  <li>Verification originally used the temporary uncommitted workspace <code>/tmp/swiftai-auth.work</code> pointing at the two local checkouts. There is intentionally no committed <code>replace</code> directive. External compilation was blocked until <code>github.com/dracory/auth v0.54.0</code> was published and consumed; see the post-completion dependency update below.</li>
   <li>The historical 41-endpoint inventory is intentionally expanded to 42 API routes by the approved additive <code>/api/auth/registration-complete</code> endpoint. Login response fields are additive; existing <code>token</code> and <code>email</code> semantics are unchanged.</li>
   <li>API tokens remain session keys. Their lifetime is the host session lifetime; this phase did not add scopes, refresh tokens, or per-token revocation beyond session invalidation/logout.</li>
 </ul>
@@ -96,9 +96,18 @@
   <li><strong>Registration gate:</strong> incomplete users receive a token but are hard-blocked from protected APIs with machine-readable <code>registration_incomplete</code>; inactive users are rejected on both fresh loads and positive-cache hits; remember-me sessions remain invalid as API tokens. The completion endpoint is authenticated, exempt from the incomplete-user gate, vault-aware, and invalidates the current cache entry.</li>
   <li><strong>Static hosting model:</strong> product HTML/JS is a public portable shell, package cookie middleware no longer guards it, and API authorization is the real boundary. The static completion page, session normalization, UX guards, and <code>registration_incomplete</code> client redirect match the approved contract; package <code>/auth/*</code> browser pages remain only for scaffold/legacy flows.</li>
   <li><strong>Evidence quality:</strong> unit coverage exists for login, completion, middleware cache/policy behavior, rate limiting, static routing, and upstream primitives; the chromedp flow exercises the real browser path from incomplete login through completion and immediate same-token access.</li>
-  <li><strong>Accepted limitation:</strong> external module resolution and non-workspace builds remain blocked until a future <code>github.com/dracory/auth</code> release and SwiftAI <code>go.mod</code> bump. The evidence states this clearly and no replace directive was committed.</li>
+  <li><strong>Accepted limitation at review time:</strong> external module resolution and non-workspace builds were blocked until a future <code>github.com/dracory/auth</code> release and SwiftAI <code>go.mod</code> bump. The evidence stated this clearly and no replace directive was committed. Resolved in the post-completion dependency update below.</li>
   <li><strong>Non-blocking operational note:</strong> endpoint auth rate limiting intentionally keys on <code>RemoteAddr</code> rather than spoofable forwarding headers. If production is always behind a trusted proxy, deployment hardening should add explicit trusted-proxy-aware client IP resolution; otherwise proxy traffic can share one bucket. This does not invalidate the approved implementation because the secure default and upstream extension point are documented.</li>
 </ul>
+<h2>Post-Completion Dependency Update</h2>
+<p>2026-12-06 — <code>github.com/dracory/auth v0.54.0</code> was released at upstream commit <code>53e4fb7bdba8b6c30f0b26d0cf9116a97db4ff00</code>, and SwiftAI's <code>go.mod</code> now consumes it directly. The temporary local workspace is no longer needed and no replace directive exists.</p>
+<ul>
+  <li><code>GOWORK=off go test ./...</code>: PASS.</li>
+  <li><code>GOWORK=off go build ./...</code>: PASS.</li>
+  <li><code>GOWORK=off go vet ./...</code>: PASS.</li>
+  <li>Fresh browser e2e <code>GOWORK=off go test -count=1 ./e2e/chromedp</code>: PASS (28.720s).</li>
+</ul>
+
 </main>
 </body>
 </html>

@@ -40,6 +40,10 @@
 <section id="entries">
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
+<article class="mb-4">
+  <h3>Temporary workspaces need explicit retirement evidence: dracory/auth v0.54.0 (2026-12-06)</h3>
+  <p><strong>When a temporary Go workspace exists only because an upstream API is unreleased, retire the workaround as soon as the release lands and prove plain <code>GOWORK=off</code> verification.</strong> The T22 lesson about requiring <code>/tmp/swiftai-auth.work</code> was correct only until <code>github.com/dracory/auth v0.54.0</code> was published and consumed. After the bump, plain <code>GOWORK=off go test ./...</code>, <code>go build ./...</code>, <code>go vet ./...</code>, and fresh chromedp e2e passed; do not keep using the stale workspace workaround.</p>
+</article>
 <!--
 <article class="mb-4">
   <h3>Topic: Context (YYYY-MM-DD)</h3>
@@ -48,7 +52,7 @@
 -->
 <article class="mb-4">
   <h3>Uncommitted cross-repo work breaks plain go commands: T22 deployment marker (2026-12-06)</h3>
-  <p><strong>When the working tree contains another task's uncommitted dependency changes, plain <code>go build</code>/<code>go test</code> fails repo-wide; use that task's documented verification workaround instead of "fixing" it.</strong> T20's uncommitted authknight changes require <code>github.com/dracory/auth/authknight</code>, which only resolves through the temporary <code>GOWORK=/tmp/swiftai-auth.work</code> workspace pointing at the local <code>_modules_dracory/auth</code> checkout. All T22 verification used that workaround. Until T20 is committed and its dependency published/bumped, every build and test invocation in this repo needs <code>GOWORK=/tmp/swiftai-auth.work</code>.</p>
+  <p><strong>When the working tree contains another task's uncommitted dependency changes, plain <code>go build</code>/<code>go test</code> fails repo-wide; use that task's documented verification workaround instead of "fixing" it.</strong> T20's then-uncommitted authknight changes required <code>github.com/dracory/auth/authknight</code>, which at that time only resolved through the temporary <code>GOWORK=/tmp/swiftai-auth.work</code> workspace pointing at the local <code>_modules_dracory/auth</code> checkout. All T22 verification used that workaround. Until T20 was committed and its dependency published/bumped, every build and test invocation in this repo needed <code>GOWORK=/tmp/swiftai-auth.work</code>. See the newer v0.54.0 retirement entry above; this workaround is no longer current.</p>
 </article>
 <article class="mb-4">
   <h3>URL-prefix split and dual auth: T18 admin/user interface split (2026-12-05)</h3>
