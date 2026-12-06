@@ -112,6 +112,9 @@ type configImplementation struct {
 	appMaintenanceEnabled  bool
 	appMaintenanceFilePath string
 
+	// CORS allowed origins for cross-origin /api/* access
+	corsAllowedOrigins []string
+
 	// Store flags
 	agentStoreUsed        bool
 	auditStoreUsed        bool
@@ -222,6 +225,7 @@ func (c *configImplementation) setAppConfig(s appSettings) {
 	c.cmsMcpApiKey = s.cmsMcpApiKey
 	c.appMaintenanceEnabled = s.maintenanceEnabled
 	c.appMaintenanceFilePath = s.maintenanceFilePath
+	c.corsAllowedOrigins = s.corsAllowedOrigins
 }
 
 func (c *configImplementation) SetAppName(appName string) {
@@ -317,6 +321,14 @@ func (c *configImplementation) GetAppMaintenanceFilePath() string {
 		return "maintenance_mode_state.json"
 	}
 	return c.appMaintenanceFilePath
+}
+
+func (c *configImplementation) SetCORSAllowedOrigins(v []string) {
+	c.corsAllowedOrigins = v
+}
+
+func (c *configImplementation) GetCORSAllowedOrigins() []string {
+	return c.corsAllowedOrigins
 }
 
 // ============================================================================

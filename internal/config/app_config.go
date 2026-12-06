@@ -50,6 +50,14 @@ func appConfig(env *envValidator) appSettings {
 	maintenanceEnabled := env.GetBool(KEY_APP_MAINTENANCE_ENABLED)
 	maintenanceFilePath := env.GetStringOrDefault(KEY_APP_MAINTENANCE_FILE_PATH, "maintenance_mode_state.json")
 
+	// CORS Allowed Origins
+	//
+	// Comma-separated list of origins permitted to call /api/* cross-origin,
+	// e.g. when the static frontend is hosted separately from this binary.
+	// Empty (the default) keeps the API same-origin only. "*" allows any
+	// origin; prefer an explicit list for anything beyond local development.
+	corsAllowedOrigins := env.GetArray(KEY_CORS_ALLOWED_ORIGINS)
+
 	return appSettings{
 		name:                name,
 		url:                 url,
@@ -60,6 +68,7 @@ func appConfig(env *envValidator) appSettings {
 		cmsMcpApiKey:        cmsMcpApiKey,
 		maintenanceEnabled:  maintenanceEnabled,
 		maintenanceFilePath: maintenanceFilePath,
+		corsAllowedOrigins:  corsAllowedOrigins,
 	}
 }
 
@@ -73,4 +82,5 @@ type appSettings struct {
 	cmsMcpApiKey        string
 	maintenanceEnabled  bool
 	maintenanceFilePath string
+	corsAllowedOrigins  []string
 }

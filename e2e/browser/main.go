@@ -119,7 +119,7 @@ func main() {
 		Host:    appInstance.GetConfig().GetAppHost(),
 		Port:    appInstance.GetConfig().GetAppPort(),
 		URL:     appInstance.GetConfig().GetAppUrl(),
-		Handler: routes.WithStaticFallback(routes.Router(appInstance)).ServeHTTP,
+		Handler: routes.WithCORS(appInstance, routes.WithStaticFallback(routes.Router(appInstance))).ServeHTTP,
 	})
 
 	if err != nil {

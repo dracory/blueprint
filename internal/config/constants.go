@@ -82,6 +82,11 @@ const KEY_MCP_API_KEY = "MCP_API_KEY"
 const KEY_APP_MAINTENANCE_ENABLED = "APP_MAINTENANCE_ENABLED"
 const KEY_APP_MAINTENANCE_FILE_PATH = "APP_MAINTENANCE_FILE_PATH"
 
+// KEY_CORS_ALLOWED_ORIGINS is a comma-separated list of origins allowed to
+// call the JSON API cross-origin (e.g. a separately hosted static frontend).
+// Empty means same-origin only. Use "*" to allow any origin.
+const KEY_CORS_ALLOWED_ORIGINS = "CORS_ALLOWED_ORIGINS"
+
 // ============================================================================
 // == END: App Configurations
 // ============================================================================

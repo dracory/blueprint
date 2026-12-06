@@ -89,6 +89,10 @@ type AppConfigInterface interface {
 
 	SetAppMaintenanceFilePath(string)
 	GetAppMaintenanceFilePath() string
+
+	// CORS allowed origins for cross-origin /api/* access
+	SetCORSAllowedOrigins([]string)
+	GetCORSAllowedOrigins() []string
 }
 
 // ============================================================================

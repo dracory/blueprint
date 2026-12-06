@@ -48,12 +48,17 @@
   <li><strong>Do not reject an entire runtime category from first principles when a new implementation may have changed the abstraction; verify the exact project's execution, security, license, and operational model.</strong> <small>(learned 2026-12-05)</small></li>
   <li><strong>The ai-browser sandbox auto-authenticates every request, so curl spot-checks there can never exercise unauthenticated or non-admin paths; verify protection claims via unit tests or the non-auto-login e2e/browser instance.</strong> <small>(learned 2026-12-05)</small></li>
   <li><strong>A bare GOD instruction like "review" means process the review queue: independently verify the evidence, write Review Feedback on the task page, then move it to completed/ or back to in_progress/ and update ai/tasks/index.html.</strong> <small>(learned 2026-12-05)</small></li>
+  <li><strong>Before speccing adoption of an external package, verify how much of the target state already exists in the codebase; T20's "adopt headless auth" premise was already half-built by T04.</strong> <small>(learned 2026-12-05)</small></li>
 </ul>
 </section>
 
 <section id="entries">
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
+<article class="mb-4">
+  <h3>Package adoption: Verify what already exists first (2026-12-05)</h3>
+  <p><strong>Before speccing adoption of an external package, verify how much of the target state already exists in the codebase; T20's "adopt headless auth" premise was already half-built by T04.</strong> GOD directed adopting dracory/auth headless with Bearer tokens. I spec'd a task around wiring the package mux before checking the code — inspection then showed <code>apiauth.LoginService</code> + <code>AuthenticateVerifiedEmail</code> already run the package's postAuthHooks pipeline and return the session key as the Bearer token. The same mistake pattern as the public/auth "vestigial" claim earlier: infer from architecture docs, verify in code. T20 was rescoped to verification + a package gap analysis for upstream instead of redundant re-plumbing.</p>
+</article>
 <article class="mb-4">
   <h3>unkernel: Verify the implementation before dismissing the category (2026-12-05)</h3>
   <p><strong>Do not reject an entire runtime category from first principles when a new implementation may have changed the abstraction; verify the exact project's execution, security, license, and operational model.</strong> I initially treated WASM containers as unsuitable for full coding workspaces because ordinary Linux binaries, shells, compilers, and package managers do not fit the normal WASI model. GOD pointed out unkernel, which is materially different: a real Linux kernel compiled to WASM with an MMU and aarch64 userland emulation. That does not make it production-ready — it is new, unaudited, operationally immature, potentially slow for builds, Go-integration awkward, and GPL-sensitive — but it is a legitimate experimental provider candidate. The durable lesson is to correct the category judgment without overcorrecting into adoption.</p>

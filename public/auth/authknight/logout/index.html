@@ -44,6 +44,7 @@
     import '/auth/shared/auth-layout.js';
     import { initTheme } from '/shared/theme.js';
     import { getSession, clearSession, redirectTo } from '/auth/shared/auth.js';
+    import { apiUrl } from '/shared/api-base.js';
 
     initTheme();
 
@@ -60,7 +61,7 @@
       if (!token) {
         showError('No session token found. You have been logged out locally.');
       } else {
-        const res = await fetch('/api/auth/logout', {
+        const res = await fetch(apiUrl('/api/auth/logout'), {
           method: 'POST',
           headers: {
             'Authorization': token,

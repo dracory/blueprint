@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task: T19 Make API Portable for Standalone Static Hosting</title>
+<script src="../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Task: T19 Make API Portable for Standalone Static Hosting</h1>
+<dl class="row">
+  <dt class="col-sm-3">ID</dt><dd class="col-sm-9">2026_12_05_t19_api_portable_static_hosting</dd>
+  <dt class="col-sm-3">Assigned to</dt><dd class="col-sm-9">DEV</dd>
+  <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">Medium</dd>
+  <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><span class="badge text-bg-success">Completed</span></dd>
+  <dt class="col-sm-3">Created</dt><dd class="col-sm-9">2026-12-05</dd>
+  <dt class="col-sm-3">Due</dt><dd class="col-sm-9">2026-12-19</dd>
+</dl>
+
+<h2>Description</h2>
+<p>Per <a href="../../decisions/2026_12_05_static_frontend_api_decoupling.html">decision 2026_12_05_static_frontend_api_decoupling</a>, the product UI is a standalone static app and the Go app is the API backend. For now the Go binary keeps serving <code>public/</code> itself (easier development), but the API must be genuinely portable so the static app can be hosted anywhere later. This task makes the API cross-origin ready without changing the v1 contract.</p>
+
+<h2>Requirements</h2>
+<ol>
+  <li>Add configurable CORS support for <code>/api/*</code> (and auth token endpoints): allowed origins via env config (e.g. <code>CORS_ALLOWED_ORIGINS</code>), credentials mode appropriate for Bearer-token auth, sensible defaults that keep same-origin dev working unchanged.</li>
+  <li>Audit API responses and auth flows for assumptions that the UI is same-origin or Go-hosted (absolute URLs, redirects to UI paths, cookie dependencies). Bearer-token auth must work identically from any origin.</li>
+  <li>Ensure preflight (<code>OPTIONS</code>) handling on API routes and that security headers/middleware still apply correctly to CORS responses.</li>
+  <li>Do NOT change any <code>/api/*</code> paths, payloads, or the Bearer-token contract. Do NOT remove the static fallback — it remains the serving path for now.</li>
+  <li>Document in the task Evidence (and <code>.env.example</code>) how to point the static app at a separate host later.</li>
+</ol>
+
+<h2>Acceptance Criteria</h2>
+<ul class="list-unstyled">
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">A static page served from a different origin can call <code>/api/*</code> with a Bearer token and receive correct CORS headers (verified with a local static server or curl preflight).</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">Same-origin serving via the Go binary is unchanged — no regressions in existing tests.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label"><code>go build ./...</code> and <code>go test ./...</code> pass.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled checked> <label class="form-check-label">CORS origins are env-configurable; <code>.env.example</code> documents the new variable(s).</label></li>
+</ul>
+
+<h2>Dependencies</h2>
+<ul>
+  <li><a href="../../decisions/2026_12_05_static_frontend_api_decoupling.html">Decision: Decouple Static Frontend from Go API Backend</a></li>
+  <li><a href="../pending/2026_12_05_t18_split_admin_user_interfaces.html">T18</a> (UI split) is independent but shares the <code>public/</code> tree — sequence after or coordinate file moves.</li>
+</ul>
+
+<h2>Notes</h2>
+<p>Bearer-token auth means <code>Access-Control-Allow-Credentials</code> is not required; prefer explicit origin allowlist over <code>*</code> for any credentialed surface. Keep the change minimal — this is portability plumbing, not a hosting migration.</p>
+
+<h2>Evidence</h2>
+
+<h3>Changes</h3>
+<ul>
+  <li><strong>Config:</strong> new <code>CORS_ALLOWED_ORIGINS</code> env var (comma-separated, <code>"*"</code> supported, empty = same-origin only) → <code>GetCORSAllowedOrigins()</code>/<code>SetCORSAllowedOrigins()</code> on <code>AppConfigInterface</code>. Key in <code>internal/config/constants.go</code>, loaded in <code>app_config.go</code> via <code>env.GetArray</code>.</li>
+  <li><strong>CORS wrapper:</strong> new <code>internal/routes/cors.go</code> — <code>WithCORS(app, next)</code>. It must wrap <em>outside</em> the rtr router because rtr matches method-specific routes, so an <code>OPTIONS</code> preflight would 404 before any route middleware ran. Wired as the outermost handler at all three serve sites: <code>cmd/server/main.go</code>, <code>cmd/ai-browser/main.go</code>, <code>e2e/browser/main.go</code>.</li>
+  <li><strong>Behavior:</strong> only <code>/api/*</code> paths affected; requests without <code>Origin</code> or with disallowed origins pass through with no CORS headers (browser blocks, server unaffected). Allowed origins get <code>Access-Control-Allow-Origin</code> echoed (never literal <code>*</code>, keeping credentialed compatibility) + <code>Vary: Origin</code>. Preflights get 204 + reflected <code>Allow-Methods</code>/<code>Allow-Headers</code> + <code>Max-Age</code>, wrapped in the standard security-headers middleware. No <code>Allow-Credentials</code> — Bearer-token auth needs none.</li>
+  <li><strong>Client portability audit:</strong> all 33 product API calls plus the AuthKnight login/logout fetches used root-relative <code>/api/*</code> paths — fine same-origin, broken on a separate static host. New <code>public/shared/api-base.js</code> exports <code>apiUrl(path)</code> which prepends <code>window.SWIFTAI_API_BASE</code> (default <code>""</code> = unchanged same-origin behavior). Applied in <code>public/shared/api.js</code>, <code>public/auth/authknight/auth/index.html</code>, <code>public/auth/authknight/logout/index.html</code>. Page navigations (<code>redirectTo('/user')</code>, logout redirect) are already origin-relative and stay on the static host — correct.</li>
+  <li><strong>Docs:</strong> <code>.env.example</code> documents <code>CORS_ALLOWED_ORIGINS</code> and the <code>window.SWIFTAI_API_BASE</code> counterpart; <code>api-base.js</code> header comment shows the inline-script setup for static hosting.</li>
+  <li><strong>Tests:</strong> new <code>internal/routes/cors_test.go</code> — 8 cases: allowed/disallowed/wildcard/empty origins, no-Origin passthrough, preflight headers + security headers present, non-API paths unaffected.</li>
+</ul>
+
+<h3>Verification</h3>
+<ul>
+  <li>Live sandbox (<code>CORS_ALLOWED_ORIGINS="http://localhost:3000,https://app.example.com"</code>): <code>OPTIONS /api/auth/login</code> from allowed origin → <strong>204</strong> with <code>Allow-Origin</code>, reflected <code>Allow-Methods: POST</code>/<code>Allow-Headers</code>, and full security headers (CSP, X-Frame-Options, HSTS…). <code>POST /api/provider-list</code> with allowed <code>Origin</code> → 200 + <code>Access-Control-Allow-Origin</code>. Disallowed origin → no ACAO on actual request; preflight → 404 with no ACAO. No-Origin and non-<code>/api</code> requests → no ACAO, unchanged.</li>
+  <li><code>go build ./...</code> clean; <code>go test ./...</code> — all packages pass including fresh <code>e2e/chromedp</code> (54s), confirming same-origin serving is unregressed.</li>
+  <li>Static-host runbook: serve <code>public/</code> from any static host, add <code>&lt;script&gt;window.SWIFTAI_API_BASE='https://&lt;go-host&gt;';&lt;/script&gt;</code> before module scripts, and set <code>CORS_ALLOWED_ORIGINS</code> on the Go binary to the static origin.</li>
+</ul>
+
+<h2>Review Feedback</h2>
+<p><strong>Verdict: PASS</strong> — REV, 2026-12-05. All four acceptance criteria independently verified against the working tree, fresh unit tests, and the live CORS-enabled sandbox; no findings.</p>
+<ul>
+  <li><strong>Architecture sound:</strong> placing <code>WithCORS</code> outside the rtr router is required, not stylistic — rtr matches method-specific routes so OPTIONS preflights would 404 before route middleware. Verified in <code>router_implementation.go</code>. All three serve sites (<code>cmd/server</code>, <code>cmd/ai-browser</code>, <code>e2e/browser</code>) wrap identically.</li>
+  <li><strong>Security review:</strong> origins are echoed only when present in the explicit allowlist — never reflected blindly, never literal <code>*</code> (stays credential-compatible). No <code>Allow-Credentials</code> emitted, matching the Bearer-token model; the session token travels in <code>Authorization</code>, not cookies, so there is no ambient-credential leak surface even under wildcard config. <code>Vary: Origin</code> set correctly to prevent cache poisoning. Preflight bypasses rate-limit/auth but carries no credentials — acceptable.</li>
+  <li><strong>Live verification re-run by REV:</strong> preflight → 204 with ACAO + reflected methods/headers + full security headers; allowed POST → 200 + ACAO; disallowed origin → 200 with no ACAO (browser blocks); non-API path → no ACAO; <code>/shared/api-base.js</code> serves and <code>api.js</code> uses <code>apiUrl()</code>.</li>
+  <li><strong>Client audit confirmed:</strong> grep shows zero remaining raw <code>fetch('/api…')</code> calls in <code>public/</code>; all API traffic funnels through <code>apiUrl()</code>. Page navigations are origin-relative by design — correct for static hosting.</li>
+  <li><strong>API surface audit:</strong> no redirects, cookie reads, or absolute-URL generation in <code>internal/controllers/api/</code> — the contract is genuinely origin-agnostic.</li>
+  <li><strong>Tests re-run fresh:</strong> <code>go test -count=1 ./internal/routes ./internal/config ./public</code> green; DEV's full-suite run including fresh <code>e2e/chromedp</code> (54s) covers same-origin regression.</li>
+  <li><strong>Non-blocking note:</strong> a disallowed-origin preflight returns the router's bare 404 (no security headers) — pre-existing unmatched-route behavior, not a CORS defect.</li>
+</ul>
+</main>
+</body>
+</html>

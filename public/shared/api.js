@@ -1,4 +1,5 @@
 import { getSession, logoutAndRedirectToLogin } from '../../auth/shared/auth.js';
+import { apiUrl } from './api-base.js';
 
 export function getAuthToken() {
   const session = getSession();
@@ -18,7 +19,7 @@ export async function apiPost(path, payload, options = {}) {
     throw new Error('Missing session token. Please login again.');
   }
 
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     method: 'POST',
     headers: {
       Authorization: 'Bearer ' + token,

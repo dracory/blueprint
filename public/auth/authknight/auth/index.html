@@ -30,6 +30,7 @@
     import '/auth/shared/auth-layout.js';
     import { initTheme } from '/shared/theme.js';
     import { Session, setSession, redirectTo } from '/auth/shared/auth.js';
+    import { apiUrl } from '/shared/api-base.js';
 
     initTheme();
 
@@ -89,7 +90,7 @@
     }
 
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await fetch(apiUrl('/api/auth/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ once }),

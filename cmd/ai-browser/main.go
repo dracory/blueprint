@@ -97,7 +97,7 @@ func main() {
 		Host:    appInstance.GetConfig().GetAppHost(),
 		Port:    appInstance.GetConfig().GetAppPort(),
 		URL:     appInstance.GetConfig().GetAppUrl(),
-		Handler: routes.WithStaticFallback(routes.AiBrowserRouter(appInstance)).ServeHTTP,
+		Handler: routes.WithCORS(appInstance, routes.WithStaticFallback(routes.AiBrowserRouter(appInstance))).ServeHTTP,
 	})
 
 	if err != nil {

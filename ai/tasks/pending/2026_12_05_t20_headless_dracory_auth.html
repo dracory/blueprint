@@ -19,24 +19,32 @@
 </dl>
 
 <h2>Description</h2>
-<p>Per <a href="../../decisions/2026_12_05_static_frontend_api_decoupling.html">decision 2026_12_05_static_frontend_api_decoupling</a>, adopt <code>github.com/dracory/auth</code> (already v0.53.0 in go.mod) in headless mode: use its post-auth pipeline, user find-or-create, vault/blind-index lookup, rate limits, and AuthKnight callback handling — but issue and validate the v1 Bearer token contract instead of cookie sessions, and serve none of the package's built-in pages. Background: <a href="../../memory/blueprint_auth_package.html">memory: Blueprint dracory/auth Architecture</a>.</p>
+<p>Per <a href="../../decisions/2026_12_05_static_frontend_api_decoupling.html">decision 2026_12_05_static_frontend_api_decoupling</a>, SwiftAI uses <code>github.com/dracory/auth</code> (v0.53.0) headlessly: Bearer-token auth for the standalone static UI, no package pages. Investigation on 2026-12-05 found the headless path is <strong>already substantially built</strong> by T04: <code>internal/services/apiauth/login_service.go</code> + <code>internal/authadapters/verified_email_auth.go</code> run the same <code>postAuthHooks</code> pipeline the package uses and return the session key as the Bearer token. This task is therefore: (a) verify and close remaining app-side gaps, (b) produce the package gap analysis GOD asked for so <code>dracory/auth</code> can be updated to officially support headless mode, (c) adopt any newly exported package API that removes our duplicated code. Background: <a href="../../memory/blueprint_auth_package.html">memory: Blueprint dracory/auth Architecture</a>.</p>
 
 <h2>Requirements</h2>
 <ol>
-  <li>Wire the package auth instances headlessly: <code>UseCookies=false</code>, Bearer-token issuance via <code>FuncUserStoreAuthToken</code>/<code>FuncUserFindByAuthToken</code> hooks mapped onto the existing v1 token store/validation (<code>internal/controllers/api/auth/shared</code>, <code>internal/middlewares/api_auth_middleware.go</code>).</li>
-  <li>Mount only the needed method handlers: the AuthKnight callback route (token exchange → post-auth pipeline → return token JSON compatible with the existing <code>/api/auth/login</code> contract) and, if feasible without scope creep, OTP/magiclink ajax endpoints behind the same token contract. No package page handlers in production paths.</li>
-  <li>Preserve the v1 login UX: <code>public/auth/authknight/*</code> pages and <code>auth.js</code> localStorage session flow keep working unchanged; the callback may return JSON for the static page to consume.</li>
-  <li>Keep the existing Blueprint session-cookie auth (<code>/auth/*</code> package mux) working as-is for scaffold/admin flows — headless adoption must not break it. Document how the two coexist.</li>
-  <li>Rate limiting, email-allowlist, registration-completion, and vault/blind-index behavior from the package post-auth hooks must be preserved or consciously adapted; document any deviations.</li>
-  <li>Do NOT change the 41-endpoint <code>/api/*</code> contract or token format visible to clients.</li>
+  <li><strong>Verify the existing headless path</strong> end-to-end in the ai-browser sandbox: AuthKnight login → <code>/api/auth/login</code> → Bearer token → authenticated <code>/api/*</code> call. Document the exact code path as evidence.</li>
+  <li><strong>Close app-side gaps</strong> found during verification — known suspects: whether the API login path enforces the registration-completion gate (<code>PostAuthHooks.RegistrationComplete</code> is not invoked by <code>AuthenticateVerifiedEmail</code>), and whether <code>/api/auth/*</code> endpoints have adequate rate limiting.</li>
+  <li><strong>Package gap analysis (deliverable for upstream):</strong> document every place where headless usage required workarounds or reimplementation because the package doesn't export what is needed. Known candidates identified 2026-12-05:
+    <ul>
+      <li><code>internal/core.PostAuth</code> is not exported — the complete pipeline (allowlist → find-or-create → register rules → active check → session → optional cookie → registration gate → safe redirect) returning <code>PostAuthResult{UserID, Token, Redirect, Session}</code>. SwiftAI reimplemented a subset and missed <code>RegisterRules</code> and the <code>RegistrationComplete</code> gate.</li>
+      <li>No exported provider-token verifier: the AuthKnight <code>once</code>→email exchange lives in <code>internal/api/api_authknight_callback</code>; SwiftAI wrote its own <code>AuthKnightOnceVerifier</code> (~100 lines duplicating package wire logic).</li>
+      <li>AuthKnight callback is browser-shaped (cookie + redirect); no JSON/headless variant returning <code>{token, email, userID}</code>.</li>
+      <li>OTP/magiclink/password <em>are</em> already headless-capable via <code>Method.AjaxHandler()</code> (JSON <code>{token, redirect}</code>, honours <code>UseCookies=false</code>) — document this officially.</li>
+      <li>Token = session key: API token lifetime is bound to session TTL; no distinct API-token TTL, scopes, or per-token revocation (<code>FuncUserLogout</code> deletes by userID, killing all sessions).</li>
+    </ul>
+  </li>
+  <li><strong>Consolidation pass:</strong> where the package already exports what we need (post-auth hooks, Bearer middleware, ajax handlers), prefer it over custom code; where a gap requires package changes, leave a clearly-marked adapter and record it in the gap analysis. Do NOT fork or patch the module.</li>
+  <li>Preserve the v1 login UX (<code>public/auth/authknight/*</code>, <code>auth.js</code> localStorage flow) and the 41-endpoint <code>/api/*</code> contract unchanged. Keep the Blueprint session-cookie auth (<code>/auth/*</code> package mux) working for scaffold/admin flows; document coexistence.</li>
 </ol>
 
 <h2>Acceptance Criteria</h2>
 <ul class="list-unstyled">
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">AuthKnight login end-to-end works in the ai-browser sandbox: static login page → callback → Bearer token stored → authenticated <code>/api/*</code> call succeeds.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">No package-built auth pages are reachable; <code>/auth/*</code> behavior for scaffold flows is unchanged or documented.</label></li>
-  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Token issuance/validation path demonstrably goes through the dracory/auth post-auth pipeline (evidence: code path + test or sandbox log).</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">AuthKnight login verified end-to-end in the ai-browser sandbox with the exact code path documented in Evidence.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">App-side gaps found during verification are closed or explicitly deferred with rationale (registration-complete gate, rate limiting).</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">Package gap analysis is written into Evidence (or a linked doc): every headless workaround/reimplementation, what the package should export, and why.</label></li>
   <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label"><code>go build ./...</code> and <code>go test ./...</code> pass; existing auth tests updated, not deleted.</label></li>
+  <li class="form-check"><input class="form-check-input" type="checkbox" disabled> <label class="form-check-label">No package pages reachable in API flows; <code>/api/*</code> contract and v1 token format unchanged.</label></li>
 </ul>
 
 <h2>Dependencies</h2>
@@ -47,7 +55,7 @@
 </ul>
 
 <h2>Notes</h2>
-<p>This is the risky task of the pair — the package's post-auth pipeline is session-oriented, so the Bearer-token mapping needs care (token lifetime, revocation on logout, session-store vs token-store semantics). If full adoption proves disproportionate, an acceptable fallback is adopting only the AuthKnight callback + user pipeline pieces and documenting what remains custom. Escalate to MD before descope.</p>
+<p>Revised 2026-12-05 after code inspection: the headless path is mostly built already (see Description). The real deliverable is verification + the package gap analysis for upstream <code>dracory/auth</code> — GOD intends to update the package to officially support headless mode. When the package ships the missing exports (e.g. exported PostAuth pipeline, provider-token verifier, JSON authknight callback), a follow-up task should swap the adapters onto them. Escalate to MD before descope.</p>
 
 <h2>Evidence</h2>
 <p>Filled in by the assignee before moving to review.</p>
