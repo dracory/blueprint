@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SwiftAI — Models</title>
+  <script>document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('swiftai-theme') || 'dark');</script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="assets/css/app.css" rel="stylesheet">
+</head>
+<body>
+  <div id="nav-root"></div>
+
+  <div id="app" class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+      <div>
+        <h1 class="h3 fw-semibold mb-1">Models</h1>
+        <p class="text-body-secondary mb-0">Models exposed by configured providers</p>
+      </div>
+      <button class="btn btn-accent rounded-pill px-4" @click="openCreate"><i class="bi bi-plus-lg me-1"></i>New model</button>
+    </div>
+
+    <div class="row g-2 mb-3">
+      <div class="col-md-4">
+        <input v-model="search" class="form-control" placeholder="Search models…">
+      </div>
+      <div class="col-md-3">
+        <select v-model="providerFilter" class="form-select">
+          <option value="">All providers</option>
+          <option v-for="p in providers" :key="p.id" :value="p.id">{{ p.name }}</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card card-proto">
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Name</th><th>Provider</th><th>Provider key</th>
+              <th class="text-end">In $/1M</th><th class="text-end">Out $/1M</th>
+              <th class="text-end">Context</th><th>Status</th><th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="m in filtered" :key="m.id">
+              <td class="fw-medium">{{ m.name }}</td>
+              <td>{{ providerName(m.providerId) }}</td>
+              <td><code class="mono">{{ m.providerModelKey }}</code></td>
+              <td class="text-end">{{ m.inputPrice.toFixed(2) }}</td>
+              <td class="text-end">{{ m.outputPrice.toFixed(2) }}</td>
+              <td class="text-end">{{ m.context.toLocaleString() }}</td>
+              <td><span class="badge" :class="statusClass(m.status)">{{ m.status }}</span></td>
+              <td class="text-end">
+                <button class="btn btn-sm btn-outline-secondary rounded-pill me-1" @click="openEdit(m)"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-sm btn-outline-danger rounded-pill" @click="remove(m)"><i class="bi bi-trash"></i></button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div v-if="!filtered.length" class="text-center py-5 text-body-secondary">No models match.</div>
+    </div>
+
+    <div class="modal fade" id="editModal" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">{{ form.id ? 'Edit model' : 'New model' }}</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <form @submit.prevent="save">
+            <div class="modal-body">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label">Name</label>
+                  <input v-model="form.name" class="form-control" required>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Provider</label>
+                  <select v-model="form.providerId" class="form-select" required>
+                    <option v-for="p in providers" :key="p.id" :value="p.id">{{ p.name }}</option>
+                  </select>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Provider model key</label>
+                  <input v-model="form.providerModelKey" class="form-control" placeholder="e.g. gpt-4o">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Status</label>
+                  <select v-model="form.status" class="form-select">
+                    <option value="draft">Draft</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                    <option value="archived">Archived</option>
+                  </select>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label">Input price ($/1M)</label>
+                  <input v-model.number="form.inputPrice" type="number" step="0.01" min="0" class="form-control">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label">Output price ($/1M)</label>
+                  <input v-model.number="form.outputPrice" type="number" step="0.01" min="0" class="form-control">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label">Context</label>
+                  <input v-model.number="form.context" type="number" min="0" class="form-control">
+                </div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+              <button type="submit" class="btn btn-accent rounded-pill px-4">Save</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.4.38/dist/vue.global.prod.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    renderNav('models.html');
+    Vue.createApp({
+      data() {
+        return {
+          providers: window.MockDB.providers,
+          models: window.MockDB.models.map(m => ({ ...m })),
+          search: '',
+          providerFilter: '',
+          form: {},
+          editModal: null,
+        };
+      },
+      computed: {
+        filtered() {
+          const q = this.search.toLowerCase();
+          return this.models.filter(m =>
+            (!this.providerFilter || m.providerId === this.providerFilter) &&
+            (!q || m.name.toLowerCase().includes(q) || m.providerModelKey.toLowerCase().includes(q))
+          );
+        },
+      },
+      mounted() { this.editModal = new bootstrap.Modal('#editModal'); },
+      methods: {
+        providerName(id) { const p = this.providers.find(x => x.id === id); return p ? p.name : '—'; },
+        statusClass(s) {
+          return { active: 'text-bg-success', draft: 'text-bg-secondary', inactive: 'text-bg-warning', archived: 'text-bg-dark' }[s] || 'text-bg-secondary';
+        },
+        openCreate() {
+          this.form = { id: null, name: '', providerId: this.providers[0].id, providerModelKey: '', status: 'draft', inputPrice: 0, outputPrice: 0, context: 0 };
+          this.editModal.show();
+        },
+        openEdit(m) { this.form = { ...m }; this.editModal.show(); },
+        save() {
+          if (this.form.id) {
+            const i = this.models.findIndex(x => x.id === this.form.id);
+            this.models[i] = { ...this.form };
+          } else {
+            this.models.push({ ...this.form, id: 'mdl_' + Date.now() });
+          }
+          this.editModal.hide();
+        },
+        remove(m) {
+          if (confirm('Soft-delete "' + m.name + '"?')) {
+            this.models = this.models.filter(x => x.id !== m.id);
+          }
+        },
+      },
+    }).mount('#app');
+  </script>
+</body>
+</html>

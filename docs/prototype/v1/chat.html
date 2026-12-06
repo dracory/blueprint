@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SwiftAI — Chat</title>
+  <script>document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('swiftai-theme') || 'dark');</script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="assets/css/app.css" rel="stylesheet">
+</head>
+<body>
+  <div id="nav-root"></div>
+
+  <div id="app" class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+      <div>
+        <h1 class="h3 fw-semibold mb-1">{{ chat.title }}</h1>
+        <p class="text-body-secondary mb-0">
+          Persona: <strong>{{ persona.name }}</strong> · Model: {{ model.name }}
+        </p>
+      </div>
+      <select v-model="chat.personaId" class="form-select" style="width:auto">
+        <option v-for="p in personas" :key="p.id" :value="p.id">{{ p.name }}</option>
+      </select>
+    </div>
+
+    <div class="card card-proto">
+      <div class="card-body" ref="scrollBox" style="height: 55vh; overflow-y: auto;">
+        <div v-for="m in messages" :key="m.id"
+             class="d-flex mb-3" :class="m.role === 'user' ? 'justify-content-end' : 'justify-content-start'">
+          <div class="chat-bubble" :class="m.role">
+            <div>{{ m.content }}</div>
+            <div class="small mt-1" :class="m.role === 'user' ? 'text-white-50' : 'text-body-secondary'" style="font-size:.7rem">
+              {{ m.role === 'user' ? 'You' : persona.name }} · {{ m.createdAt }}
+            </div>
+          </div>
+        </div>
+        <div v-if="thinking" class="d-flex mb-3">
+          <div class="chat-bubble assistant">
+            <span class="spinner-grow spinner-grow-sm me-1"></span>Thinking…
+          </div>
+        </div>
+      </div>
+      <div class="card-footer bg-transparent">
+        <form class="d-flex gap-2" @submit.prevent="send">
+          <input v-model="draft" class="form-control rounded-pill" :placeholder="'Message ' + persona.name + '…'" :disabled="thinking">
+          <button type="submit" class="btn btn-accent rounded-pill px-4" :disabled="!draft.trim() || thinking">
+            <i class="bi bi-send"></i>
+          </button>
+        </form>
+        <div class="text-body-secondary small mt-2">
+          <i class="bi bi-info-circle me-1"></i>Prototype — replies are simulated; the real app calls <code class="mono">POST /api/chat-completion</code>.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.4.38/dist/vue.global.prod.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    renderNav('chats.html');
+    Vue.createApp({
+      data() {
+        return {
+          db: window.MockDB,
+          personas: window.MockDB.personas,
+          chat: { ...window.MockDB.chats[3] },
+          messages: window.MockDB.messages.map(m => ({ ...m })),
+          draft: '',
+          thinking: false,
+        };
+      },
+      computed: {
+        persona() { return this.personas.find(p => p.id === this.chat.personaId) || this.personas[0]; },
+        model() { return this.db.models.find(m => m.id === this.persona.modelId) || {}; },
+      },
+      methods: {
+        send() {
+          const text = this.draft.trim();
+          if (!text) return;
+          const now = new Date();
+          const time = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+          this.messages.push({ id: 'msg_' + Date.now(), chatId: this.chat.id, role: 'user', content: text, createdAt: time });
+          this.draft = '';
+          this.thinking = true;
+          this.scrollDown();
+          setTimeout(() => {
+            this.messages.push({
+              id: 'msg_' + Date.now() + '_a',
+              chatId: this.chat.id,
+              role: 'assistant',
+              content: 'This is a simulated reply from ' + this.persona.name + ' (' + (this.model.name || 'no model') + '). In the real app this text comes from the configured provider.',
+              createdAt: time,
+            });
+            this.thinking = false;
+            this.scrollDown();
+          }, 900);
+        },
+        scrollDown() {
+          this.$nextTick(() => {
+            const el = this.$refs.scrollBox;
+            if (el) el.scrollTop = el.scrollHeight;
+          });
+        },
+      },
+      mounted() { this.scrollDown(); },
+    }).mount('#app');
+  </script>
+</body>
+</html>
