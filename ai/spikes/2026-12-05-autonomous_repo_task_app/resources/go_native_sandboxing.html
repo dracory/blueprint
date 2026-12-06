@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Go-Native Sandboxing: go-judge and runc</title>
+<script src="../../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>Go-Native Sandboxing: go-judge and runc</h1>
+<p>Assessed on 2026-12-06 after GOD asked whether all-in-one Go sandbox systems such as go-judge or runc/libcontainer can provide nsjail-equivalent native sandboxing without Docker's operational weight.</p>
+
+<h2>Short verdict</h2>
+<p><strong>go-judge is a major finding and is currently the strongest lightweight native-execution candidate identified.</strong> It is a mature, active, MIT-licensed Go sandbox service built specifically for restricted program execution. It already combines namespaces, cgroups, rlimits, seccomp, filesystem isolation, resource accounting, streaming, file copy-in/copy-out, and concurrency pooling.</p>
+<p><strong>runc/libcontainer is battle-tested but is not the lightweight shortcut it appears to be.</strong> runc is excellent as an OCI runtime binary, but using it directly means implementing image/rootfs preparation, networking, state, lifecycle, and cleanup. libcontainer is powerful but has an unstable/internal-facing API and is easy to misconfigure; it should not be treated as a stable public sandbox library.</p>
+
+<h2>go-judge</h2>
+<p>Repository: <a href="https://github.com/criyle/go-judge">criyle/go-judge</a>. Documentation: <a href="https://docs.goj.ac">docs.goj.ac</a>. License: MIT. Latest observed release: v1.14.2, released 2026-11-26. The project is active, with recent security-relevant work on cgroup swap escapes, seccomp architecture coverage, IPC namespace isolation, and avoiding host-wide process cleanup behavior.</p>
+
+<h3>What it already provides</h3>
+<ul>
+  <li>Linux namespace-based container isolation through its Go sandbox stack.</li>
+  <li>cgroup memory, CPU, PID, cpuset, and swap-related controls, with cgroup v1/v2 handling.</li>
+  <li>rlimits for CPU, memory, output size, open files, and process count.</li>
+  <li>Architecture-aware seccomp filtering based on a tightened Moby-derived profile.</li>
+  <li>Filesystem isolation through configurable bind mounts, tmpfs, masked paths, and optional dedicated root filesystems.</li>
+  <li>Network namespace isolation by default; host network sharing is explicitly opt-in through <code>-net-share</code>.</li>
+  <li>REST, WebSocket, streaming, and optional gRPC APIs.</li>
+  <li>Copy-in/copy-out file handling and cached file store.</li>
+  <li>Concurrency pooling and environment reuse for fast execution.</li>
+  <li>Token authentication, metrics, and operational configuration.</li>
+</ul>
+
+<h3>Why it matters</h3>
+<p>go-judge is much closer to a production-shaped sandbox service than a thin wrapper. It was designed for online judges, which are adversarial code-execution systems: submitted programs must be compiled and run with strict CPU, memory, output, filesystem, syscall, and process controls. That threat model is closer to agent-generated code execution than ordinary CI execution.</p>
+
+<h3>Important limits</h3>
+<ul>
+  <li>It is a service/model to integrate with, not merely a small embedded Go library.</li>
+  <li>Production Linux deployment still needs correct cgroup privileges or systemd integration. In containers, privileged/nested namespace behavior must be deliberately constrained.</li>
+  <li>It shares the host kernel. It is strong process isolation, not MicroVM-grade isolation.</li>
+  <li>Token authentication is not a complete multi-tenant control-plane security model; SwiftAI must still own authentication, authorization, audit, quotas, and tenant isolation.</li>
+  <li>Windows and macOS support are documented as experimental and not production-suitable; treat this as Linux-only.</li>
+  <li>Its workload shape is command-centric online-judge execution. Pooled environments are reset/reused, so it does not naturally provide a persistent multi-command development workspace in the same way Docker or a MicroVM does.</li>
+  <li>The controller and prewarmed environments have resident memory cost. The efficiency win is fast repeated execution, not zero infrastructure.</li>
+</ul>
+
+<h3>Fit for SwiftAI</h3>
+<ul>
+  <li><strong>funcstore native backend:</strong> very strong candidate. It matches short-lived untrusted/semi-trusted native execution with strict resource limits.</li>
+  <li><strong>agent-generated code snippets/tests:</strong> strong candidate for isolated compile/test invocations.</li>
+  <li><strong>coding workspace:</strong> promising but not a drop-in fit. A coding agent needs persistent files across many commands, long-lived shells/processes, package installs, git operations, and patch export. go-judge would need a persistence/session layer or a different workspace-oriented adaptation.</li>
+  <li><strong>customer-facing hostile multi-tenant execution:</strong> possible only inside an outer VM/MicroVM or with an explicitly lower assurance tier.</li>
+</ul>
+
+<h2>runc and libcontainer</h2>
+<p>runc is the OCI reference runtime and the lower-level runtime used beneath much of the container ecosystem. It implements the same broad primitive family: namespaces, cgroups, capabilities, seccomp, mounts, and filesystem isolation.</p>
+<ul>
+  <li><strong>Using the runc binary</strong> can be lighter than Docker because there is no Docker daemon or image-management layer. But SwiftAI would then own OCI bundle creation, rootfs preparation, networking, lifecycle state, cleanup, logging, and operational debugging.</li>
+  <li><strong>Using libcontainer as a library</strong> is not recommended as a first choice. runc maintainers have described libcontainer's API as unstable and not really intended for broad external consumption; maintainers have also discussed moving much of it behind Go internal packages. It is easy to misconfigure container creation at that level.</li>
+  <li><strong>For long coding tasks</strong>, runc may eventually be a good optimization after Docker proves the workflow: prebuild rootfs snapshots, use overlayfs/copy-on-write, and orchestrate runc directly. That is an optimization, not a first-step simplification.</li>
+  <li><strong>For tiny function invocations</strong>, runc still carries more per-run setup shape than go-judge's pooled environment model.</li>
+</ul>
+
+<h2>Comparison</h2>
+<table class="table">
+<thead><tr><th>Option</th><th>Best use</th><th>Strength</th><th>Main concern</th></tr></thead>
+<tbody>
+<tr><td>wazero</td><td>Small pure functions</td><td>Smallest capability surface, portable Go embedding</td><td>Not suitable for arbitrary native binaries/toolchains</td></tr>
+<tr><td>go-judge</td><td>Short native executions, compile/test invocations</td><td>Mature adversarial execution model with integrated API and resource controls</td><td>Service deployment, Linux-only production posture, command-centric rather than persistent-workspace-centric</td></tr>
+<tr><td>go-nsjail/nsjail</td><td>Configurable lightweight process jails</td><td>Flexible, lower-level, easy to shape around custom policies</td><td>go wrapper immature; correct policy construction remains our responsibility</td></tr>
+<tr><td>runc binary</td><td>Longer Linux containers without Docker daemon</td><td>Battle-tested OCI runtime</td><td>We must implement rootfs, network, lifecycle, cleanup, and observability</td></tr>
+<tr><td>libcontainer</td><td>Low-level container creation</td><td>Native Go implementation</td><td>Unstable/internal-facing API and high misconfiguration risk</td></tr>
+<tr><td>Docker</td><td>POC and development ergonomics</td><td>Boring, compatible, image ecosystem, easier debugging</td><td>Daemon/image/operational overhead</td></tr>
+<tr><td>MicroVM</td><td>Customer-facing strong isolation</td><td>Hardware virtualization boundary</td><td>Cost/startup/orchestration overhead</td></tr>
+</tbody>
+</table>
+
+<h2>Recommended treatment</h2>
+<p>Add go-judge to the bounded experimental track. The most valuable benchmark is not “go-judge versus Docker for everything”; it is:</p>
+<ol>
+  <li>go-judge for short native compile/test/execution invocations;</li>
+  <li>go-nsjail for configurable one-off process jails;</li>
+  <li>Docker for full coding-workspace workflow compatibility;</li>
+  <li>MicroVMs for strong outer isolation.</li>
+</ol>
+<p>go-judge should be tested with disposable repositories and hostile cases before any production use: fork bombs, memory exhaustion, swap abuse, output floods, file escape attempts, network attempts, syscall probing, orphaned descendants, copy-out abuse, and concurrent tenant interference.</p>
+
+<h2>Sources</h2>
+<ul>
+  <li><a href="https://github.com/criyle/go-judge">criyle/go-judge repository</a></li>
+  <li><a href="https://docs.goj.ac">go-judge documentation</a></li>
+  <li><a href="https://docs.goj.ac/seccomp">go-judge seccomp profile documentation</a></li>
+  <li><a href="https://docs.goj.ac/rootfs">go-judge root filesystem documentation</a></li>
+  <li><a href="https://github.com/criyle/go-judge/releases/latest">Latest observed go-judge release</a></li>
+  <li><a href="https://pkg.go.dev/github.com/opencontainers/runc/libcontainer">runc libcontainer package documentation</a></li>
+  <li><a href="https://github.com/opencontainers/runc/issues/3028">runc maintainer discussion on internal/unstable libcontainer APIs</a></li>
+</ul>
+</main>
+</body>
+</html>

@@ -28,7 +28,7 @@
   <li>The visible product is the control loop: assign, plan, approve, execute, observe, intervene, verify, publish, review.</li>
   <li>SwiftAI already has reusable pieces — agentstore, MCP client, taskstore, vault/audit stores, and multi-provider LLM access — but lacks the coding-run domain model, GitHub integration, sandbox abstraction, artifact pipeline, and credential broker.</li>
   <li>The internal <a href="resources/funcstore.html">funcstore</a> project is a useful Go-native function registry with versioning and pluggable runtimes, including wazero/WebAssembly support according to GOD. Even with wazero, it is not by itself a high-assurance multi-tenant sandbox and does not fit the long-lived shell/git/toolchain workspace shape. It may later complement the product as a trusted helper/tool registry if execution is separated into isolated workers.</li>
-  <li><a href="resources/os_sandboxing.html">Landlock and Linux namespaces</a> are the correct primitive family for native child binaries, but composing them safely means building a small container runtime with cgroups, seccomp, rootfs isolation, capability controls, and cleanup semantics. They are valuable defense-in-depth or a future funcstore native runner, not the first customer-facing isolation boundary.</li>
+  <li><a href="resources/os_sandboxing.html">Landlock and Linux namespaces</a> are the correct primitive family for native child binaries, but composing them safely means building a small container runtime with cgroups, seccomp, rootfs isolation, capability controls, and cleanup semantics. <a href="resources/go_native_sandboxing.html">go-judge</a> is now the strongest lightweight native-execution benchmark candidate because it already integrates namespaces, cgroups, rlimits, seccomp, filesystem controls, streaming, and execution pooling; nsjail/<code>go-nsjail</code> remains a flexible lower-level alternative. These are defense-in-depth or future funcstore backends, not the first customer-facing isolation boundary.</li>
 </ul>
 
 <h3>2. The trusted brain must stay outside the untrusted workspace</h3>
@@ -128,6 +128,16 @@
   <li>Modal: <strong>approximately $95</strong> if reserving 1 physical core/2 GiB, potentially lower under elastic use</li>
 </ul>
 <p>Infrastructure cost is therefore unlikely to be the main blocker at MVP scale. Model tokens, failed attempts, retries, storage, support, and customer acquisition will dominate. The provider decision should optimize safety, Go integration, workflow fit, and reliability before raw hourly price.</p>
+
+<h3>Cost-aware hybrid isolation</h3>
+<p>GOD's cost concern is valid: MicroVMs should not be treated as mandatory for every execution. The cost-optimized architecture is a hybrid:</p>
+<ul>
+  <li><strong>wazero</strong> for small deterministic functions where no native toolchain is needed.</li>
+  <li><strong>go-judge or bubblewrap/nsjail workers</strong> for short native compile/test/tool invocations inside a controlled runner host.</li>
+  <li><strong>organization-scoped VM + rootless containers</strong> for lower-risk private-repository work belonging to one customer, following the cost lesson from OpenComputer.</li>
+  <li><strong>per-task MicroVMs</strong> for public/untrusted repositories, cross-customer isolation requirements, high-risk network/package operations, and customers who pay for stronger isolation.</li>
+</ul>
+<p>The control plane should route execution by explicit trust policy rather than hard-code one isolation level. Cost controls should include per-task budgets, runtime caps, concurrency caps, automatic sleep/pause during idle periods, snapshot/environment reuse, network restrictions, retry caps, and measurement of cost per successful draft PR rather than cost per raw sandbox-hour. Model calls and retries are expected to dominate MicroVM compute at MVP scale, but the hybrid avoids paying for strong isolation when the threat model does not require it.</p>
 
 <h2>Target MVP architecture</h2>
 <p><a href="architecture.html">View the current-system integration diagram</a> showing how existing SwiftAI components, new coding-run components, GitHub, model providers, and the untrusted workspace fit together.</p>
@@ -246,6 +256,7 @@
   <li><a href="resources/unkernel.html">unkernel</a></li>
   <li><a href="resources/funcstore.html">funcstore</a></li>
   <li><a href="resources/os_sandboxing.html">OS-level sandboxing from Go</a></li>
+  <li><a href="resources/go_native_sandboxing.html">Go-native sandboxing: go-judge and runc</a></li>
 </ul>
 </main>
 </body>

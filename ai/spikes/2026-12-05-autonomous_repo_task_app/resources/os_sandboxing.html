@@ -14,6 +14,52 @@
 <h2>Short verdict</h2>
 <p><strong>This is the correct primitive family for native executables, but it is not a complete sandbox by itself.</strong> Landlock, namespaces, cgroups, seccomp, capability dropping, <code>no_new_privs</code>, a private root filesystem, and resource cleanup must be composed correctly. At that point the implementation is effectively a small container runtime. It is valuable defense-in-depth and may become a high-performance funcstore execution backend, but SwiftAI should not hand-roll it as the customer-facing security boundary for the first autonomous coding POC.</p>
 
+<h2>Weight trade-off</h2>
+<p>GOD's concern that Docker can be heavy is valid. Docker adds a daemon, image distribution, rootfs/layer management, networking machinery, and operational complexity. The actual container isolation is mostly namespaces and cgroups, so a direct lower-level runner can start faster and use less memory, especially for very short-lived function invocations.</p>
+<p>The trade-off depends on workload duration:</p>
+<ul>
+  <li><strong>Milliseconds-to-seconds functions:</strong> Docker startup and image overhead can dominate. A wazero runtime or purpose-built namespace runner is architecturally attractive.</li>
+  <li><strong>Minutes-to-hours coding tasks:</strong> Docker startup is amortized. Toolchain compatibility, image caching, debugging, and operational familiarity usually matter more than saving a few hundred milliseconds.</li>
+  <li><strong>Hostile multi-tenant execution:</strong> neither Docker nor a hand-rolled namespace runner is a hard boundary by itself because both share the host kernel. Use an outer VM/MicroVM or accept a lower assurance level.</li>
+</ul>
+<p>The practical compromise is to keep the provider interface stable: use Docker first for the coding-workflow POC, then benchmark a dedicated low-level native runner for short funcstore-style invocations. Do not optimize away Docker before measuring whether its overhead actually matters for the target workload.</p>
+
+<h2>Do not hand-roll first: evaluate nsjail and bubblewrap</h2>
+<p>If Docker is too heavy, the first move should not be a bespoke namespace implementation. Evaluate existing low-level sandbox launchers:</p>
+<ul>
+  <li><strong>nsjail</strong> is the closer match for untrusted process execution. It combines Linux namespaces, cgroups, rlimits, filesystem constraints, and seccomp-bpf policies. It is Apache-2.0 and actively released, but it is an external C++ binary rather than a pure Go library and still shares the host kernel.</li>
+  <li><strong>bubblewrap</strong> is excellent for constructing lightweight namespace/filesystem sandboxes and is used by Flatpak, but its own documentation is explicit that it is not a complete ready-made sandbox. It does not by itself provide the full cgroup/seccomp/resource-control posture needed for hostile execution.</li>
+</ul>
+
+<h3>Bubblewrap embedding reality</h3>
+<p>GOD's comparison is directionally correct: bubblewrap is easier to embed and drive from Go than nsjail because it is a small C executable with few dependencies and a CLI-flag configuration model. No special Go wrapper is required; <code>os/exec</code> is enough for a prototype. A statically compiled bwrap can also potentially be embedded with <code>go:embed</code> and executed through an anonymous memfd, avoiding installation or disk writes.</p>
+<p>That deployment convenience must not be confused with sandbox completeness:</p>
+<ul>
+  <li>bwrap constructs namespaces and filesystem layout; it does <strong>not</strong> provide built-in CPU, memory, PID, output, or disk quota enforcement.</li>
+  <li>Those limits must come from cgroups, <code>systemd-run</code>, rlimits, or a supervising Go worker. Rlimits alone are weaker than cgroups for multi-process resource control.</li>
+  <li>bwrap accepts seccomp as a raw BPF file descriptor, but does not compile high-level policies for us. SwiftAI would need to generate or vendor the BPF program and manage architecture correctness.</li>
+  <li><code>--new-session</code> is important if terminal injection is relevant, but the broader point is that every mount and syscall argument is part of the security policy.</li>
+  <li><code>--die-with-parent</code> is useful cleanup defense, but it is not a substitute for correct process-group/PID-namespace lifecycle management and reaping.</li>
+  <li>Unprivileged user namespaces are deployment-dependent. Ubuntu 24.04+ AppArmor policy and some hardened distributions can block bubblewrap unless an appropriate profile or permissions are installed.</li>
+  <li>Memfd execution is fileless execution. It may be operationally attractive for a single-binary distribution, but it can trigger endpoint-detection heuristics and may be restricted by kernel/distribution memfd execution policy. A sidecar binary or package dependency is the boring first implementation.</li>
+</ul>
+<p>The simple example of bind-mounting <code>/usr</code>, <code>/lib</code>, and a target binary is useful as a prototype, but it is not an untrusted-code policy. It lacks cgroup resource limits, output limits, seccomp, controlled rootfs contents, persistent workspace rules, and egress policy. Treat bwrap as the filesystem/namespace assembly layer, not the whole executor.</p>
+
+<p>Recommended order: <strong>wazero for pure functions → go-judge benchmark for managed adversarial native execution → nsjail benchmark for configurable one-off process jails → bubblewrap plus explicit cgroup/seccomp supervision when embedding weight is the dominant constraint → custom Go namespace runner only if measurements or integration requirements justify it</strong>. Landlock can then be layered inside any of these as additional self-restriction. See <a href="go_native_sandboxing.html">Go-native sandboxing</a> for the go-judge/runc assessment.</p>
+
+<h2>go-nsjail: promising but immature Go wrapper</h2>
+<p><a href="https://pkg.go.dev/github.com/thunder-edge/go-nsjail">github.com/thunder-edge/go-nsjail</a> is directly relevant because it wraps the native nsjail executable from Go without CGO or an implicit shell. It provides typed generated protobuf configuration, strict CLI validation, synchronous/asynchronous execution, pipes and streaming, signals, context cancellation with a termination grace period, process-group cleanup, and private temporary configuration files.</p>
+<p>The design documentation is unusually careful for a small project: it distinguishes payload failure from supervisor failure, rejects daemon mode, documents output and stream ownership, does not silently weaken isolation, and correctly warns that mounting <code>/</code> is only a demonstration rather than an untrusted-code filesystem policy. The upstream nsjail revision is pinned and built in Docker.</p>
+<p>Adoption risk is nevertheless high:</p>
+<ul>
+  <li>The repository is very young, has only a handful of commits, no tagged release, and no visible adoption.</li>
+  <li>It is a wrapper around nsjail, not the sandbox itself; all real isolation still depends on the generated nsjail policy, kernel features, capabilities, mounts, id mappings, seccomp profile, and cgroup setup.</li>
+  <li><code>Output()</code> captures stdout in memory without a documented output-size limit; long-running/noisy workloads must use streams or external caps.</li>
+  <li>Integration testing uses a privileged disposable container because nested namespaces/mounts need privileges; production capability requirements must be reviewed rather than copied blindly.</li>
+  <li>Supply-chain review is mandatory. Because it is Apache-2.0, a vendor/fork-first adoption posture may be safer than blind dependency upgrades.</li>
+</ul>
+<p>Verdict: <strong>go-nsjail is the best currently identified Go-native integration path for a lightweight nsjail backend, but only as an experimental benchmark candidate.</strong> It makes the low-level path more plausible; it does not remove the need for adversarial review or stronger outer isolation for hostile multi-tenant execution.</p>
+
 <h2>Landlock</h2>
 <p>Linux Landlock is an unprivileged Linux Security Module feature, available since Linux 5.13 and enabled on many major distributions. The Go library <a href="https://github.com/landlock-lsm/go-landlock">landlock-lsm/go-landlock</a> can restrict filesystem access and, depending on kernel ABI level, some TCP/UDP network operations and IPC scopes.</p>
 <ul>
@@ -67,6 +113,10 @@
   <li><a href="https://github.com/landlock-lsm/go-landlock/blob/main/docs/onboarding.md">go-landlock onboarding and threat-model guidance</a></li>
   <li><a href="https://lk4d4.darth.io/posts/unpriv1/">Unprivileged containers in Go: user and PID namespaces</a></li>
   <li><a href="https://lk4d4.darth.io/posts/unpriv4/">Unprivileged containers in Go: network namespaces</a></li>
+  <li><a href="https://github.com/google/nsjail/">google/nsjail</a></li>
+  <li><a href="https://github.com/containers/bubblewrap">containers/bubblewrap</a></li>
+  <li><a href="https://pkg.go.dev/github.com/thunder-edge/go-nsjail">thunder-edge/go-nsjail package documentation</a></li>
+  <li><a href="https://github.com/thunder-edge/go-nsjail">thunder-edge/go-nsjail repository</a></li>
 </ul>
 </main>
 </body>

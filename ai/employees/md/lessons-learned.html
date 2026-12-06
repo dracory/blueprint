@@ -57,6 +57,14 @@
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
 <article class="mb-4">
+  <h3>Sandbox economics: Route isolation by trust tier, not one maximum-cost default (2026-12-06)</h3>
+  <p><strong>Measure sandboxing as cost per successful outcome and route work by explicit trust tier: wazero for pure functions, lightweight native sandboxes for short executions, organization-scoped containers for lower-risk private work, and MicroVMs only where cross-tenant or high-risk isolation justifies the cost.</strong> GOD's concern about MicroVM cost is valid even when absolute MVP costs look small. The answer is neither to dismiss cost nor weaken all execution; it is to make isolation level a policy-controlled routing decision with budgets, runtime caps, snapshots, and retry limits.</p>
+</article>
+<article class="mb-4">
+  <h3>Sandbox selection: Look for adversarial execution services before custom runtimes (2026-12-06)</h3>
+  <p><strong>Before designing around raw namespace primitives, evaluate existing adversarial code-execution services such as online-judge sandboxes; they may already integrate namespaces, cgroups, seccomp, filesystem isolation, resource accounting, streaming, and pooling.</strong> go-judge materially changed the lightweight native-execution ranking because it is more mature and production-shaped than a thin custom wrapper. It still does not solve persistent coding workspaces or MicroVM-grade tenant isolation, so the correct response is benchmark placement, not wholesale architecture replacement.</p>
+</article>
+<article class="mb-4">
   <h3>OS sandboxing primitives: Namespaces are components, not a sandbox (2026-12-06)</h3>
   <p><strong>Landlock and Linux namespaces are useful native-child isolation primitives, but treating either as a complete sandbox hides the required composition: cgroups, seccomp, rootfs/pivot_root, capability dropping, no_new_privs, network policy, cleanup, and fail-closed feature detection.</strong> Direct Go support through SysProcAttr makes experimentation easy, but a correct implementation is effectively a small container runtime and should not become an ad hoc production security boundary.</p>
 </article>
