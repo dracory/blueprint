@@ -127,16 +127,14 @@ func productSession(t *testing.T, email string) context.Context {
 	}
 
 	ctx := newTab(t)
-	// The product pages need both credentials: the session cookie for the
-	// server-side route middleware and the localStorage bearer token for
-	// the /api/* calls the pages make.
+	// The static product shell is public. The bearer token in localStorage is
+	// the only credential needed by the protected /api/* calls the pages make.
 	err := chromedp.Run(ctx,
 		chromedp.Navigate(baseURL+"/auth/login"),
 		chromedp.WaitReady("body", chromedp.ByQuery),
 		chromedp.Evaluate(fmt.Sprintf(
-			`localStorage.setItem('swiftai.session.v1', JSON.stringify({auth_token: %q, email: %q, createdAt: new Date().toISOString()}));`+
-				`document.cookie = 'authtoken=%s; path=/';`,
-			token, email, token), nil),
+			`localStorage.setItem('swiftai.session.v1', JSON.stringify({auth_token: %q, email: %q, createdAt: new Date().toISOString(), needs_registration: false, is_admin: %t}));`,
+			token, email, email == seedAdminEmail), nil),
 	)
 	if err != nil {
 		t.Fatalf("injecting product session for %s failed: %v", email, err)

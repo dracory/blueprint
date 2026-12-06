@@ -34,7 +34,7 @@ func setupPersonaTestApp() app.AppInterface {
 
 func seedPersonaAuthToken(t *testing.T, application app.AppInterface) string {
 	t.Helper()
-	user, err := testutils.SeedUser(application.GetUserStore(), "persona-user")
+	user, err := testutils.SeedCompletedUser(application.GetUserStore(), "persona-user")
 	if err != nil {
 		t.Fatalf("seed user: %v", err)
 	}
@@ -453,7 +453,7 @@ func assertPersonaRoundTrip(
 
 func seedPersonaUserToken(t *testing.T, application app.AppInterface, userID string, administrator bool) string {
 	t.Helper()
-	user, err := testutils.SeedUser(application.GetUserStore(), userID)
+	user, err := testutils.SeedCompletedUser(application.GetUserStore(), userID)
 	if err != nil {
 		t.Fatalf("seed user: %v", err)
 	}

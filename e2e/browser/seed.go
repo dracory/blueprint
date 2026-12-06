@@ -21,10 +21,12 @@ import (
 // Seeded fixture users. Both are always created so tests can cover the
 // admin redirect (/admin) and the regular-user redirect (/user).
 const (
-	e2eAdminEmail = "e2e-admin@blueprint.local"
-	e2eAdminID    = "e2e-admin-user"
-	e2eUserEmail  = "e2e-user@blueprint.local"
-	e2eUserID     = "e2e-regular-user"
+	e2eAdminEmail      = "e2e-admin@blueprint.local"
+	e2eAdminID         = "e2e-admin-user"
+	e2eUserEmail       = "e2e-user@blueprint.local"
+	e2eUserID          = "e2e-regular-user"
+	e2eIncompleteEmail = "e2e-incomplete@blueprint.local"
+	e2eIncompleteID    = "e2e-incomplete-user"
 )
 
 const e2ePassword = "password123"
@@ -36,25 +38,28 @@ const e2ePassword = "password123"
 // cookie, so tests need the raw keys to drive /user/* and /admin/* pages.
 func seedFixtures(app app.AppInterface, withUser string, isAdmin bool) (map[string]string, []string, error) {
 	fixtures := []struct {
-		email   string
-		id      string
-		isAdmin bool
+		email      string
+		id         string
+		isAdmin    bool
+		incomplete bool
 	}{
-		{e2eAdminEmail, e2eAdminID, true},
-		{e2eUserEmail, e2eUserID, false},
+		{email: e2eAdminEmail, id: e2eAdminID, isAdmin: true},
+		{email: e2eUserEmail, id: e2eUserID},
+		{email: e2eIncompleteEmail, id: e2eIncompleteID, incomplete: true},
 	}
 	if withUser != "" {
 		fixtures = append(fixtures, struct {
-			email   string
-			id      string
-			isAdmin bool
-		}{withUser, "e2e-custom-user", isAdmin})
+			email      string
+			id         string
+			isAdmin    bool
+			incomplete bool
+		}{email: withUser, id: "e2e-custom-user", isAdmin: isAdmin})
 	}
 
 	emails := []string{}
 	sessionKeys := map[string]string{}
 	for _, f := range fixtures {
-		key, err := seedUserAndSession(app, f.email, f.id, f.isAdmin)
+		key, err := seedUserAndSession(app, f.email, f.id, f.isAdmin, f.incomplete)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -64,7 +69,7 @@ func seedFixtures(app app.AppInterface, withUser string, isAdmin bool) (map[stri
 	return sessionKeys, emails, nil
 }
 
-func seedUserAndSession(app app.AppInterface, email string, userID string, isAdmin bool) (string, error) {
+func seedUserAndSession(app app.AppInterface, email string, userID string, isAdmin bool, incomplete bool) (string, error) {
 	ctx := context.Background()
 
 	if app.IsDisabledUserStore() {
@@ -87,6 +92,14 @@ func seedUserAndSession(app app.AppInterface, email string, userID string, isAdm
 		cfmt.Successln("Created new user:", email)
 	} else {
 		cfmt.Successln("Found existing user:", email)
+	}
+
+	if incomplete {
+		user.SetFirstName("")
+		user.SetLastName("")
+		if err := app.GetUserStore().UserUpdate(ctx, user); err != nil {
+			return "", fmt.Errorf("failed to make user registration-incomplete: %w", err)
+		}
 	}
 
 	if app.IsEnabledSubscriptionStore() {

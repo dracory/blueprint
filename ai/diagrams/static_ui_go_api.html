@@ -9,7 +9,7 @@
 <body>
 <main class="container py-4">
 <h1>Static UI + Go API Architecture</h1>
-<p>Target architecture per <a href="../decisions/2026_12_06_static_frontend_headless_auth_contract.html">decision 2026_12_05_static_frontend_api_decoupling</a> and <a href="../decisions/2026_12_06_static_frontend_headless_auth_contract.html">decision 2026_12_05_split_admin_user_interfaces</a>. Task tags: T18 (UI split), T19 (API portability/CORS), T20 (headless dracory/auth). Solid boxes exist today; the dashed box is future.</p>
+<p>Target architecture per the approved <a href="../decisions/2026_12_06_static_frontend_headless_auth_contract.html">static frontend headless auth contract</a>, which supersedes the incompatible parts of the earlier static/API and UI-split decisions. Task tags: T18 (UI split), T19 (API portability/CORS), T20 (headless dracory/auth). Solid boxes exist today; the dashed box is future.</p>
 
 <h2>Component view</h2>
 <svg viewBox="0 0 980 410" role="img" aria-label="Architecture diagram: static app, Go API, external services" style="max-width:100%;height:auto">
@@ -22,7 +22,7 @@
     </marker>
   </defs>
 
-  <text x="30" y="30" font-size="14" font-weight="bold" fill="#1a1a1a">STATIC APP — public/ (standalone; Go serves it for now)</text>
+  <text x="30" y="30" font-size="14" font-weight="bold" fill="#1a1a1a">STATIC APP — public/ (public portable shell; Go serves it for now)</text>
   <text x="390" y="30" font-size="14" font-weight="bold" fill="#1a1a1a">GO API — cmd/server</text>
   <text x="740" y="30" font-size="14" font-weight="bold" fill="#1a1a1a">EXTERNAL</text>
 
@@ -46,14 +46,14 @@
 
     <rect x="30" y="282" width="300" height="46" rx="8" fill="#fff3cd" stroke="#d4a72c"/>
     <text x="44" y="302" font-weight="bold">localStorage session</text>
-    <text x="44" y="318" font-size="11" fill="#555">swiftai.session.v1 → Bearer token</text>
+    <text x="44" y="318" font-size="11" fill="#555">swiftai.session.v1 → token · needs_registration · is_admin</text>
   </g>
 
   <!-- go api boxes -->
   <g font-size="12" fill="#1a1a1a">
     <rect x="390" y="50" width="300" height="52" rx="8" fill="#ffffff" stroke="#6c757d"/>
-    <text x="404" y="71" font-weight="bold">/api/* — 41 v1 endpoints</text>
-    <text x="404" y="88" font-size="11" fill="#555">Bearer auth via api_auth_middleware</text>
+    <text x="404" y="71" font-weight="bold">/api/* — 42 endpoints</text>
+    <text x="404" y="88" font-size="11" fill="#555">Bearer auth + registration gate via api_auth_middleware</text>
 
     <rect x="390" y="120" width="300" height="40" rx="8" fill="#ffffff" stroke="#6c757d"/>
     <text x="404" y="137" font-weight="bold">agentstore</text>
@@ -129,15 +129,15 @@
 
     <rect x="170" y="255" width="640" height="56" rx="10" fill="#ffffff" stroke="#6c757d"/>
     <text x="190" y="278" font-weight="bold">4 · Page POSTs once-token → /api/auth/login</text>
-    <text x="190" y="296" font-size="11" fill="#555">v1-compatible JSON endpoint (unchanged contract)</text>
+    <text x="190" y="296" font-size="11" fill="#555">v1-compatible JSON endpoint with additive registration/admin fields</text>
 
     <rect x="170" y="330" width="640" height="56" rx="10" fill="#e7f1ff" stroke="#6c8ebf"/>
     <text x="190" y="353" font-weight="bold">5 · Go: verify + dracory/auth post-auth pipeline (T20)</text>
     <text x="190" y="371" font-size="11" fill="#555">authknight verify → find-or-create user (vault/blind-index) → rate limits → issue Bearer</text>
 
     <rect x="170" y="405" width="640" height="56" rx="10" fill="#fff3cd" stroke="#d4a72c"/>
-    <text x="190" y="428" font-weight="bold">6 · JSON {token, email} → localStorage</text>
-    <text x="190" y="446" font-size="11" fill="#555">auth.js saves session → every /api/* call sends Authorization: Bearer</text>
+    <text x="190" y="428" font-weight="bold">6 · JSON {token, email, needs_registration, is_admin} → localStorage</text>
+    <text x="190" y="446" font-size="11" fill="#555">incomplete users continue to the static completion form; completed users enter /user or /admin</text>
   </g>
   <g stroke="#555" stroke-width="1.6" fill="none">
     <path d="M490,86 V105" marker-end="url(#arr2)"/>
@@ -152,7 +152,7 @@
 <ul>
   <li><strong>T18</strong> — reorganises the left column only: <code>/user/*</code> and <code>/admin/*</code> prefixes, <code>/dashboard/*</code> redirects, <code>/admin/home</code> dashboard, plus fixing the static-fallback 404s. No API or auth changes.</li>
   <li><strong>T19</strong> — adds the dashed path: configurable CORS so the static app can be hosted off-Go later. Go keeps serving the UI meanwhile.</li>
-  <li><strong>T20</strong> — replaces step 5's custom verification with the dracory/auth post-auth pipeline while keeping the Bearer-token contract (steps 4 and 6 unchanged for clients).</li>
+  <li><strong>T20</strong> — adopts the exported dracory/auth headless pipeline and AuthKnight verifier, adds registration state to login, hard-gates protected APIs, adds <code>/api/auth/registration-complete</code>, and makes the product shell public static content. API authorization remains the real security boundary.</li>
 </ul>
 </main>
 </body>

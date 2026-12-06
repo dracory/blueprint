@@ -33,6 +33,15 @@
   <li>SwiftAI has a <code>public/</code> tree (ported static frontend). Its <code>public/auth/</code> is <strong>not</strong> vestigial: it holds the v1 product's AuthKnight login/logout pages and <code>auth/shared/auth.js</code>, the localStorage session helper the dashboard imports for <code>getSession</code>/<code>logoutAndRedirectToLogin</code>. It runs parallel to the package auth (which is configured via <code>AUTH_LOGIN_METHODS</code>, unset in the current <code>.env</code>). Do not delete it — it is product code.</li>
   <li>Route changes to remember: old per-method paths (<code>/auth/otp-login</code>, <code>/auth/forgot-password</code>, …) are gone; canonical paths are <code>/auth/login</code>, <code>/auth/login-&lt;method&gt;</code>, <code>/auth/password-restore</code>.</li>
 </ul>
+
+<h2>2026-12-06 Headless Static-Frontend Update</h2>
+<ul>
+  <li>The production product shell is now public portable static content. Server middleware no longer protects <code>/user/*</code> or <code>/admin/*</code> HTML/JS files; client guards are UX only. The security boundary is exclusively the Bearer-token <code>/api/*</code> surface plus endpoint-level authorization.</li>
+  <li>SwiftAI now consumes exported upstream headless primitives through a temporary local Go workspace: <code>auth.PostAuth</code> for the transport-neutral pipeline, <code>authknight.Verifier</code> for the provider wire protocol, and <code>middlewares.RateLimitMiddleware</code> for endpoint throttling. The local workspace is not a release substitute; external builds still need a future upstream release and <code>go.mod</code> bump.</li>
+  <li><code>/api/auth/login</code> still returns <code>token</code> and <code>email</code>, plus additive <code>needs_registration</code> and <code>is_admin</code>. Incomplete users receive tokens but protected APIs hard-block them with <code>data.code=registration_incomplete</code>.</li>
+  <li><code>POST /api/auth/registration-complete</code> accepts a Bearer token from an incomplete user, persists first/last names through the same vault-aware helper as package registration, and invalidates the positive auth cache for the presented token.</li>
+  <li>The package <code>/auth/*</code> browser/cookie mux remains for scaffold and legacy browser flows. The production static AuthKnight flow uses <code>public/auth/authknight/*</code> and <code>/api/auth/*</code>, not the package pages.</li>
+</ul>
 </main>
 </body>
 </html>

@@ -31,6 +31,7 @@ func TestPublicFS_KeyFilesEmbedded(t *testing.T) {
 		"shared/styles/theme-product.css",
 		"auth/authknight/login/index.html",
 		"auth/authknight/auth/index.html",
+		"auth/authknight/complete-registration/index.html",
 		"auth/authknight/logout/index.html",
 		"auth/shared/auth.js",
 		"auth/shared/auth-layout.js",

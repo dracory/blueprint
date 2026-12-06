@@ -8,6 +8,7 @@ import (
 
 	"project/internal/app"
 
+	"github.com/dracory/auth"
 	"github.com/dracory/auth/types"
 )
 
@@ -41,9 +42,10 @@ func (e *EmailNotAllowedError) Error() string {
 // VerifiedEmailAuthResult is the credential material issued after a verified
 // email passes the shared post-authentication policy pipeline.
 type VerifiedEmailAuthResult struct {
-	UserID  string
-	Token   string
-	Session types.SessionInterface
+	UserID            string
+	Token             string
+	Session           types.SessionInterface
+	NeedsRegistration bool
 }
 
 // AuthenticateVerifiedEmail runs the project's shared post-authentication
@@ -74,44 +76,64 @@ func AuthenticateVerifiedEmail(application app.AppInterface, ctx context.Context
 	sessions := &SessionStoreAdapter{Store: application.GetSessionStore()}
 	hooks := postAuthHooks(application, sessions)
 
-	if hooks.EmailAllowed != nil {
-		allowed, denyMessage := hooks.EmailAllowed(ctx, email)
-		if !allowed {
-			return nil, &EmailNotAllowedError{DenyMessage: denyMessage}
-		}
-	}
-
 	if hooks.UserFindByEmailOrCreate == nil {
 		return nil, fmt.Errorf("%w: user find-or-create hook is missing", ErrVerifiedEmailAuthFailed)
 	}
-
-	userID, err := hooks.UserFindByEmailOrCreate(ctx, email, options)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrUserFindOrCreateFailed, err)
-	}
-	if userID == "" {
-		return nil, ErrUserNotFound
-	}
-
-	if hooks.UserIsActive != nil && !hooks.UserIsActive(ctx, userID, options) {
-		return nil, ErrUserInactive
-	}
-
 	if hooks.SessionCreate == nil {
 		return nil, fmt.Errorf("%w: session create hook is missing", ErrVerifiedEmailAuthFailed)
 	}
 
-	session, err := hooks.SessionCreate(ctx, userID, options)
+	result, err := auth.PostAuth(ctx, email, options, hooks)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrSessionCreateFailed, err)
+		return nil, verifiedEmailPostAuthError(err)
 	}
-	if session == nil || session.GetKey() == "" {
+	if result == nil || result.UserID == "" {
+		return nil, ErrUserNotFound
+	}
+	if result.Session == nil || result.Token == "" {
 		return nil, ErrSessionCreateFailed
 	}
 
 	return &VerifiedEmailAuthResult{
-		UserID:  userID,
-		Token:   session.GetKey(),
-		Session: session,
+		UserID:            result.UserID,
+		Token:             result.Token,
+		Session:           result.Session,
+		NeedsRegistration: result.NeedsRegistration,
 	}, nil
+}
+
+// verifiedEmailPostAuthError maps the exported pipeline's staged errors back
+// onto the API adapter's stable sentinel errors. This keeps the v1 public
+// error mapping intact while the upstream pipeline owns the policy ordering.
+func verifiedEmailPostAuthError(err error) error {
+	stage, ok := types.PostAuthErrorStage(err)
+	if !ok {
+		return fmt.Errorf("%w: %v", ErrVerifiedEmailAuthFailed, err)
+	}
+
+	var postAuthErr *types.PostAuthError
+	_ = errors.As(err, &postAuthErr)
+	cause := error(nil)
+	if postAuthErr != nil {
+		cause = postAuthErr.Unwrap()
+	}
+
+	switch stage {
+	case types.PostAuthStageEmailAllowed:
+		return &EmailNotAllowedError{DenyMessage: err.Error()}
+	case types.PostAuthStageUserFindOrCreate:
+		if cause != nil {
+			return fmt.Errorf("%w: %v", ErrUserFindOrCreateFailed, cause)
+		}
+		return ErrUserFindOrCreateFailed
+	case types.PostAuthStageUserActive:
+		return ErrUserInactive
+	case types.PostAuthStageSessionCreate:
+		if cause != nil {
+			return fmt.Errorf("%w: %v", ErrSessionCreateFailed, cause)
+		}
+		return ErrSessionCreateFailed
+	default:
+		return fmt.Errorf("%w: %v", ErrVerifiedEmailAuthFailed, err)
+	}
 }

@@ -1,4 +1,4 @@
-import { getSession, logoutAndRedirectToLogin } from '../../auth/shared/auth.js';
+import { getSession, logoutAndRedirectToLogin, redirectTo } from '../../auth/shared/auth.js';
 import { apiUrl } from './api-base.js';
 
 export function getAuthToken() {
@@ -34,6 +34,12 @@ export async function apiPost(path, payload, options = {}) {
     logoutAndRedirectToLogin();
     const msg = json && json.message ? json.message : 'Unauthenticated';
     throw new Error(msg);
+  }
+
+  if (json && json.data && json.data.code === 'registration_incomplete') {
+    const returnTo = window.location.pathname + window.location.search;
+    redirectTo('/auth/authknight/complete-registration?return_to=' + encodeURIComponent(returnTo));
+    throw new Error('Registration incomplete');
   }
 
   if (!res.ok || !json || json.status !== 'success') {

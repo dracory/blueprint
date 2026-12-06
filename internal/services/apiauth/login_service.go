@@ -10,9 +10,11 @@ import (
 
 	"project/internal/app"
 	"project/internal/authadapters"
+	"project/internal/helpers"
 
 	"github.com/dracory/auth/types"
 	"github.com/dracory/test"
+	"github.com/dracory/userstore"
 )
 
 // TestEnvironmentEmail is the fixed email returned for the dracory test key.
@@ -28,9 +30,11 @@ var (
 
 // LoginResult is the successful API login result.
 type LoginResult struct {
-	Token  string
-	Email  string
-	UserID string
+	Token             string
+	Email             string
+	UserID            string
+	NeedsRegistration bool
+	IsAdmin           bool
 }
 
 // LoginService coordinates provider verification with the shared application
@@ -84,10 +88,30 @@ func (s *LoginService) Login(ctx context.Context, once string, options types.Use
 	}
 
 	return &LoginResult{
-		Token:  authResult.Token,
-		Email:  email,
-		UserID: authResult.UserID,
+		Token:             authResult.Token,
+		Email:             email,
+		UserID:            authResult.UserID,
+		NeedsRegistration: authResult.NeedsRegistration,
+		IsAdmin:           s.isAdmin(ctx, authResult.UserID),
 	}, nil
+}
+
+// isAdmin computes the cosmetic navigation flag for the static shell. It
+// accepts either the direct user role field or the canonical active role
+// assignment because legacy/test data exists in both forms. API authorization
+// remains authoritative and does not depend on this value.
+func (s *LoginService) isAdmin(ctx context.Context, userID string) bool {
+	user, err := s.application.GetUserStore().UserFindByID(ctx, userID)
+	if err != nil || user == nil {
+		return false
+	}
+	if user.IsAdministrator() || user.IsSuperuser() {
+		return true
+	}
+	return helpers.UserHasAnyActiveRole(ctx, s.application, user,
+		userstore.USER_ROLE_ADMINISTRATOR,
+		userstore.USER_ROLE_SUPERUSER,
+	)
 }
 
 // emailFromOnce applies the testing-only dracory key shortcut before using

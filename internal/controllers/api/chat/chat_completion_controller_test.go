@@ -127,7 +127,7 @@ func callCompletionController(
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/api/chat-completion", strings.NewReader(body))
 	if userID != "" {
-		user, err := testutils.SeedUser(application.GetUserStore(), userID)
+		user, err := testutils.SeedCompletedUser(application.GetUserStore(), userID)
 		if err != nil {
 			t.Fatalf("seed user: %v", err)
 		}
@@ -171,7 +171,7 @@ func TestChatCompletionControllerSuccessEnvelopeAndPersistence(t *testing.T) {
 		chatcompletion.WithLLMFactory(&fakeLLMFactory{generator: generator}))
 
 	userID := "compl-user-2"
-	if _, err := testutils.SeedUser(application.GetUserStore(), userID); err != nil {
+	if _, err := testutils.SeedCompletedUser(application.GetUserStore(), userID); err != nil {
 		t.Fatalf("seed user: %v", err)
 	}
 	fixture := seedCompletionFixture(t, application, userID)
@@ -239,10 +239,10 @@ func TestChatCompletionControllerWrongOwnerGetsNotFound(t *testing.T) {
 
 	ownerID := "compl-owner"
 	otherID := "compl-other"
-	if _, err := testutils.SeedUser(application.GetUserStore(), ownerID); err != nil {
+	if _, err := testutils.SeedCompletedUser(application.GetUserStore(), ownerID); err != nil {
 		t.Fatalf("seed owner: %v", err)
 	}
-	if _, err := testutils.SeedUser(application.GetUserStore(), otherID); err != nil {
+	if _, err := testutils.SeedCompletedUser(application.GetUserStore(), otherID); err != nil {
 		t.Fatalf("seed other: %v", err)
 	}
 	fixture := seedCompletionFixture(t, application, ownerID)
@@ -269,7 +269,7 @@ func TestChatCompletionControllerToolLoopThroughHTTP(t *testing.T) {
 		testutils.WithVaultStore(true, "test-key"),
 	)
 	userID := "compl-user-3"
-	if _, err := testutils.SeedUser(application.GetUserStore(), userID); err != nil {
+	if _, err := testutils.SeedCompletedUser(application.GetUserStore(), userID); err != nil {
 		t.Fatalf("seed user: %v", err)
 	}
 	fixture := seedCompletionFixture(t, application, userID)
@@ -333,7 +333,7 @@ func callRegenerateController(
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/api/chat-message-regenerate", strings.NewReader(body))
 	if userID != "" {
-		user, err := testutils.SeedUser(application.GetUserStore(), userID)
+		user, err := testutils.SeedCompletedUser(application.GetUserStore(), userID)
 		if err != nil {
 			t.Fatalf("seed user: %v", err)
 		}
@@ -355,7 +355,7 @@ func TestChatMessageRegenerateControllerSuccess(t *testing.T) {
 		chatcompletion.WithLLMFactory(&fakeLLMFactory{generator: generator}))
 
 	userID := "regen-user"
-	if _, err := testutils.SeedUser(application.GetUserStore(), userID); err != nil {
+	if _, err := testutils.SeedCompletedUser(application.GetUserStore(), userID); err != nil {
 		t.Fatalf("seed user: %v", err)
 	}
 	fixture := seedCompletionFixture(t, application, userID)
@@ -419,7 +419,7 @@ func TestChatMessageRegenerateControllerValidation(t *testing.T) {
 	controller := NewChatMessageRegenerateController(application)
 
 	userID := "regen-user-2"
-	if _, err := testutils.SeedUser(application.GetUserStore(), userID); err != nil {
+	if _, err := testutils.SeedCompletedUser(application.GetUserStore(), userID); err != nil {
 		t.Fatalf("seed user: %v", err)
 	}
 

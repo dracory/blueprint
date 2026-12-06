@@ -34,7 +34,7 @@ func setupModelTestApp() app.AppInterface {
 
 func seedModelAuthToken(t *testing.T, application app.AppInterface) string {
 	t.Helper()
-	user, err := testutils.SeedUser(application.GetUserStore(), "model-user")
+	user, err := testutils.SeedCompletedUser(application.GetUserStore(), "model-user")
 	if err != nil {
 		t.Fatalf("seed user: %v", err)
 	}
@@ -446,7 +446,7 @@ func assertStringSliceField(t *testing.T, modelMap map[string]any, field string,
 
 func TestModelMutationsRequireAdministrator(t *testing.T) {
 	application := setupModelTestApp()
-	user, err := testutils.SeedUser(application.GetUserStore(), "model-ordinary")
+	user, err := testutils.SeedCompletedUser(application.GetUserStore(), "model-ordinary")
 	if err != nil {
 		t.Fatalf("seed ordinary user: %v", err)
 	}

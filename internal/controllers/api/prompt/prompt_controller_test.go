@@ -33,7 +33,7 @@ func setupPromptTestApp() app.AppInterface {
 
 func seedPromptAuthToken(t *testing.T, application app.AppInterface) string {
 	t.Helper()
-	user, err := testutils.SeedUser(application.GetUserStore(), "prompt-user")
+	user, err := testutils.SeedCompletedUser(application.GetUserStore(), "prompt-user")
 	if err != nil {
 		t.Fatalf("seed user: %v", err)
 	}
@@ -280,7 +280,7 @@ func TestPromptLifecycleContentHistoryAndSoftDelete(t *testing.T) {
 
 func seedPromptUserToken(t *testing.T, application app.AppInterface, userID string, administrator bool) string {
 	t.Helper()
-	user, err := testutils.SeedUser(application.GetUserStore(), userID)
+	user, err := testutils.SeedCompletedUser(application.GetUserStore(), userID)
 	if err != nil {
 		t.Fatalf("seed user: %v", err)
 	}

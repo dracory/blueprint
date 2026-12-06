@@ -1,4 +1,5 @@
 import { getTheme, initTheme, toggleTheme } from '../../../shared/theme.js';
+import { getSession } from '../../../auth/shared/auth.js';
 
 const USER_ITEMS = [
   { href: '/user', label: 'Home' },
@@ -15,8 +16,8 @@ const ADMIN_ITEMS = [
 ];
 
 function isAdmin() {
-  const bootstrap = window.__SWIFTAI_BOOTSTRAP__;
-  return !!(bootstrap && bootstrap.admin === true);
+  const session = getSession();
+  return !!(session && session.is_admin === true);
 }
 
 export class DashboardNavigation extends HTMLElement {

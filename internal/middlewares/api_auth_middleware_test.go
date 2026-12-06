@@ -17,6 +17,20 @@ import (
 	"github.com/dracory/userstore"
 )
 
+func seedCompletedAPIUser(t *testing.T, app apppkg.AppInterface, userID string) userstore.UserInterface {
+	t.Helper()
+	user, err := testutils.SeedUser(app.GetUserStore(), userID)
+	if err != nil {
+		t.Fatalf("failed to seed user: %v", err)
+	}
+	user.SetFirstName("Test")
+	user.SetLastName("User")
+	if err := app.GetUserStore().UserUpdate(context.Background(), user); err != nil {
+		t.Fatalf("failed to complete user registration: %v", err)
+	}
+	return user
+}
+
 func TestAPIAuthMiddleware_MissingAuthorizationHeader(t *testing.T) {
 	app := testutils.Setup(
 		testutils.WithSessionStore(true),
@@ -76,10 +90,7 @@ func TestAPIAuthMiddleware_ExpiredSession(t *testing.T) {
 		testutils.WithUserStore(true),
 	)
 
-	user, err := testutils.SeedUser(app.GetUserStore(), test.USER_01)
-	if err != nil {
-		t.Fatalf("failed to seed user: %v", err)
-	}
+	user := seedCompletedAPIUser(t, app, test.USER_01)
 
 	session, err := testutils.SeedSession(app.GetSessionStore(), httptest.NewRequest(http.MethodGet, "/", nil), user, -60)
 	if err != nil {
@@ -197,10 +208,7 @@ func TestAPIAuthMiddleware_Success(t *testing.T) {
 		testutils.WithUserStore(true),
 	)
 
-	user, err := testutils.SeedUser(app.GetUserStore(), test.USER_01)
-	if err != nil {
-		t.Fatalf("failed to seed user: %v", err)
-	}
+	user := seedCompletedAPIUser(t, app, test.USER_01)
 
 	session, err := testutils.SeedSession(app.GetSessionStore(), httptest.NewRequest(http.MethodGet, "/", nil), user, 3600)
 	if err != nil {
@@ -382,10 +390,7 @@ func TestAPIAuthMiddleware_AuthorizationTokenForms(t *testing.T) {
 				testutils.WithUserStore(true),
 			)
 
-			user, err := testutils.SeedUser(app.GetUserStore(), test.USER_01)
-			if err != nil {
-				t.Fatalf("failed to seed user: %v", err)
-			}
+			user := seedCompletedAPIUser(t, app, test.USER_01)
 			session, err := testutils.SeedSession(
 				app.GetSessionStore(),
 				httptest.NewRequest(http.MethodGet, "/", nil),

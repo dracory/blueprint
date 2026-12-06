@@ -37,7 +37,7 @@ func setupChatTestApp() app.AppInterface {
 
 func seedChatUser(t *testing.T, application app.AppInterface, userID string) chatTestUser {
 	t.Helper()
-	_, session, err := testutils.SeedUserAndSession(
+	_, session, err := testutils.SeedCompletedUserAndSession(
 		application.GetUserStore(),
 		application.GetSessionStore(),
 		userID,

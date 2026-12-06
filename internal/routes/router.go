@@ -5,6 +5,7 @@ import (
 	"project/internal/controllers/admin"
 	"project/internal/controllers/api"
 	"project/internal/controllers/auth"
+	"project/internal/controllers/health"
 	"project/internal/controllers/liveflux"
 	"project/internal/controllers/product"
 	"project/internal/controllers/shared"
@@ -20,6 +21,9 @@ func routes(app app.AppInterface) []rtr.RouteInterface {
 	routes := []rtr.RouteInterface{}
 
 	routes = append(routes, api.Routes(app)...)
+	// Public deployment fingerprint; must stay unauthenticated so operators
+	// can verify which build is live without credentials.
+	routes = append(routes, health.Routes(app)...)
 	// Product UI routes must precede the scaffold admin/user catch-alls and
 	// the website CMS catch-all so /user/*, /admin/* product pages, and the
 	// /dashboard/* redirects win over the scaffold handlers.

@@ -58,6 +58,7 @@ func TestStaticFallback_ExtensionlessPathsResolveToIndexHtml(t *testing.T) {
 		"/auth/authknight/logout",
 		"/auth/authknight/login/",
 		"/auth/authknight/auth/",
+		"/auth/authknight/complete-registration",
 	}
 
 	for _, path := range paths {

@@ -39,7 +39,7 @@ func setupOpenRouterSyncTestApp(t *testing.T) app.AppInterface {
 
 func seedAuthTokenWithRole(t *testing.T, application app.AppInterface, userID string, role string) string {
 	t.Helper()
-	user, err := testutils.SeedUser(application.GetUserStore(), userID)
+	user, err := testutils.SeedCompletedUser(application.GetUserStore(), userID)
 	if err != nil {
 		t.Fatalf("seed user: %v", err)
 	}
@@ -145,7 +145,7 @@ func TestOpenRouterSyncController_TaskStoreRequired(t *testing.T) {
 		testutils.WithUserStore(true),
 	)
 
-	user, err := testutils.SeedUser(application.GetUserStore(), "sync-admin-no-taskstore")
+	user, err := testutils.SeedCompletedUser(application.GetUserStore(), "sync-admin-no-taskstore")
 	if err != nil {
 		t.Fatalf("seed user: %v", err)
 	}

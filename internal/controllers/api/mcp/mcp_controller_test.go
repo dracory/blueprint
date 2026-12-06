@@ -40,7 +40,7 @@ func seedMcpAuthToken(t *testing.T, application app.AppInterface, administrator 
 	if administrator {
 		userID = "mcp-admin"
 	}
-	user, err := testutils.SeedUser(application.GetUserStore(), userID)
+	user, err := testutils.SeedCompletedUser(application.GetUserStore(), userID)
 	if err != nil {
 		t.Fatalf("seed user: %v", err)
 	}

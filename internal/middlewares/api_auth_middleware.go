@@ -10,6 +10,7 @@ import (
 	"project/internal/controllers/auth/shared"
 
 	"github.com/dracory/api"
+	"github.com/dracory/auth/types"
 	"github.com/dracory/rtr"
 	"github.com/dracory/sessionstore"
 	"github.com/dracory/userstore"
@@ -20,7 +21,21 @@ type apiAuthCacheItem struct {
 	user    userstore.UserInterface
 }
 
+// APIAuthMiddlewareOptions configures API authentication enforcement.
+type APIAuthMiddlewareOptions struct {
+	// AllowIncompleteRegistration exempts a route from the registration
+	// hard gate. It is intended only for the registration-completion endpoint.
+	AllowIncompleteRegistration bool
+}
+
 func NewAPIAuthMiddleware(app app.AppInterface) rtr.MiddlewareInterface {
+	return NewAPIAuthMiddlewareWithOptions(app, APIAuthMiddlewareOptions{})
+}
+
+// NewAPIAuthMiddlewareWithOptions constructs the API Bearer-token middleware.
+// In addition to token validity it enforces active users and completed
+// registration on both fresh store loads and positive-cache hits.
+func NewAPIAuthMiddlewareWithOptions(app app.AppInterface, options APIAuthMiddlewareOptions) rtr.MiddlewareInterface {
 	memoryCache := app.GetMemoryCache()
 
 	return rtr.NewMiddleware().
@@ -56,8 +71,20 @@ func NewAPIAuthMiddleware(app app.AppInterface) rtr.MiddlewareInterface {
 					if item := memoryCache.Get(cacheKey); item != nil {
 						if cacheData, ok := item.Value().(apiAuthCacheItem); ok {
 							if !cacheData.session.IsExpired() {
+								// User state is mutable authorization input. Re-load it even on
+								// a positive session-cache hit so deactivation or registration
+								// regression cannot survive for the cache TTL. The cache still
+								// avoids the session lookup; it must never freeze user policy.
+								user, err := app.GetUserStore().UserFindByID(r.Context(), cacheData.session.GetUserID())
+								if err != nil {
+									_, _ = w.Write([]byte(api.Error("Failed to load user").ToString()))
+									return
+								}
+								if !apiAuthUserAllowed(w, user, options) {
+									return
+								}
 								ctx := context.WithValue(r.Context(), config.APIAuthenticatedSessionContextKey{}, cacheData.session)
-								ctx = context.WithValue(ctx, config.APIAuthenticatedUserContextKey{}, cacheData.user)
+								ctx = context.WithValue(ctx, config.APIAuthenticatedUserContextKey{}, user)
 								next.ServeHTTP(w, r.WithContext(ctx))
 								return
 							}
@@ -107,6 +134,10 @@ func NewAPIAuthMiddleware(app app.AppInterface) rtr.MiddlewareInterface {
 					return
 				}
 
+				if !apiAuthUserAllowed(w, user, options) {
+					return
+				}
+
 				// Cache the data for 1 minute when the application cache is available.
 				if memoryCache != nil {
 					cacheData := apiAuthCacheItem{session: session, user: user}
@@ -118,4 +149,26 @@ func NewAPIAuthMiddleware(app app.AppInterface) rtr.MiddlewareInterface {
 				next.ServeHTTP(w, r.WithContext(ctx))
 			})
 		})
+}
+
+// apiAuthUserAllowed applies user-state policy shared by the fresh-load and
+// positive-cache paths. Registration completion is enforced by default so a
+// token issued to an incomplete user cannot reach protected data APIs.
+func apiAuthUserAllowed(w http.ResponseWriter, user userstore.UserInterface, options APIAuthMiddlewareOptions) bool {
+	if user == nil {
+		_, _ = w.Write([]byte(api.Error("User not found").ToString()))
+		return false
+	}
+	if user.GetStatus() != userstore.USER_STATUS_ACTIVE {
+		_, _ = w.Write([]byte(api.Error(types.MsgUserInactive).ToString()))
+		return false
+	}
+	if !options.AllowIncompleteRegistration && !user.IsRegistrationCompleted() {
+		_, _ = w.Write([]byte(api.ErrorWithData("registration incomplete", map[string]any{
+			"code":               "registration_incomplete",
+			"needs_registration": true,
+		}).ToString()))
+		return false
+	}
+	return true
 }

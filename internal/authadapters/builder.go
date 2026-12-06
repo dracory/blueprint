@@ -193,10 +193,7 @@ func funcUserProfileUpdate(application app.AppInterface) func(ctx context.Contex
 		if user == nil {
 			return errors.New("user not found")
 		}
-		if err := userNamesSet(application, ctx, user, firstName, lastName); err != nil {
-			return err
-		}
-		if err := application.GetUserStore().UserUpdate(ctx, user); err != nil {
+		if err := UpdateUserNames(application, ctx, user, firstName, lastName); err != nil {
 			return err
 		}
 
@@ -228,6 +225,18 @@ func funcUserEmailGet(application app.AppInterface) func(ctx context.Context, us
 		}
 		return application.GetVaultStore().TokenRead(ctx, email, application.GetConfig().GetVaultStoreKey())
 	}
+}
+
+// UpdateUserNames persists first/last names for an existing user, applying
+// the same vault-tokenization rules as the package registration form.
+func UpdateUserNames(application app.AppInterface, ctx context.Context, user userstore.UserInterface, firstName string, lastName string) error {
+	if user == nil {
+		return errors.New("user not found")
+	}
+	if err := userNamesSet(application, ctx, user, firstName, lastName); err != nil {
+		return err
+	}
+	return application.GetUserStore().UserUpdate(ctx, user)
 }
 
 // userNamesSet applies first/last name to the user, vault-tokenizing the

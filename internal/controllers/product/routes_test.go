@@ -1,21 +1,18 @@
 package product_test
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"project/internal/app"
-	"project/internal/config"
 	productDir "project/internal/controllers/product"
 	"project/internal/links"
 	"project/internal/testutils"
 
 	"github.com/dracory/rtr"
 	"github.com/dracory/test"
-	"github.com/dracory/userstore"
 )
 
 func newApp(t *testing.T) app.AppInterface {
@@ -27,18 +24,12 @@ func newApp(t *testing.T) app.AppInterface {
 	return testutils.Setup(testutils.WithCfg(cfg))
 }
 
-func serve(t *testing.T, app app.AppInterface, method, path string, opts *test.NewRequestOptions) *httptest.ResponseRecorder {
+func serve(t *testing.T, app app.AppInterface, method, path string) *httptest.ResponseRecorder {
 	t.Helper()
-
-	options := test.NewRequestOptions{}
-	if opts != nil {
-		options = *opts
-	}
-	req, err := test.NewRequest(method, path, options)
+	req, err := test.NewRequest(method, path, test.NewRequestOptions{})
 	if err != nil {
 		t.Fatalf("could not create request: %v", err)
 	}
-
 	rr := httptest.NewRecorder()
 	r := rtr.NewRouter()
 	r.AddRoutes(productDir.Routes(app))
@@ -46,37 +37,10 @@ func serve(t *testing.T, app app.AppInterface, method, path string, opts *test.N
 	return rr
 }
 
-func authOptions(app app.AppInterface, t *testing.T, userID string) *test.NewRequestOptions {
-	t.Helper()
-
-	user, session, err := testutils.SeedUserAndSession(app.GetUserStore(), app.GetSessionStore(), userID, httptest.NewRequest("GET", "/", nil), 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	user.SetStatus(userstore.USER_STATUS_ACTIVE)
-	user.SetFirstName("Test")
-	user.SetLastName("User")
-	user.SetCountry("US")
-	user.SetTimezone("America/New_York")
-	if err := app.GetUserStore().UserUpdate(context.Background(), user); err != nil {
-		t.Fatal(err)
-	}
-
-	return &test.NewRequestOptions{
-		Context: map[any]any{
-			config.AuthenticatedUserContextKey{}:    user,
-			config.AuthenticatedSessionContextKey{}: session,
-		},
-	}
-}
-
 func TestProductRoutes_PathsRegistered(t *testing.T) {
 	t.Parallel()
-
 	app := newApp(t)
 	routes := productDir.Routes(app)
-
 	expected := []string{
 		links.USER_HOME,
 		links.PRODUCT_USER_CHATS,
@@ -91,7 +55,6 @@ func TestProductRoutes_PathsRegistered(t *testing.T) {
 		links.DASHBOARD_LEGACY,
 		links.DASHBOARD_LEGACY + links.CATCHALL,
 	}
-
 	for _, path := range expected {
 		found := false
 		for _, rt := range routes {
@@ -106,97 +69,47 @@ func TestProductRoutes_PathsRegistered(t *testing.T) {
 	}
 }
 
-func TestProductUserPage_UnauthenticatedRedirectsToLogin(t *testing.T) {
+func TestProductPages_ArePublicPortableShells(t *testing.T) {
 	t.Parallel()
-
 	app := newApp(t)
-
-	for _, path := range []string{
+	paths := []string{
 		links.USER_HOME,
 		links.PRODUCT_USER_CHATS,
 		links.PRODUCT_USER_CHAT,
 		links.PRODUCT_USER_PERSONAS,
 		links.PRODUCT_USER_PROMPTS,
-	} {
-		rr := serve(t, app, http.MethodGet, path, nil)
-		if rr.Code != http.StatusSeeOther {
-			t.Errorf("path %q: expected %d for unauthenticated user, got %d", path, http.StatusSeeOther, rr.Code)
-		}
-	}
-}
-
-func TestProductAdminPage_UnauthenticatedRedirectsToLogin(t *testing.T) {
-	t.Parallel()
-
-	app := newApp(t)
-
-	for _, path := range []string{
 		links.PRODUCT_ADMIN_HOME,
 		links.PRODUCT_ADMIN_PROVIDERS,
 		links.PRODUCT_ADMIN_MODELS,
 		links.PRODUCT_ADMIN_MCPS,
-	} {
-		rr := serve(t, app, http.MethodGet, path, nil)
-		if rr.Code != http.StatusSeeOther {
-			t.Errorf("path %q: expected %d for unauthenticated user, got %d", path, http.StatusSeeOther, rr.Code)
+	}
+	for _, path := range paths {
+		rr := serve(t, app, http.MethodGet, path)
+		if rr.Code != http.StatusOK {
+			t.Errorf("path %q: expected public shell status %d, got %d", path, http.StatusOK, rr.Code)
+			continue
+		}
+		if strings.Contains(rr.Body.String(), "__SWIFTAI_BOOTSTRAP__") {
+			t.Errorf("path %q: public portable shell must not depend on server bootstrap injection", path)
 		}
 	}
 }
 
-func TestProductAdminPage_NonAdminRedirected(t *testing.T) {
+func TestProductPageContent(t *testing.T) {
 	t.Parallel()
-
 	app := newApp(t)
-	opts := authOptions(app, t, test.USER_01)
 
-	for _, path := range []string{
-		links.PRODUCT_ADMIN_HOME,
-		links.PRODUCT_ADMIN_PROVIDERS,
-		links.PRODUCT_ADMIN_MODELS,
-		links.PRODUCT_ADMIN_MCPS,
-	} {
-		rr := serve(t, app, http.MethodGet, path, opts)
-		if rr.Code != http.StatusSeeOther {
-			t.Errorf("path %q: expected %d for non-admin user, got %d", path, http.StatusSeeOther, rr.Code)
-		}
-	}
-}
-
-func TestProductUserPage_ServesEmbeddedPage(t *testing.T) {
-	t.Parallel()
-
-	app := newApp(t)
-	opts := authOptions(app, t, test.USER_01)
-
-	rr := serve(t, app, http.MethodGet, links.PRODUCT_USER_PERSONAS, opts)
-
+	rr := serve(t, app, http.MethodGet, links.PRODUCT_USER_PERSONAS)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected status %d, got %d (%.200q)", http.StatusOK, rr.Code, rr.Body.String())
-	}
-	if !strings.Contains(rr.Body.String(), "__SWIFTAI_BOOTSTRAP__") {
-		t.Fatal("expected bootstrap snippet injected into user page")
-	}
-	if !strings.Contains(rr.Body.String(), `"admin":false`) {
-		t.Fatal("expected admin flag false for regular user")
 	}
 	if !strings.Contains(rr.Body.String(), "/shared/") {
 		t.Fatal("expected page content to reference shared product assets")
 	}
-}
 
-func TestProductAdminPage_ServesEmbeddedPageWithAdminFlag(t *testing.T) {
-	t.Parallel()
-
-	app := newApp(t)
-	opts := authOptions(app, t, test.ADMIN_01)
-
-	rr := serve(t, app, http.MethodGet, links.PRODUCT_ADMIN_HOME, opts)
-
+	rr = serve(t, app, http.MethodGet, links.PRODUCT_ADMIN_HOME)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected status %d, got %d (%.200q)", http.StatusOK, rr.Code, rr.Body.String())
-	}
-	if !strings.Contains(rr.Body.String(), `"admin":true`) {
-		t.Fatal("expected admin flag true for administrator")
 	}
 	if !strings.Contains(rr.Body.String(), "/admin/providers") {
 		t.Fatal("expected admin home to link to admin providers page")
@@ -205,11 +118,9 @@ func TestProductAdminPage_ServesEmbeddedPageWithAdminFlag(t *testing.T) {
 
 func TestProductAdminRedirect(t *testing.T) {
 	t.Parallel()
-
 	app := newApp(t)
-
 	for _, path := range []string{links.ADMIN_HOME, links.ADMIN_HOME + "/"} {
-		rr := serve(t, app, http.MethodGet, path, nil)
+		rr := serve(t, app, http.MethodGet, path)
 		if rr.Code != http.StatusPermanentRedirect {
 			t.Fatalf("path %q: expected %d, got %d", path, http.StatusPermanentRedirect, rr.Code)
 		}
@@ -221,9 +132,7 @@ func TestProductAdminRedirect(t *testing.T) {
 
 func TestDashboardRedirects(t *testing.T) {
 	t.Parallel()
-
 	app := newApp(t)
-
 	cases := []struct {
 		path     string
 		expected string
@@ -243,9 +152,8 @@ func TestDashboardRedirects(t *testing.T) {
 		{"/dashboard/shared/styles/theme.css", "/shared/styles/theme-product.css"},
 		{"/dashboard/unknown-thing", "/user"},
 	}
-
 	for _, tc := range cases {
-		rr := serve(t, app, http.MethodGet, tc.path, nil)
+		rr := serve(t, app, http.MethodGet, tc.path)
 		if rr.Code != http.StatusPermanentRedirect {
 			t.Errorf("path %q: expected %d, got %d", tc.path, http.StatusPermanentRedirect, rr.Code)
 			continue
@@ -256,28 +164,11 @@ func TestDashboardRedirects(t *testing.T) {
 	}
 }
 
-func TestProductFileRoutes_AuthAndContent(t *testing.T) {
+func TestProductFileRoutes_PublicAssetsAndContentTypes(t *testing.T) {
 	t.Parallel()
-
 	app := newApp(t)
 
-	// Unauthenticated requests to product files redirect to login instead of
-	// falling through to the scaffold catch-alls.
-	rr := serve(t, app, http.MethodGet, "/user/chat/script.js", nil)
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("expected %d for unauthenticated asset request, got %d", http.StatusSeeOther, rr.Code)
-	}
-
-	rr = serve(t, app, http.MethodGet, "/admin/providers/index.html", nil)
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("expected %d for unauthenticated admin file request, got %d", http.StatusSeeOther, rr.Code)
-	}
-
-	// An authenticated non-admin can fetch user-area assets but not
-	// admin-area files.
-	userOpts := authOptions(app, t, test.USER_01)
-
-	rr = serve(t, app, http.MethodGet, "/user/chat/script.js", userOpts)
+	rr := serve(t, app, http.MethodGet, "/user/chat/script.js")
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected %d for user asset, got %d", http.StatusOK, rr.Code)
 	}
@@ -285,29 +176,19 @@ func TestProductFileRoutes_AuthAndContent(t *testing.T) {
 		t.Fatalf("expected javascript content type, got %q", ct)
 	}
 
-	rr = serve(t, app, http.MethodGet, "/admin/providers/index.html", userOpts)
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("expected %d for non-admin admin file request, got %d", http.StatusSeeOther, rr.Code)
-	}
-
-	// An administrator can fetch admin-area files.
-	adminOpts := authOptions(app, t, test.ADMIN_01)
-
-	rr = serve(t, app, http.MethodGet, "/admin/providers/index.html", adminOpts)
+	rr = serve(t, app, http.MethodGet, "/admin/providers/index.html")
 	if rr.Code != http.StatusOK {
-		t.Fatalf("expected %d for admin file, got %d", http.StatusOK, rr.Code)
+		t.Fatalf("expected %d for admin shell file, got %d", http.StatusOK, rr.Code)
 	}
-	if !strings.Contains(rr.Body.String(), "__SWIFTAI_BOOTSTRAP__") {
-		t.Fatal("expected bootstrap snippet injected into admin file page")
+	if strings.Contains(rr.Body.String(), "__SWIFTAI_BOOTSTRAP__") {
+		t.Fatal("admin shell must not depend on server bootstrap injection")
 	}
 }
 
 func TestDashboardRedirect_PreservesQueryString(t *testing.T) {
 	t.Parallel()
-
 	app := newApp(t)
-
-	rr := serve(t, app, http.MethodGet, "/dashboard/chat?id=abc123", nil)
+	rr := serve(t, app, http.MethodGet, "/dashboard/chat?id=abc123")
 	if rr.Code != http.StatusPermanentRedirect {
 		t.Fatalf("expected %d, got %d", http.StatusPermanentRedirect, rr.Code)
 	}

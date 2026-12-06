@@ -1,29 +1,18 @@
 package product
 
 import (
-	"fmt"
 	"io/fs"
 	"net/http"
-	"regexp"
 	"strings"
 
 	"project/internal/app"
-	"project/internal/helpers"
 	"project/internal/links"
 	"project/public"
-
-	basesession "github.com/dracory/base/session"
-	"github.com/dracory/userstore"
 )
 
-// headClosePattern locates the closing </head> tag so the per-request
-// bootstrap snippet can be injected without touching the rest of the page.
-var headClosePattern = regexp.MustCompile(`(?i)</head>`)
-
-// pageHandler serves one embedded product page. For HTML pages it injects a
-// small bootstrap script carrying the viewer's admin flag so the shared
-// navigation component can render area-appropriate links. The flag is
-// cosmetic only — authorization is enforced by route middleware.
+// pageHandler serves one embedded product HTML page as static public shell
+// content. Authorization is deliberately not part of this handler; sensitive
+// data remains protected by Bearer-token API endpoints.
 func pageHandler(app app.AppInterface, filePath string) func(http.ResponseWriter, *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		data, err := fs.ReadFile(public.PublicFS(), filePath)
@@ -31,43 +20,10 @@ func pageHandler(app app.AppInterface, filePath string) func(http.ResponseWriter
 			http.Error(w, "page not found", http.StatusNotFound)
 			return
 		}
-
-		body := data
-		if strings.HasSuffix(filePath, ".html") {
-			body = injectBootstrap(data, requestIsAdmin(r, app))
-		}
-
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(body)
+		_, _ = w.Write(data)
 	}
-}
-
-// requestIsAdmin reports whether the authenticated user holds an admin or
-// superuser role. It mirrors the role check used by the admin middleware.
-func requestIsAdmin(r *http.Request, app app.AppInterface) bool {
-	user := basesession.GetAuthUser(r)
-	if user == nil {
-		return false
-	}
-	return helpers.UserHasAnyActiveRole(r.Context(), app, user,
-		userstore.USER_ROLE_ADMINISTRATOR, userstore.USER_ROLE_SUPERUSER)
-}
-
-// injectBootstrap inserts window.__SWIFTAI_BOOTSTRAP__ before </head> so the
-// navigation component knows which areas the viewer may see.
-func injectBootstrap(data []byte, admin bool) []byte {
-	snippet := fmt.Sprintf(`<script>window.__SWIFTAI_BOOTSTRAP__={"admin":%t};</script>`, admin)
-
-	if loc := headClosePattern.FindIndex(data); loc != nil {
-		out := make([]byte, 0, len(data)+len(snippet))
-		out = append(out, data[:loc[0]]...)
-		out = append(out, snippet...)
-		out = append(out, data[loc[0]:]...)
-		return out
-	}
-
-	return append([]byte(snippet), data...)
 }
 
 // dashboardRedirect maps a legacy /dashboard/* path to its canonical product

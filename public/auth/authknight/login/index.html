@@ -55,6 +55,10 @@
 
     try {
       const nextUrl = new URL('/auth/authknight/auth', window.location.origin);
+      const requestedReturnTo = new URL(window.location.href).searchParams.get('return_to');
+      if (requestedReturnTo && requestedReturnTo.startsWith('/') && !requestedReturnTo.startsWith('//')) {
+        nextUrl.searchParams.set('return_to', requestedReturnTo);
+      }
 
       const backUrl = new URL('/auth/authknight/login', window.location.origin);
       backUrl.searchParams.set('return', window.location.origin);

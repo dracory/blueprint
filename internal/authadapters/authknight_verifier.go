@@ -2,21 +2,14 @@ package authadapters
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
-	"fmt"
-	"io"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
+
+	"github.com/dracory/auth/authknight"
 )
 
-const (
-	defaultAuthKnightBaseURL = "https://authknight.com"
-	authKnightWhoPath        = "/api/who"
-	defaultHTTPTimeout       = 10 * time.Second
-)
+const defaultHTTPTimeout = 10 * time.Second
 
 // OnceEmailVerifier verifies a provider-issued one-time token and returns the
 // verified email address.
@@ -24,30 +17,22 @@ type OnceEmailVerifier interface {
 	Verify(ctx context.Context, once string) (string, error)
 }
 
-// AuthKnightOnceVerifier implements the AuthKnight /api/who wire protocol.
-// The base URL and client are fields so tests can use httptest servers; the
-// zero-value fields default to the real provider and a bounded HTTP client.
+// AuthKnightOnceVerifier adapts the exported dracory/auth AuthKnight verifier
+// to the small interface used by the API login service. BaseURL and
+// HTTPClient remain injectable so tests can use httptest servers; zero-value
+// fields use the production provider and bounded timeout.
 type AuthKnightOnceVerifier struct {
 	BaseURL    string
 	HTTPClient *http.Client
 	Timeout    time.Duration
 }
 
-type authKnightWhoResponse struct {
-	Status  string `json:"status"`
-	Message string `json:"message"`
-	Data    struct {
-		Email string `json:"email"`
-	} `json:"data"`
-}
-
 // Verify exchanges once with AuthKnight and returns the verified email. The
-// credential is sent only in the POST form, matching the dracory/auth browser
-// flow and avoiding v1's unnecessary credential-bearing query string.
+// wire protocol and form encoding are owned by the upstream authknight
+// package rather than duplicated here.
 func (v *AuthKnightOnceVerifier) Verify(ctx context.Context, once string) (string, error) {
-	baseURL := strings.TrimRight(v.BaseURL, "/")
-	if baseURL == "" {
-		baseURL = defaultAuthKnightBaseURL
+	if v == nil {
+		v = &AuthKnightOnceVerifier{}
 	}
 
 	timeout := v.Timeout
@@ -55,51 +40,17 @@ func (v *AuthKnightOnceVerifier) Verify(ctx context.Context, once string) (strin
 		timeout = defaultHTTPTimeout
 	}
 
-	client := v.HTTPClient
-	if client == nil {
-		client = &http.Client{Timeout: timeout}
+	options := []authknight.Option{authknight.WithHTTPTimeout(timeout)}
+	if strings.TrimSpace(v.BaseURL) != "" {
+		options = append(options, authknight.WithBaseURL(v.BaseURL))
+	}
+	if v.HTTPClient != nil {
+		options = append(options, authknight.WithHTTPClient(v.HTTPClient))
 	}
 
-	form := url.Values{}
-	form.Set("once", once)
-	endpoint := baseURL + authKnightWhoPath
-
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+	identity, err := authknight.NewVerifier(options...).VerifyToken(ctx, once)
 	if err != nil {
-		return "", fmt.Errorf("failed to create authentication provider request: %w", err)
+		return "", err
 	}
-	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-
-	response, err := client.Do(request)
-	if err != nil {
-		// Keep provider transport details out of the returned error. Callers
-		// may log errors, and authentication transport errors must never be a
-		// credential-disclosure side channel.
-		return "", errors.New("authentication provider request failed")
-	}
-	defer response.Body.Close()
-
-	if response.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("authentication provider returned status %d", response.StatusCode)
-	}
-
-	body, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
-	if err != nil {
-		return "", fmt.Errorf("failed to read authentication provider response: %w", err)
-	}
-
-	var decoded authKnightWhoResponse
-	if err := json.Unmarshal(body, &decoded); err != nil {
-		return "", fmt.Errorf("failed to decode authentication provider response: %w", err)
-	}
-	if decoded.Status != "success" {
-		return "", errors.New("authentication provider rejected the once token")
-	}
-
-	email := strings.TrimSpace(decoded.Data.Email)
-	if email == "" {
-		return "", errors.New("email missing in authentication provider response")
-	}
-
-	return email, nil
+	return strings.TrimSpace(identity.Email), nil
 }

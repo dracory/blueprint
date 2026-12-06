@@ -247,6 +247,30 @@ func TestLoginControllerTokenLifecycle(t *testing.T) {
 	if err != nil || session == nil {
 		t.Fatalf("session lookup = (%v, %v), want persisted session", session, err)
 	}
+
+	// The token exists before registration completion, but protected APIs
+	// must hard-block it until first/last names are present.
+	incompleteReq := httptest.NewRequest(http.MethodGet, "/protected", nil)
+	incompleteReq.Header.Set("Authorization", token)
+	incompleteRes := httptest.NewRecorder()
+	incompleteCalled := false
+	middlewares.NewAPIAuthMiddleware(application).GetHandler()(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		incompleteCalled = true
+	})).ServeHTTP(incompleteRes, incompleteReq)
+	if incompleteCalled || !strings.Contains(incompleteRes.Body.String(), "registration_incomplete") {
+		t.Fatalf("incomplete user was not hard-blocked: called=%v body=%s", incompleteCalled, incompleteRes.Body.String())
+	}
+
+	user, err := application.GetUserStore().UserFindByID(loginReq.Context(), session.GetUserID())
+	if err != nil || user == nil {
+		t.Fatalf("user lookup = (%v, %v), want persisted user", user, err)
+	}
+	user.SetFirstName("Test")
+	user.SetLastName("User")
+	if err := application.GetUserStore().UserUpdate(loginReq.Context(), user); err != nil {
+		t.Fatalf("complete registration: %v", err)
+	}
+
 	expiresIn := time.Until(session.GetExpiresAtCarbon().StdTime())
 	if expiresIn < 115*time.Minute || expiresIn > 125*time.Minute {
 		t.Errorf("testing session lifetime = %v, want approximately 2h", expiresIn)

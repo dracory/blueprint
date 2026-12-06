@@ -14,7 +14,6 @@ import (
 
 	"project/internal/app"
 	"project/internal/links"
-	"project/internal/middlewares"
 	"project/public"
 
 	"github.com/dracory/rtr"
@@ -27,9 +26,8 @@ type pageSpec struct {
 	name string
 }
 
-// Routes returns the product UI routes. User pages require an authenticated
-// user; admin pages require an administrator or superuser. Protection is
-// enforced by route middleware, never by client-side hiding alone.
+// Routes returns the product UI routes. The HTML/JS shell is public portable static content.
+// Client-side guards are UX only; all real protection lives in the Bearer-token API.
 func Routes(app app.AppInterface) []rtr.RouteInterface {
 	routes := []rtr.RouteInterface{}
 
@@ -45,10 +43,6 @@ func Routes(app app.AppInterface) []rtr.RouteInterface {
 			SetName("Product > User > " + p.name).
 			SetPath(p.path).
 			SetHandler(pageHandler(app, p.file))
-		route.AddBeforeMiddlewares([]rtr.MiddlewareInterface{
-			middlewares.NewUserMiddleware(app),
-			middlewares.NewEmailAllowlistMiddleware(app),
-		})
 		routes = append(routes, route)
 	}
 
@@ -63,10 +57,6 @@ func Routes(app app.AppInterface) []rtr.RouteInterface {
 			SetName("Product > Admin > " + p.name).
 			SetPath(p.path).
 			SetHandler(pageHandler(app, p.file))
-		route.AddBeforeMiddlewares([]rtr.MiddlewareInterface{
-			middlewares.NewAdminMiddleware(app),
-			middlewares.NewEmailAllowlistMiddleware(app),
-		})
 		routes = append(routes, route)
 	}
 
@@ -110,10 +100,9 @@ func adminHomeRedirect(w http.ResponseWriter, r *http.Request) {
 }
 
 // productFileRoutes walks the embedded public/user and public/admin trees
-// and registers an authenticated route for every file, mapping
+// and registers a public static route for every file, mapping
 // "user/chat/script.js" to "/user/chat/script.js". Routes for the "admin"
-// tree require an administrator; routes for the "user" tree require any
-// authenticated user.
+// tree are public shell files; API authorization is the security boundary.
 func productFileRoutes(app app.AppInterface) []rtr.RouteInterface {
 	routes := []rtr.RouteInterface{}
 
@@ -135,20 +124,6 @@ func productFileRoutes(app app.AppInterface) []rtr.RouteInterface {
 				SetName("Product > " + area + " > File > " + name).
 				SetPath(urlPath).
 				SetHandler(handler)
-
-			middlewaresToAdd := []rtr.MiddlewareInterface{
-				middlewares.NewEmailAllowlistMiddleware(app),
-			}
-			if area == "admin" {
-				middlewaresToAdd = append([]rtr.MiddlewareInterface{
-					middlewares.NewAdminMiddleware(app),
-				}, middlewaresToAdd...)
-			} else {
-				middlewaresToAdd = append([]rtr.MiddlewareInterface{
-					middlewares.NewUserMiddleware(app),
-				}, middlewaresToAdd...)
-			}
-			route.AddBeforeMiddlewares(middlewaresToAdd)
 
 			routes = append(routes, route)
 			return nil

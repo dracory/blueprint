@@ -57,6 +57,10 @@
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
 <article class="mb-4">
+  <h3>Restricted review: State the evidence basis and separate implementation from release readiness (2026-12-06)</h3>
+  <p><strong>When GOD prohibits rerunning tests or builds, review may still pass on independent source and evidence inspection, but the verdict must explicitly say nothing was re-executed; cross-repo work can be implementation-complete while remaining release-blocked on an upstream version bump.</strong> During the T20/T22 review, rerunning DEV's commands would have violated the instruction and wasted time. The useful independent checks were contract inspection, wiring inspection, test coverage inspection, acceptance-criteria mapping, and explicit separation of accepted release blockers (unreleased dracory/auth, Docker build args) from implementation defects. Non-blocking operational concerns belong in Review Feedback instead of being silently expanded into rejection criteria.</p>
+</article>
+<article class="mb-4">
   <h3>Unit economics: State cost per single execution before aggregate cost (2026-12-06)</h3>
   <p><strong>When discussing infrastructure cost, state the single-unit cost before thousand-unit aggregates; otherwise cheap units can sound expensive.</strong> MicroVM figures such as $20–$40 per 1,000 30-minute runs correspond to only about $0.02–$0.04 per run. GOD's conclusion was correct: at that unit cost, MicroVM isolation is the proper default for autonomous coding workspaces, while lightweight sandboxes remain performance/density optimizations rather than cost-driven substitutes.</p>
 </article>

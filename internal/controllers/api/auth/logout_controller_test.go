@@ -112,7 +112,7 @@ func TestLogoutControllerHandler(t *testing.T) {
 
 			token := ""
 			if tc.seedSession {
-				user, err := testutils.SeedUser(application.GetUserStore(), test.USER_01)
+				user, err := testutils.SeedCompletedUser(application.GetUserStore(), test.USER_01)
 				if err != nil {
 					t.Fatalf("seed user: %v", err)
 				}
@@ -172,7 +172,7 @@ func TestLogoutControllerClearsMiddlewareCache(t *testing.T) {
 		testutils.WithSessionStore(true),
 		testutils.WithUserStore(true),
 	)
-	user, err := testutils.SeedUser(application.GetUserStore(), test.USER_01)
+	user, err := testutils.SeedCompletedUser(application.GetUserStore(), test.USER_01)
 	if err != nil {
 		t.Fatalf("seed user: %v", err)
 	}

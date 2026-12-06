@@ -33,6 +33,7 @@
   <li><strong>The product UI has two credential systems — session cookie for page routes, localStorage bearer token for <code>/api/*</code>; browser tests must set both.</strong> <small>(learned 2026-12-05)</small></li>
   <li><strong>When consolidating asset directories, diff same-named files before merging — two <code>theme.css</code> files had different content — and special-case legacy redirects for renamed assets so old URLs never resolve to a same-named but different file.</strong> <small>(learned 2026-12-05)</small></li>
   <li><strong>CORS/preflight cannot be route middleware in rtr — the router matches method-specific routes and 404s OPTIONS before middleware runs; wrap the whole handler outside the router instead.</strong> <small>(learned 2026-12-05)</small></li>
+  <li><strong>.dockerignore excludes .git, so the Dockerfile cannot rev-parse the commit inside the build; deployment identity must be injected via build ARGs + -ldflags, with working fallbacks for plain go builds.</strong> <small>(learned 2026-12-06)</small></li>
 </ul>
 </section>
 
@@ -45,6 +46,10 @@
   <p><strong>Lesson in bold.</strong> What happened, what was learned, what to do differently next time.</p>
 </article>
 -->
+<article class="mb-4">
+  <h3>Uncommitted cross-repo work breaks plain go commands: T22 deployment marker (2026-12-06)</h3>
+  <p><strong>When the working tree contains another task's uncommitted dependency changes, plain <code>go build</code>/<code>go test</code> fails repo-wide; use that task's documented verification workaround instead of "fixing" it.</strong> T20's uncommitted authknight changes require <code>github.com/dracory/auth/authknight</code>, which only resolves through the temporary <code>GOWORK=/tmp/swiftai-auth.work</code> workspace pointing at the local <code>_modules_dracory/auth</code> checkout. All T22 verification used that workaround. Until T20 is committed and its dependency published/bumped, every build and test invocation in this repo needs <code>GOWORK=/tmp/swiftai-auth.work</code>.</p>
+</article>
 <article class="mb-4">
   <h3>URL-prefix split and dual auth: T18 admin/user interface split (2026-12-05)</h3>
   <p><strong>Scaffold catch-all routes silently shadow static files for authenticated users.</strong> Moving product assets under <code>/user/</code> and <code>/admin/</code> looked safe because unauthenticated requests 303 to login, but the scaffold <code>/user/*</code> and <code>/admin/*</code> catch-alls matched first for logged-in users and returned scaffold HTML — e.g. <code>/user/chat/script.js</code> would have been served as an HTML page. Fix: walk the embed FS and register an explicit middleware-protected route per file before the catch-alls. Also: the product UI authenticates <code>/api/*</code> calls with a <code>localStorage</code> bearer token (<code>swiftai.session.v1</code>) while page routes check the session cookie — cookie-only logins bounce product pages to the AuthKnight login. The e2e suite now seeds session keys to <code>tmp/e2e-browser-session.json</code> and injects both credentials. Finally, orphaned <code>e2e-browser-bin</code> processes survive shell kills and hold port 34757, contaminating later runs with stale DBs — always <code>pgrep -f e2e-browser-bin</code> before rerunning.</p>

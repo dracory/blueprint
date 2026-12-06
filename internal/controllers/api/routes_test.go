@@ -14,8 +14,8 @@ func TestRoutesIncludesAuthCatalogAndChatRoutes(t *testing.T) {
 	)
 
 	routes := Routes(application)
-	if len(routes) != 41 {
-		t.Fatalf("len(Routes) = %d, want 41", len(routes))
+	if len(routes) != 42 {
+		t.Fatalf("len(Routes) = %d, want 42", len(routes))
 	}
 	paths := map[string]bool{}
 	for _, route := range routes {
@@ -27,6 +27,7 @@ func TestRoutesIncludesAuthCatalogAndChatRoutes(t *testing.T) {
 	}{
 		{path: "/api/auth/login"},
 		{path: "/api/auth/logout"},
+		{path: "/api/auth/registration-complete"},
 		{path: "/api/provider-create"},
 		{path: "/api/provider-list"},
 		{path: "/api/provider-find-by-id"},

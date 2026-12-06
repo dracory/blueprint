@@ -8,7 +8,7 @@ require (
 	github.com/chromedp/chromedp v0.14.2
 	github.com/dracory/api v1.8.0
 	github.com/dracory/auditstore v1.12.2
-	github.com/dracory/auth v0.53.0
+	github.com/dracory/auth v0.54.0
 	github.com/dracory/base v0.44.0
 	github.com/dracory/blindindexstore v1.19.2
 	github.com/dracory/blogadmin v0.5.0

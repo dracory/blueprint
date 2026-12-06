@@ -71,6 +71,22 @@ export class Session {
     this._data.createdAt = String(value || '').trim();
   }
 
+  get needs_registration() {
+    return this._data.needs_registration === true;
+  }
+
+  set needs_registration(value) {
+    this._data.needs_registration = value === true;
+  }
+
+  get is_admin() {
+    return this._data.is_admin === true;
+  }
+
+  set is_admin(value) {
+    this._data.is_admin = value === true;
+  }
+
   setAuthToken(value) {
     this.auth_token = value;
     return this;
@@ -83,6 +99,16 @@ export class Session {
 
   setCreatedAt(value) {
     this.createdAt = value;
+    return this;
+  }
+
+  setNeedsRegistration(value) {
+    this.needs_registration = value;
+    return this;
+  }
+
+  setIsAdmin(value) {
+    this.is_admin = value;
     return this;
   }
 }

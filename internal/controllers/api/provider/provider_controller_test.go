@@ -33,7 +33,7 @@ func setupProviderTestApp() app.AppInterface {
 
 func seedProviderAuthToken(t *testing.T, application app.AppInterface) string {
 	t.Helper()
-	user, err := testutils.SeedUser(application.GetUserStore(), "provider-user")
+	user, err := testutils.SeedCompletedUser(application.GetUserStore(), "provider-user")
 	if err != nil {
 		t.Fatalf("seed user: %v", err)
 	}
@@ -393,7 +393,7 @@ func TestProviderFindAndUpdateNotFound(t *testing.T) {
 
 func TestProviderMutationsRequireAdministrator(t *testing.T) {
 	application := setupProviderTestApp()
-	user, err := testutils.SeedUser(application.GetUserStore(), "provider-ordinary")
+	user, err := testutils.SeedCompletedUser(application.GetUserStore(), "provider-ordinary")
 	if err != nil {
 		t.Fatalf("seed ordinary user: %v", err)
 	}

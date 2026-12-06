@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/dracory/auth/authknight"
 )
 
 func TestAuthKnightOnceVerifierVerify(t *testing.T) {
@@ -63,8 +65,8 @@ func TestAuthKnightOnceVerifierVerify(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path != authKnightWhoPath {
-					t.Errorf("provider path = %q, want %q", r.URL.Path, authKnightWhoPath)
+				if r.URL.Path != authknight.WhoEndpoint {
+					t.Errorf("provider path = %q, want %q", r.URL.Path, authknight.WhoEndpoint)
 				}
 				if got := r.URL.Query().Get("once"); got != "" {
 					t.Errorf("query once = %q, want empty so credentials stay out of URLs", got)

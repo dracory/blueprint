@@ -1,7 +1,6 @@
 package routes_test
 
 import (
-	basetestutils "github.com/dracory/base/testutils"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -63,7 +62,7 @@ func TestRoutes_HTTPWorkflows_APIAuthLoginRegistered(t *testing.T) {
 	}
 }
 
-func TestRoutes_HTTPWorkflows_UserHomeRedirectsUnauthenticatedUsers(t *testing.T) {
+func TestRoutes_HTTPWorkflows_UserHomeIsPublicPortableShell(t *testing.T) {
 	t.Parallel()
 
 	app := testutils.Setup(
@@ -80,28 +79,39 @@ func TestRoutes_HTTPWorkflows_UserHomeRedirectsUnauthenticatedUsers(t *testing.T
 
 	router.ServeHTTP(rr, req)
 
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("expected status %d, got %d", http.StatusSeeOther, rr.Code)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d", http.StatusOK, rr.Code)
 	}
-
-	if rr.Header().Get("Location") == "" {
-		t.Fatalf("expected redirect Location header to be set")
+	if strings.Contains(rr.Body.String(), "__SWIFTAI_BOOTSTRAP__") {
+		t.Fatal("portable static shell must not depend on server bootstrap injection")
 	}
+}
 
-	flashMessage, err := basetestutils.FlashMessageFindFromResponse(app.GetCacheStore(), rr.Result())
-	if err != nil {
-		t.Fatalf("failed to fetch flash message: %v", err)
+func TestRoutes_StaticAuthFlowPagesServedDespitePackageMux(t *testing.T) {
+	t.Parallel()
+
+	app := testutils.Setup(
+		testutils.WithCacheStore(true),
+		testutils.WithSessionStore(true),
+		testutils.WithUserStore(true),
+	)
+	router := routes.WithStaticFallback(routes.Router(app))
+
+	paths := []string{
+		"/auth/authknight/login",
+		"/auth/authknight/auth",
+		"/auth/authknight/logout",
+		"/auth/authknight/complete-registration",
 	}
-
-	if flashMessage == nil {
-		t.Fatalf("expected flash message to be stored for redirect")
-	}
-
-	if flashMessage.Type != "error" {
-		t.Fatalf("expected flash message type error, got %s", flashMessage.Type)
-	}
-
-	if flashMessage.Message != "Only authenticated users can access this page" {
-		t.Fatalf("unexpected flash message: %s", flashMessage.Message)
+	for _, path := range paths {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		rr := httptest.NewRecorder()
+		router.ServeHTTP(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Errorf("%s status = %d, want static auth shell 200", path, rr.Code)
+		}
+		if !strings.Contains(strings.ToLower(rr.Body.String()), "<!doctype html>") {
+			t.Errorf("%s did not serve static html", path)
+		}
 	}
 }

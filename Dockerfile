@@ -19,9 +19,18 @@ COPY . ./
 # 3. Build the binary.
 # ===============================================================
 # -mod=readonly ensures immutable go.mod and go.sum in container builds.
+# Deployment identity is injected via -ldflags so /api/health can report
+# which build is live. Pass APP_VERSION, GIT_COMMIT and BUILD_TIME as
+# build args (e.g. from CI/Dokploy); defaults keep local builds working.
 # RUN CGO_ENABLED=0 GOOS=linux go build -mod=readonly -v -o server
 
-RUN CGO_ENABLED=0 GOOS=linux go build -v -o server ./cmd/server
+ARG APP_VERSION=dev
+ARG GIT_COMMIT=unknown
+ARG BUILD_TIME=unknown
+
+RUN CGO_ENABLED=0 GOOS=linux go build -v \
+    -ldflags "-X project/internal/buildinfo.Version=${APP_VERSION} -X project/internal/buildinfo.Commit=${GIT_COMMIT} -X project/internal/buildinfo.BuildTime=${BUILD_TIME}" \
+    -o server ./cmd/server
 
 # 4. Use the official Alpine image for a lean production container.
 # ===============================================================

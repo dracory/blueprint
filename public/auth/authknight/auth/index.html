@@ -109,13 +109,29 @@
 
       const token = json?.data?.token;
       const email = json?.data?.email;
+      const needsRegistration = json?.data?.needs_registration === true;
+      const isAdmin = json?.data?.is_admin === true;
       if (!token || !email) {
         const msg = json?.message || json?.error || json?.data?.message || json?.data?.error;
         throw new Error(msg || 'Login API response missing token/email');
       }
 
-      setSession(new Session().setAuthToken(token).setEmail(email).setCreatedAt(new Date().toISOString()));
-      redirectTo('/user');
+      setSession(
+        new Session()
+          .setAuthToken(token)
+          .setEmail(email)
+          .setCreatedAt(new Date().toISOString())
+          .setNeedsRegistration(needsRegistration)
+          .setIsAdmin(isAdmin),
+      );
+
+      const requestedReturnTo = url.searchParams.get('return_to') || '/user';
+      const returnTo = requestedReturnTo.startsWith('/') && !requestedReturnTo.startsWith('//')
+        ? requestedReturnTo
+        : '/user';
+      redirectTo(needsRegistration
+        ? '/auth/authknight/complete-registration?return_to=' + encodeURIComponent(returnTo)
+        : returnTo);
     } catch (err) {
       showError(err instanceof Error ? err.message : String(err));
     }

@@ -70,8 +70,10 @@ func (c *LoginController) Handler(w http.ResponseWriter, r *http.Request) string
 	}
 
 	return api.SuccessWithData("success", map[string]any{
-		"token": result.Token,
-		"email": result.Email,
+		"token":              result.Token,
+		"email":              result.Email,
+		"needs_registration": result.NeedsRegistration,
+		"is_admin":           result.IsAdmin,
 	}).ToString()
 }
 
