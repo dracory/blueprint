@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SwiftAI</title>
+  <script>document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('swiftai-theme') || 'dark');</script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="assets/css/app.css" rel="stylesheet">
+</head>
+<body>
+  <div id="app" class="chat-shell">
+
+    <!-- Sidebar -->
+    <aside class="chat-sidebar p-3" :class="{ open: sidebarOpen }">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <a class="navbar-brand fw-bold text-decoration-none" href="index.html" style="color:inherit">
+          <i class="bi bi-lightning-charge-fill text-accent"></i> SwiftAI
+        </a>
+        <button class="btn btn-sm btn-outline-secondary rounded-pill d-md-none" @click="sidebarOpen = false">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <button class="btn btn-accent w-100 rounded-pill mb-3" @click="newChat">
+        <i class="bi bi-plus-lg me-1"></i>New chat
+      </button>
+
+      <div class="text-body-secondary small text-uppercase mb-1" style="font-size:.7rem">Recent</div>
+      <nav class="flex-grow-1">
+        <a v-for="c in chats" :key="c.id" href="#" class="chat-list-item"
+           :class="{ active: currentChat && currentChat.id === c.id }"
+           @click.prevent="openChat(c)">
+          <i class="bi bi-chat-left me-2 text-body-secondary"></i>{{ c.title }}
+        </a>
+        <div v-if="!chats.length" class="text-body-secondary small px-2">No chats yet.</div>
+      </nav>
+
+      <hr>
+      <div class="d-grid gap-1">
+        <a class="chat-list-item" href="personas.html"><i class="bi bi-person-badge me-2"></i>Personas</a>
+        <a class="chat-list-item" href="providers.html"><i class="bi bi-gear me-2"></i>Configuration</a>
+        <button class="chat-list-item btn btn-link text-start text-decoration-none theme-toggle" style="color:inherit" @click="toggleTheme">
+          <i class="bi bi-moon-stars me-2"></i>Toggle theme
+        </button>
+        <a class="chat-list-item" href="login.html"><i class="bi bi-box-arrow-right me-2"></i>Sign out</a>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="chat-main">
+      <header class="d-flex align-items-center gap-2 px-3 py-2 border-bottom border-secondary-subtle">
+        <button class="btn btn-sm btn-outline-secondary rounded-pill d-md-none" @click="sidebarOpen = true">
+          <i class="bi bi-list"></i>
+        </button>
+        <div class="dropdown">
+          <button class="btn btn-sm btn-outline-secondary rounded-pill dropdown-toggle" data-bs-toggle="dropdown">
+            <i class="bi bi-person-badge me-1"></i>{{ persona.name }}
+          </button>
+          <ul class="dropdown-menu">
+            <li v-for="p in personas" :key="p.id">
+              <a class="dropdown-item" :class="{ active: p.id === personaId }" href="#" @click.prevent="personaId = p.id">
+                {{ p.name }} <span class="text-body-secondary small">· {{ modelName(p.modelId) }}</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+        <span class="text-body-secondary small d-none d-sm-inline">{{ modelName(persona.modelId) }}</span>
+        <div class="ms-auto">
+          <button class="btn btn-sm btn-outline-secondary rounded-pill theme-toggle" @click="toggleTheme">
+            <i class="bi bi-moon-stars"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Empty state -->
+      <div v-if="!messages.length" class="chat-scroll d-flex align-items-center justify-content-center">
+        <div class="text-center px-3" style="max-width: 640px; width: 100%;">
+          <i class="bi bi-lightning-charge-fill text-accent" style="font-size: 3rem;"></i>
+          <h1 class="h4 fw-semibold mt-3">How can I help?</h1>
+          <p class="text-body-secondary">You're chatting with <strong>{{ persona.name }}</strong></p>
+          <div class="row g-2 mt-3 text-start">
+            <div class="col-sm-6" v-for="s in starters" :key="s">
+              <div class="card card-proto hero-prompt" @click="useStarter(s)">
+                <div class="card-body py-2 px-3 small">{{ s }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Messages -->
+      <div v-else class="chat-scroll" ref="scrollBox">
+        <div class="container py-4" style="max-width: 820px;">
+          <div v-for="m in messages" :key="m.id"
+               class="d-flex mb-3" :class="m.role === 'user' ? 'justify-content-end' : 'justify-content-start'">
+            <div class="chat-bubble" :class="m.role">
+              <div style="white-space:pre-wrap">{{ m.content }}</div>
+              <div class="mt-1" :class="m.role === 'user' ? 'text-white-50' : 'text-body-secondary'" style="font-size:.7rem">
+                {{ m.role === 'user' ? 'You' : persona.name }} · {{ m.createdAt }}
+              </div>
+            </div>
+          </div>
+          <div v-if="thinking" class="d-flex mb-3">
+            <div class="chat-bubble assistant">
+              <span class="spinner-grow spinner-grow-sm me-1"></span>Thinking…
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Composer -->
+      <div class="composer px-3 py-3">
+        <form class="d-flex gap-2 mx-auto" style="max-width: 820px;" @submit.prevent="send">
+          <textarea v-model="draft" class="form-control rounded-4" rows="1"
+                    :placeholder="'Message ' + persona.name + '…'"
+                    :disabled="thinking"
+                    @keydown.enter.exact.prevent="send"></textarea>
+          <button type="submit" class="btn btn-accent rounded-circle" style="width:44px;height:44px" :disabled="!draft.trim() || thinking">
+            <i class="bi bi-send"></i>
+          </button>
+        </form>
+        <div class="text-center text-body-secondary mt-2" style="font-size:.7rem">
+          Prototype — replies are simulated; the real app calls <code class="mono">POST /api/chat-completion</code>.
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.4.38/dist/vue.global.prod.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <script>
+    Vue.createApp({
+      data() {
+        return {
+          db: window.MockDB,
+          personas: window.MockDB.personas.filter(p => p.status !== 'archived'),
+          chats: window.MockDB.chats.map(c => ({ ...c })),
+          currentChat: null,
+          personaId: window.MockDB.personas[0].id,
+          messages: [],
+          draft: '',
+          thinking: false,
+          sidebarOpen: false,
+          starters: [
+            'Summarise our refund policy in three bullets',
+            'Draft a blog intro about AI orchestration',
+            'Write a SQL query for monthly active users',
+            'Help me debug a failing login flow',
+          ],
+        };
+      },
+      computed: {
+        persona() {
+          return this.personas.find(p => p.id === this.personaId) || this.personas[0];
+        },
+      },
+      methods: {
+        toggleTheme() { window.toggleTheme(); },
+        modelName(id) {
+          const m = this.db.models.find(x => x.id === id);
+          return m ? m.name : '—';
+        },
+        newChat() {
+          this.currentChat = null;
+          this.messages = [];
+          this.draft = '';
+          this.sidebarOpen = false;
+        },
+        openChat(c) {
+          this.currentChat = c;
+          this.personaId = c.personaId;
+          this.messages = this.db.messages.filter(m => m.chatId === c.id).map(m => ({ ...m }));
+          this.sidebarOpen = false;
+          this.scrollDown();
+        },
+        useStarter(s) {
+          this.draft = s;
+          this.send();
+        },
+        ensureChat() {
+          if (this.currentChat) return;
+          const title = this.draft.trim().slice(0, 40) || 'New chat';
+          this.currentChat = {
+            id: 'cht_' + Date.now(),
+            title,
+            personaId: this.personaId,
+            status: 'active',
+            updatedAt: 'just now',
+            messageCount: 0,
+          };
+          this.chats.unshift(this.currentChat);
+        },
+        send() {
+          const text = this.draft.trim();
+          if (!text || this.thinking) return;
+          this.ensureChat();
+          const now = new Date();
+          const time = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+          this.messages.push({ id: 'msg_' + Date.now(), chatId: this.currentChat.id, role: 'user', content: text, createdAt: time });
+          this.currentChat.messageCount++;
+          this.draft = '';
+          this.thinking = true;
+          this.scrollDown();
+          setTimeout(() => {
+            this.messages.push({
+              id: 'msg_' + Date.now() + '_a',
+              chatId: this.currentChat.id,
+              role: 'assistant',
+              content: 'This is a simulated reply from ' + this.persona.name +
+                ' (' + this.modelName(this.persona.modelId) + '). In the real app this text comes from the configured provider.',
+              createdAt: time,
+            });
+            this.currentChat.messageCount++;
+            this.thinking = false;
+            this.scrollDown();
+          }, 900);
+        },
+        scrollDown() {
+          this.$nextTick(() => {
+            const el = this.$refs.scrollBox;
+            if (el) el.scrollTop = el.scrollHeight;
+          });
+        },
+      },
+    }).mount('#app');
+  </script>
+</body>
+</html>

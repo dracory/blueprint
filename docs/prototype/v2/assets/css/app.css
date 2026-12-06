@@ -1,0 +1,211 @@
+/* SwiftAI prototype v2 - shared styles */
+
+:root {
+  --swiftai-accent: #6d5efc;
+  --swiftai-accent-2: #7c3aed;
+  --sidebar-w: 280px;
+}
+
+body {
+  min-height: 100vh;
+}
+
+[data-bs-theme="dark"] body {
+  background: radial-gradient(1200px 600px at 30% 0%, rgba(109, 94, 252, 0.18), transparent 50%),
+    radial-gradient(900px 500px at 70% 20%, rgba(124, 58, 237, 0.14), transparent 55%),
+    linear-gradient(180deg, #0f172a, #0b1020);
+}
+
+[data-bs-theme="light"] body {
+  background: radial-gradient(1200px 600px at 30% 0%, rgba(109, 94, 252, 0.10), transparent 50%),
+    linear-gradient(180deg, #f8fafc, #eef2f7);
+}
+
+.navbar-proto {
+  backdrop-filter: blur(12px);
+}
+
+[data-bs-theme="dark"] .navbar-proto {
+  background: rgba(15, 23, 42, 0.75);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+[data-bs-theme="light"] .navbar-proto {
+  background: rgba(255, 255, 255, 0.8);
+  border-bottom: 1px solid rgba(2, 6, 23, 0.08);
+}
+
+.navbar-proto .nav-link {
+  border-radius: 999px;
+  padding: 0.35rem 0.9rem;
+}
+
+.navbar-proto .nav-link.active {
+  background: rgba(109, 94, 252, 0.18);
+  color: var(--swiftai-accent) !important;
+}
+
+.card-proto {
+  border: 1px solid rgba(127, 127, 127, 0.18);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+}
+
+[data-bs-theme="dark"] .card-proto {
+  background: radial-gradient(120% 120% at 10% 0%, rgba(255, 255, 255, 0.05), transparent 40%),
+    rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+
+.stat-icon {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  font-size: 1.25rem;
+  background: rgba(109, 94, 252, 0.15);
+  color: var(--swiftai-accent);
+}
+
+.btn-accent {
+  --bs-btn-bg: var(--swiftai-accent);
+  --bs-btn-border-color: var(--swiftai-accent);
+  --bs-btn-hover-bg: #5b4ee0;
+  --bs-btn-hover-border-color: #5b4ee0;
+  --bs-btn-active-bg: #5b4ee0;
+  --bs-btn-active-border-color: #5b4ee0;
+  --bs-btn-color: #fff;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-active-color: #fff;
+}
+
+.text-accent {
+  color: var(--swiftai-accent) !important;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.theme-toggle {
+  cursor: pointer;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+}
+
+/* ---- Chat-first layout (index.html) ---- */
+
+.chat-shell {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.chat-sidebar {
+  width: var(--sidebar-w);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+[data-bs-theme="dark"] .chat-sidebar {
+  background: rgba(10, 14, 30, 0.6);
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+[data-bs-theme="light"] .chat-sidebar {
+  background: rgba(255, 255, 255, 0.7);
+  border-right: 1px solid rgba(2, 6, 23, 0.08);
+}
+
+.chat-list-item {
+  display: block;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.6rem;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-list-item:hover {
+  background: rgba(109, 94, 252, 0.12);
+  color: inherit;
+}
+
+.chat-list-item.active {
+  background: rgba(109, 94, 252, 0.2);
+}
+
+.chat-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chat-scroll {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.chat-bubble {
+  max-width: 75%;
+  padding: 0.6rem 1rem;
+  border-radius: 1rem;
+}
+
+.chat-bubble.user {
+  background: var(--swiftai-accent);
+  color: #fff;
+  border-bottom-right-radius: 0.25rem;
+}
+
+[data-bs-theme="dark"] .chat-bubble.assistant {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom-left-radius: 0.25rem;
+}
+
+[data-bs-theme="light"] .chat-bubble.assistant {
+  background: #fff;
+  border: 1px solid rgba(2, 6, 23, 0.1);
+  border-bottom-left-radius: 0.25rem;
+}
+
+.composer {
+  border-top: 1px solid rgba(127, 127, 127, 0.18);
+}
+
+.hero-prompt {
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.hero-prompt:hover {
+  transform: translateY(-2px);
+  border-color: var(--swiftai-accent) !important;
+}
+
+@media (max-width: 767.98px) {
+  .chat-sidebar {
+    position: fixed;
+    z-index: 1045;
+    height: 100vh;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+  .chat-sidebar.open {
+    transform: translateX(0);
+  }
+}
