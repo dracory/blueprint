@@ -56,6 +56,10 @@
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
 <article class="mb-4">
+  <h3>WASM support: Separate runtime existence from enforced isolation (2026-12-06)</h3>
+  <p><strong>Runtime support claims must be evaluated as existence, configuration, capability exposure, and resource enforcement separately; WASM availability alone does not prove a secure multi-tenant sandbox.</strong> GOD clarified that funcstore supports wazero after the initial spike treated it as interpreter-only. That materially improves the design direction, but the security verdict still depends on memory limits, context termination, filesystem/virtual-filesystem choices, host imports, input/output caps, concurrency limits, and whether execution remains in-process. Public repository state must also be rechecked before claiming the implementation has been reviewed.</p>
+</article>
+<article class="mb-4">
   <h3>Package adoption: Verify what already exists first (2026-12-05)</h3>
   <p><strong>Before speccing adoption of an external package, verify how much of the target state already exists in the codebase; T20's "adopt headless auth" premise was already half-built by T04.</strong> GOD directed adopting dracory/auth headless with Bearer tokens. I spec'd a task around wiring the package mux before checking the code — inspection then showed <code>apiauth.LoginService</code> + <code>AuthenticateVerifiedEmail</code> already run the package's postAuthHooks pipeline and return the session key as the Bearer token. The same mistake pattern as the public/auth "vestigial" claim earlier: infer from architecture docs, verify in code. T20 was rescoped to verification + a package gap analysis for upstream instead of redundant re-plumbing.</p>
 </article>

@@ -27,7 +27,7 @@
   <li>The core objects are installation, repository, environment, task/run, plan, event/transcript, sandbox, artifact/patch, approval, and pull request.</li>
   <li>The visible product is the control loop: assign, plan, approve, execute, observe, intervene, verify, publish, review.</li>
   <li>SwiftAI already has reusable pieces — agentstore, MCP client, taskstore, vault/audit stores, and multi-provider LLM access — but lacks the coding-run domain model, GitHub integration, sandbox abstraction, artifact pipeline, and credential broker.</li>
-  <li>The internal <a href="resources/funcstore.html">funcstore</a> project is a useful Go-native function registry with versioning and pluggable runtimes, but it is not a sandbox and does not fit the long-lived shell/git/toolchain workspace shape. It may later complement the product as a trusted helper/tool registry if execution is separated into isolated workers.</li>
+  <li>The internal <a href="resources/funcstore.html">funcstore</a> project is a useful Go-native function registry with versioning and pluggable runtimes, including wazero/WebAssembly support according to GOD. Even with wazero, it is not by itself a high-assurance multi-tenant sandbox and does not fit the long-lived shell/git/toolchain workspace shape. It may later complement the product as a trusted helper/tool registry if execution is separated into isolated workers.</li>
 </ul>
 
 <h3>2. The trusted brain must stay outside the untrusted workspace</h3>

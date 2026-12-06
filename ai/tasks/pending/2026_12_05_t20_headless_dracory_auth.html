@@ -55,7 +55,7 @@
 </ul>
 
 <h2>Notes</h2>
-<p>Revised 2026-12-05 after code inspection: the headless path is mostly built already (see Description). The real deliverable is verification + the package gap analysis for upstream <code>dracory/auth</code> — GOD intends to update the package to officially support headless mode. When the package ships the missing exports (e.g. exported PostAuth pipeline, provider-token verifier, JSON authknight callback), a follow-up task should swap the adapters onto them. Escalate to MD before descope.</p>
+<p>Revised 2026-12-05 after code inspection: the headless path is mostly built already (see Description). The real deliverable is verification + the package gap analysis for upstream <code>dracory/auth</code> — GOD intends to update the package to officially support headless mode. The gap analysis has been written up upstream as proposal <code>dev/proposals/2026-12-05-headless-auth-mode.html</code> and task <code>dev/tasks/pending/009-export-headless-auth-primitives</code> in <code>D:\PROJECTs\_modules_dracory\auth</code>. When the package ships the missing exports, a follow-up task should bump <code>go.mod</code> (currently v0.53.0; blueprint is on v0.55.0) and swap the adapters onto them. Escalate to MD before descope.</p>
 
 <h2>Evidence</h2>
 <p>Filled in by the assignee before moving to review.</p>

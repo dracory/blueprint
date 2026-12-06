@@ -12,7 +12,7 @@
 <p>Investigated on 2026-12-05 as an internal Dracory project that might overlap with the autonomous repository task app. Repository: <a href="https://github.com/dracory/funcstore">dracory/funcstore</a>.</p>
 
 <h2>What it is</h2>
-<p>funcstore is a MIT-licensed Go package for persistent storage and execution of serverless-style functions. Functions are stored in a SQL database, versioned on every save, organized into hierarchical groups, and invoked by ID, alias, or alias path. It uses pluggable runtimes and currently ships JavaScript through goja, JavaScript through ekuma, Go through yaegi, PHP through phpscript, and an optional experimental Lua runtime.</p>
+<p>funcstore is a MIT-licensed Go package for persistent storage and execution of serverless-style functions. Functions are stored in a SQL database, versioned on every save, organized into hierarchical groups, and invoked by ID, alias, or alias path. It uses pluggable runtimes and currently ships JavaScript through goja, JavaScript through ekuma, Go through yaegi, PHP through phpscript, and an optional experimental Lua runtime. GOD subsequently clarified that funcstore supports a wazero/WebAssembly runtime; that runtime's exact hardening configuration still requires implementation review.</p>
 
 <h2>Useful properties</h2>
 <ul>
@@ -36,6 +36,19 @@
   <li>Even apparently small interpreters become dangerous if given host file, network, environment, or process capabilities.</li>
 </ul>
 
+<h2>wazero/WebAssembly clarification</h2>
+<p>A wazero runtime materially improves funcstore's security posture compared with in-process interpreters because WebAssembly modules have isolated linear memory and receive no filesystem, network, environment, or process capabilities unless the host explicitly grants them. However, wazero support does not by itself make funcstore safe for arbitrary untrusted multi-tenant code:</p>
+<ul>
+  <li>Memory limiting must be configured explicitly; wazero's default can otherwise allow very large linear memory.</li>
+  <li><code>WithCloseOnContextDone(true)</code> or equivalent termination support is required for timeouts; otherwise an infinite loop can occupy the executing goroutine/thread indefinitely.</li>
+  <li>wazero does not provide precise CPU/fuel metering; timeouts are approximate resource controls.</li>
+  <li>Any filesystem exposed through WASI must be treated carefully. wazero documentation and open issues warn that real host-directory filesystem exposure has not historically provided complete path-escape sandboxing; the safest default is no filesystem or an in-memory/virtual filesystem.</li>
+  <li>Custom host imports are capabilities. Broad imports for shell, environment, arbitrary file access, or networking collapse the boundary.</li>
+  <li>Input, output, module size, compile time, concurrency, and per-tenant invocation rates still need caps.</li>
+  <li>wazero remains in-process. A runtime bug or host-function bug can affect the embedding process, so high-assurance untrusted execution still belongs in a separate worker process, container, or MicroVM.</li>
+</ul>
+<p>Correct treatment: wazero is suitable for small, deterministic, trusted or semi-trusted functions when configured with no ambient capabilities, explicit memory limits, context termination, output caps, and concurrency limits. It is not a replacement for the coding workspace.</p>
+
 <h2>Why it does not fit the main coding workspace</h2>
 <p>The autonomous repository task app needs a long-lived development workspace with shell, git, compilers, package managers, tests, file streaming, process control, network policy, snapshots, and patch export. funcstore's current abstraction is the opposite shape: short-lived input/output function invocation in embedded interpreters. It cannot run an arbitrary repository toolchain and should not be used as the per-task execution environment.</p>
 
@@ -48,7 +61,7 @@
 </ul>
 
 <h2>Recommended treatment</h2>
-<p>Do not use funcstore as the coding-run sandbox provider. For the autonomous app POC, keep it out of the critical execution path. Consider it later as an internal function/tool registry, or evolve it with an explicit remote execution backend if GOD wants funcstore itself to become the company's sandboxed FaaS layer. Any use for untrusted or agent-generated code requires an outer Docker/MicroVM/unkernel-style isolation layer and adversarial review.</p>
+<p>Do not use funcstore as the coding-run sandbox provider. For the autonomous app POC, keep it out of the critical execution path. Consider it later as an internal function/tool registry, with wazero as the preferred inner runtime for small deterministic functions, or evolve it with an explicit remote execution backend if GOD wants funcstore itself to become the company's sandboxed FaaS layer. Any use for untrusted or agent-generated code still requires an outer Docker/MicroVM/unkernel-style isolation layer and adversarial review.</p>
 
 <h2>Impact on the spike recommendation</h2>
 <p>No change to the POC sequence. funcstore is a useful owned asset, but forcing it into the workspace role would create the wrong abstraction and a dangerous security posture. It may become complementary infrastructure after the core coding-run control plane is proven.</p>
@@ -60,6 +73,9 @@
   <li><a href="https://raw.githubusercontent.com/dracory/funcstore/main/runtime.go">Runtime and Program interfaces</a></li>
   <li><a href="https://raw.githubusercontent.com/dracory/funcstore/main/runtime_yaegi.go">Yaegi runtime security warning</a></li>
   <li><a href="https://github.com/dracory/funcstore/commits/main.atom">Recent commit activity</a></li>
+  <li><a href="https://wazero.io/docs/">wazero documentation: sandbox and host access model</a></li>
+  <li><a href="https://github.com/tetratelabs/wazero/blob/main/config.go">wazero runtime configuration: memory limits and context termination</a></li>
+  <li><a href="https://github.com/tetratelabs/wazero/issues/2323">wazero filesystem path-resolution sandbox caveat</a></li>
 </ul>
 </main>
 </body>
