@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OS-Level Sandboxing from Go</title>
+<script src="../../../assets/site.js"></script>
+</head>
+<body>
+<main class="container py-4">
+<h1>OS-Level Sandboxing from Go</h1>
+<p>Assessed on 2026-12-06 after GOD raised Linux Landlock and direct namespace creation as possible sandboxing mechanisms for native child binaries.</p>
+
+<h2>Short verdict</h2>
+<p><strong>This is the correct primitive family for native executables, but it is not a complete sandbox by itself.</strong> Landlock, namespaces, cgroups, seccomp, capability dropping, <code>no_new_privs</code>, a private root filesystem, and resource cleanup must be composed correctly. At that point the implementation is effectively a small container runtime. It is valuable defense-in-depth and may become a high-performance funcstore execution backend, but SwiftAI should not hand-roll it as the customer-facing security boundary for the first autonomous coding POC.</p>
+
+<h2>Landlock</h2>
+<p>Linux Landlock is an unprivileged Linux Security Module feature, available since Linux 5.13 and enabled on many major distributions. The Go library <a href="https://github.com/landlock-lsm/go-landlock">landlock-lsm/go-landlock</a> can restrict filesystem access and, depending on kernel ABI level, some TCP/UDP network operations and IPC scopes.</p>
+<ul>
+  <li><strong>Good fit:</strong> reducing what a trusted launcher or worker process can touch after initialization.</li>
+  <li><strong>Good fit:</strong> defense-in-depth inside a container or VM.</li>
+  <li><strong>Not sufficient alone:</strong> it does not isolate memory, process visibility, devices, kernel syscall surface, CPU, memory, or process count.</li>
+  <li><strong>Fail-closed requirement:</strong> go-landlock's <code>BestEffort</code> mode can degrade to older ABI behavior or succeed without restriction when Landlock is unavailable. A security boundary must verify support and fail closed instead.</li>
+  <li><strong>Network caveat:</strong> Landlock network coverage is ABI-dependent. The go-landlock documentation also warns that Multipath TCP behavior can bypass the classic-TCP restriction path in some configurations.</li>
+</ul>
+
+<h2>Linux namespaces from Go</h2>
+<p>Go can create Linux namespaces directly through <code>syscall.SysProcAttr.Cloneflags</code>. Relevant flags include:</p>
+<ul>
+  <li><code>CLONE_NEWNS</code> — private mount namespace, but real filesystem confinement still requires a minimal rootfs and <code>pivot_root</code> or equivalent setup.</li>
+  <li><code>CLONE_NEWNET</code> — private network namespace; with no veth/NAT setup this is a strong network-off default.</li>
+  <li><code>CLONE_NEWPID</code> — process visibility isolation, but <code>/proc</code> must be remounted correctly and PID-namespace init/cleanup semantics matter.</li>
+  <li><code>CLONE_NEWUSER</code> — makes rootless namespace creation possible by mapping namespace root to an unprivileged host uid.</li>
+  <li><code>CLONE_NEWIPC</code> and <code>CLONE_NEWUTS</code> — IPC and hostname isolation.</li>
+</ul>
+<p>Namespaces are cheap structural isolation, not complete security isolation. A robust native runner also needs cgroups for memory/CPU/PIDs, seccomp-bpf for syscall reduction, capability dropping, <code>no_new_privs</code>, controlled uid/gid mappings, read-only or masked host paths, output limits, process cleanup, and careful network policy. User namespaces also increase kernel attack surface and are restricted or closely watched on some distributions precisely because of repeated privilege-escalation vulnerabilities.</p>
+
+<h2>What a correct native-child sandbox stack looks like</h2>
+<pre>trusted supervisor
+  └─ child launcher
+      ├─ user namespace with unprivileged host uid mapping
+      ├─ mount namespace + minimal rootfs/pivot_root
+      ├─ pid/ipc/uts namespaces
+      ├─ network namespace, off by default or behind explicit proxy
+      ├─ cgroup memory/CPU/PID limits
+      ├─ seccomp-bpf syscall allowlist
+      ├─ capability drop + no_new_privs
+      ├─ Landlock path/network restrictions where supported
+      └─ native child binary</pre>
+
+<h2>Implications for SwiftAI and funcstore</h2>
+<ul>
+  <li>For the autonomous coding POC, Docker already composes many of these primitives in a battle-tested way. Hand-rolling namespaces first would add risk without proving product value.</li>
+  <li>For customer-facing multi-tenant execution, these primitives still share the host kernel. They are weaker than MicroVM isolation against kernel exploits and should preferably run inside an outer VM or MicroVM.</li>
+  <li>For funcstore, this is a plausible future <strong>native executable backend</strong>: useful where WASM cannot run a required tool or binary. It should sit beside wazero, not replace it.</li>
+  <li>wazero remains preferable for small pure functions because the attack surface is smaller and more portable. OS-level sandboxing is for native binaries that genuinely require Linux execution.</li>
+  <li>If built, implement it as a small dedicated supervisor/worker service with a narrow API, not as ad hoc <code>os/exec</code> calls scattered through the control plane.</li>
+</ul>
+
+<h2>Recommended treatment</h2>
+<p>Record OS-level sandboxing as an important future execution backend and defense-in-depth layer, but do not make it the first custom isolation mechanism. Use Docker for the local POC, benchmark MicroVMs for customer-facing isolation, and consider Landlock/namespaces inside those environments or inside a later high-performance funcstore native runner. Any hand-rolled implementation requires adversarial review and fail-closed kernel-feature detection.</p>
+
+<h2>Sources</h2>
+<ul>
+  <li><a href="https://github.com/landlock-lsm/go-landlock">landlock-lsm/go-landlock</a></li>
+  <li><a href="https://pkg.go.dev/github.com/landlock-lsm/go-landlock/landlock">go-landlock package documentation</a></li>
+  <li><a href="https://github.com/landlock-lsm/go-landlock/blob/main/docs/onboarding.md">go-landlock onboarding and threat-model guidance</a></li>
+  <li><a href="https://lk4d4.darth.io/posts/unpriv1/">Unprivileged containers in Go: user and PID namespaces</a></li>
+  <li><a href="https://lk4d4.darth.io/posts/unpriv4/">Unprivileged containers in Go: network namespaces</a></li>
+</ul>
+</main>
+</body>
+</html>

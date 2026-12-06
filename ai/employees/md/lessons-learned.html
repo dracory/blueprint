@@ -49,12 +49,17 @@
   <li><strong>The ai-browser sandbox auto-authenticates every request, so curl spot-checks there can never exercise unauthenticated or non-admin paths; verify protection claims via unit tests or the non-auto-login e2e/browser instance.</strong> <small>(learned 2026-12-05)</small></li>
   <li><strong>A bare GOD instruction like "review" means process the review queue: independently verify the evidence, write Review Feedback on the task page, then move it to completed/ or back to in_progress/ and update ai/tasks/index.html.</strong> <small>(learned 2026-12-05)</small></li>
   <li><strong>Before speccing adoption of an external package, verify how much of the target state already exists in the codebase; T20's "adopt headless auth" premise was already half-built by T04.</strong> <small>(learned 2026-12-05)</small></li>
+  <li><strong>swiftai.lesichkov.co.uk is the only working repo; dracory.com/blueprint is a generic template checkout that must stay free of SwiftAI-specific state — never read from or write to it unless GOD asks, and never commit anywhere (only GOD commits after review).</strong> <small>(learned 2026-12-06)</small></li>
 </ul>
 </section>
 
 <section id="entries">
 <h2>Entries</h2>
 <p>Recent raw entries, newest first. Not read by default; use when investigating a past mistake.</p>
+<article class="mb-4">
+  <h3>OS sandboxing primitives: Namespaces are components, not a sandbox (2026-12-06)</h3>
+  <p><strong>Landlock and Linux namespaces are useful native-child isolation primitives, but treating either as a complete sandbox hides the required composition: cgroups, seccomp, rootfs/pivot_root, capability dropping, no_new_privs, network policy, cleanup, and fail-closed feature detection.</strong> Direct Go support through SysProcAttr makes experimentation easy, but a correct implementation is effectively a small container runtime and should not become an ad hoc production security boundary.</p>
+</article>
 <article class="mb-4">
   <h3>WASM support: Separate runtime existence from enforced isolation (2026-12-06)</h3>
   <p><strong>Runtime support claims must be evaluated as existence, configuration, capability exposure, and resource enforcement separately; WASM availability alone does not prove a secure multi-tenant sandbox.</strong> GOD clarified that funcstore supports wazero after the initial spike treated it as interpreter-only. That materially improves the design direction, but the security verdict still depends on memory limits, context termination, filesystem/virtual-filesystem choices, host imports, input/output caps, concurrency limits, and whether execution remains in-process. Public repository state must also be rechecked before claiming the implementation has been reviewed.</p>
